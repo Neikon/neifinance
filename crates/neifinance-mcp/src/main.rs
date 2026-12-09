@@ -2,13 +2,18 @@
 //! Opens the DB per tool call (short-lived) and writes with source="agent".
 
 use neifinance_core::{
-    add_transaction as core_add, apply_actuals_to_plan as core_apply, assign_unassigned as core_assign,
+    add_portfolio_item as core_add_portfolio_item, add_transaction as core_add,
+    apply_actuals_to_plan as core_apply, assign_unassigned as core_assign,
     budget_view as core_budget_view, current_month as core_current_month, db_path,
     delete_budget_item as core_delete_item, delete_equivalence as core_delete_eq,
-    list_equivalences as core_list_eq, list_transactions as core_list, open_db,
-    set_salary as core_set_salary, summary as core_summary, upsert_budget_item as core_upsert_item,
+    delete_portfolio_item as core_delete_portfolio_item, list_equivalences as core_list_eq,
+    list_transactions as core_list, open_db,
+    parse_amount_to_cents as core_parse_amount, portfolio_view as core_portfolio_view,
+    set_salary as core_set_salary, summary as core_summary,
+    update_portfolio_item as core_update_portfolio_item, upsert_budget_item as core_upsert_item,
     upsert_equivalence as core_upsert_eq, validate_budget_amount, validate_budget_month,
-    validate_budget_section, validate_new_tx, AddOutcome, DeletedTx, NewTx, Tx,
+    validate_budget_section, validate_new_tx, validate_portfolio_item, AddOutcome, DeletedTx,
+    NewTx, Tx,
 };
 use rmcp::{
     handler::server::wrapper::Parameters,
@@ -51,6 +56,38 @@ struct DeleteBudgetItemParams {
     month: String,
     section: String,
     name: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct AddPortfolioItemParams {
+    /// Portfolio section: savings|investments
+    section: String,
+    /// Entity holding the item (e.g. a bank or broker)
+    entity: String,
+    /// Concept name of the item
+    concept: String,
+    /// Amount in euros as text (e.g. "2.000,00"), must be positive
+    amount: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct UpdatePortfolioItemParams {
+    /// Id of the portfolio item to update
+    id: i64,
+    /// Portfolio section: savings|investments
+    section: String,
+    /// Entity holding the item (e.g. a bank or broker)
+    entity: String,
+    /// Concept name of the item
+    concept: String,
+    /// Amount in euros as text (e.g. "2.000,00"), must be positive
+    amount: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct DeletePortfolioItemParams {
+    /// Id of the portfolio item to delete
+    id: i64,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -407,6 +444,47 @@ impl NeiFinance {
             require_not_salary_income(&p.section, &p.from_category)?;
             let conn = open_db(&db_path())?;
             ok_with(&core_assign(&conn, &p.month, &p.from_category, &p.concept_name, &p.section)?)
+        })())
+    }
+
+    #[tool(description = "Portfolio view as JSON: total/savings/investments cents plus items")]
+    fn list_portfolio(&self) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            let conn = open_db(&db_path())?;
+            json_or_error(&core_portfolio_view(&conn)?)
+        })())
+    }
+
+    #[tool(description = "Add a portfolio item (section: savings|investments). Returns JSON {\"id\": ...}.")]
+    fn add_portfolio_item(&self, Parameters(p): Parameters<AddPortfolioItemParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            // Validate first: invalid input must not even create the DB file.
+            let cents = core_parse_amount(&p.amount)?;
+            validate_portfolio_item(&p.section, &p.entity, &p.concept, cents)?;
+            let conn = open_db(&db_path())?;
+            let item = core_add_portfolio_item(&conn, &p.section, &p.entity, &p.concept, cents)?;
+            Ok(serde_json::json!({ "id": item.id }).to_string())
+        })())
+    }
+
+    #[tool(description = "Update a portfolio item by id, replacing section/entity/concept/amount. Returns the updated item as JSON.")]
+    fn update_portfolio_item(&self, Parameters(p): Parameters<UpdatePortfolioItemParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            // Validate first: invalid input must not even create the DB file.
+            let cents = core_parse_amount(&p.amount)?;
+            validate_portfolio_item(&p.section, &p.entity, &p.concept, cents)?;
+            let conn = open_db(&db_path())?;
+            let item = core_update_portfolio_item(&conn, p.id, &p.section, &p.entity, &p.concept, cents)?;
+            json_or_error(&item)
+        })())
+    }
+
+    #[tool(description = "Delete a portfolio item by id. Returns the deleted item as JSON.")]
+    fn delete_portfolio_item(&self, Parameters(p): Parameters<DeletePortfolioItemParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            let conn = open_db(&db_path())?;
+            let item = core_delete_portfolio_item(&conn, p.id)?;
+            json_or_error(&item)
         })())
     }
 }
