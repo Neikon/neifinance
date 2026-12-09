@@ -144,7 +144,9 @@ El servidor MCP expone 21 herramientas: las 4 de la PoC (`ping`,
 `apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
 `delete_equivalence`, `list_unassigned`, `assign_unassigned`,
 `update_transaction`, `delete_transaction` y `restore_transaction`
-(estas tres corrigen/borran/restauran un movimiento por su `id`).
+(estas tres corrigen/borran/restauran un movimiento por su `id`), más las
+4 de cartera de §8 (`list_portfolio`, `add_portfolio_item`,
+`update_portfolio_item`, `delete_portfolio_item`).
 
 Flujo típico con un extracto: el agente da de alta los movimientos con
 `add_transaction` (la categoría = texto del extracto, p. ej. `SEGCAIXA`);
@@ -165,7 +167,8 @@ Cuatro herramientas MCP de cartera (aportan el total de 21): `list_portfolio`
 (id/section/entity/concept/amountCents) —, `add_portfolio_item`
 (`{section: "savings|investments", entity, concept, amount}` → `{"id": N}`),
 `update_portfolio_item` (`{id, section, entity, concept, amount}` → ítem
-actualizado) y `delete_portfolio_item` (`{id}` → ítem borrado). Importes en
+actualizado) y `delete_portfolio_item` (`{id}` → ítem borrado; ambas dan
+error legible si el `id` no existe, sin escribir). Importes en
 euros como texto, igual que en movimientos; `section` = `savings` (ahorros) o
 `investments` (cartera).
 

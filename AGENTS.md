@@ -20,14 +20,16 @@ el código, gana el código — y corrige este fichero en el mismo commit.
 - **Presupuesto implementado en la rama `presupuesto` (pendiente de merge):**
   pestañas Presupuesto/Equivalencias/Movimientos, plan mensual con copia al
   escribir un mes nuevo, objetivos 50/30/20, equivalencias y «Sin asignar»
-  asignable; 17 herramientas MCP (ver contrato abajo). Verificado en vivo
-  contra el Flatpak instalado (captura y limpieza de marcadores, 2026-12-09).
+  asignable; 17 herramientas MCP en ese hito (hoy 21, ver contrato abajo).
+  Verificado en vivo contra el Flatpak instalado (captura y limpieza de
+  marcadores, 2026-12-09).
 - **Inversiones implementado en la rama `presupuesto` (pendiente de merge):**
   pestaña Inversiones con dos bloques (Ahorros / Cartera), totales y
   porcentajes por fila, alta/edición/borrado con confirmación; 4 herramientas
   MCP de cartera (21 en total, ver contrato abajo). Verificado en vivo contra
-  el Flatpak instalado (captura de ventana y limpieza de filas de prueba,
-  2026-12-09).
+  el Flatpak instalado vía MCP (altas de prueba, totales por bloque y limpieza
+  de filas, 2026-12-09); la comprobación visual de la pestaña seleccionada
+  queda pendiente de una mirada del autor.
 
 ## Memoria del proyecto (codebase-memory)
 
