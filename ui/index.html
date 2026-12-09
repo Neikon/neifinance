@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeiFinance (PoC)</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --fg: #111111;
+    --accent: #2563eb;
+    --border: #cccccc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16161a;
+      --fg: #ececec;
+      --accent: #7aa2f7;
+      --border: #444444;
+    }
+  }
+  body {
+    font-family: sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    margin: 2rem auto;
+    max-width: 44rem;
+    padding: 0 1rem;
+  }
+  label { display: block; margin-top: 0.75rem; }
+  input, select, button {
+    font: inherit;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 0.35rem 0.5rem;
+  }
+  button { cursor: pointer; margin-top: 1rem; margin-right: 0.5rem; }
+  button[type="submit"] { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+  ul { padding-left: 1.25rem; }
+</style>
+</head>
+<body>
+<h1>NeiFinance (PoC)</h1>
+<p id="summary"></p>
+
+<form id="add-form">
+  <label>Fecha <input id="date" type="date" required></label>
+  <label>Tipo
+    <select id="kind">
+      <option value="expense">Gasto</option>
+      <option value="income">Ingreso</option>
+    </select>
+  </label>
+  <label>Importe (€) <input id="amount" type="text" inputmode="decimal" placeholder="12,50" required></label>
+  <label>Categoría <input id="category" type="text" required></label>
+  <label>Nota <input id="note" type="text"></label>
+  <button type="submit">Añadir</button>
+  <button type="button" id="refresh">Actualizar</button>
+</form>
+
+<p id="message" role="status"></p>
+<ul id="list"></ul>
+
+<script>
+  const invoke = window.__TAURI__.core.invoke;
+  const summaryEl = document.getElementById("summary");
+  const listEl = document.getElementById("list");
+  const messageEl = document.getElementById("message");
+  const dateEl = document.getElementById("date");
+
+  function formatCents(cents) {
+    const abs = Math.abs(cents);
+    return Math.floor(abs / 100) + "," + String(abs % 100).padStart(2, "0") + " €";
+  }
+
+  async function refresh() {
+    const summary = await invoke("get_summary");
+    summaryEl.textContent =
+      "Ingresos: " + formatCents(summary.income_cents) +
+      " · Gastos: " + formatCents(summary.expense_cents) +
+      " · Movimientos: " + summary.count;
+
+    const txs = await invoke("list_transactions", { limit: 100 });
+    listEl.replaceChildren();
+    for (const tx of txs) {
+      const li = document.createElement("li");
+      const sign = tx.kind === "income" ? "+" : "-";
+      li.textContent =
+        tx.date + " · " + tx.category +
+        (tx.note ? " · " + tx.note : "") +
+        " · " + sign + formatCents(tx.amount_cents);
+      listEl.appendChild(li);
+    }
+  }
+
+  function showError(e) {
+    messageEl.textContent = String(e);
+  }
+
+  document.getElementById("refresh").addEventListener("click", () => {
+    refresh().catch(showError);
+  });
+
+  document.getElementById("add-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const result = await invoke("add_transaction", {
+        input: {
+          date: dateEl.value,
+          kind: document.getElementById("kind").value,
+          amount: document.getElementById("amount").value,
+          category: document.getElementById("category").value,
+          note: document.getElementById("note").value,
+        },
+      });
+      messageEl.textContent =
+        result.outcome === "Inserted" ? "Añadido" : "Duplicado: ya existía";
+      await refresh();
+    } catch (e) {
+      showError(e);
+    }
+  });
+
+  const now = new Date();
+  dateEl.value =
+    now.getFullYear() + "-" +
+    String(now.getMonth() + 1).padStart(2, "0") + "-" +
+    String(now.getDate()).padStart(2, "0");
+  refresh().catch(showError);
+</script>
+</body>
+</html>
