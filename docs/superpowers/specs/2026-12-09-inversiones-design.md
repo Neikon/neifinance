@@ -1,8 +1,8 @@
 # NeiFinance — Inversiones y ahorros (diseño)
 
-> Estado: aprobado por el autor en conversación (2026-12-09). Siguiente
-> paso: revisión de constructor (`builder-check`) y, tras incorporar sus
-> resoluciones, plan de implementación (`superpowers:writing-plans`).
+> Estado: aprobado por el autor en conversación (2026-12-09); revisión de
+> constructor (`builder-check`) superada sin preguntas importantes.
+> Siguiente paso: plan de implementación (`superpowers:writing-plans`).
 > Rige [`AGENTS.md`](../../../AGENTS.md) completo (céntimos enteros, core
 > único, devcontainer Podman, sin toolchain en el host, UI sin cookies,
 > oscuro automático). Este documento decide solo lo nuevo.
