@@ -82,13 +82,14 @@
 **Files:**
 - Modify: `crates/neifinance-mcp/src/main.rs`
 - Modify: `crates/neifinance-mcp/tests/contract.rs` (escenario presupuesto + conteo exacto de herramientas)
+- Modify: `scripts/mcp-smoke.sh` (su aserción «exactamente 4 herramientas» pasa a 14 en esta misma tarea)
 
 **Interfaces:**
 - Consumes: Tasks 1–2 (core tal cual).
 - Produces herramientas (nombres exactos): `get_budget{month?}`, `set_salary{month, amount}`, `upsert_budget_item{month, section, name, amount}`, `delete_budget_item{month, section, name}`, `apply_actuals_to_plan{month}`, `list_equivalences{}`, `upsert_equivalence{pattern, concept_name, section}`, `delete_equivalence{pattern, section}`, `list_unassigned{month?}`, `assign_unassigned{month, from_category, concept_name, section}`. Mes por defecto: `current_month` del core. Errores como hasta ahora: `isError` + texto, nada escrito si la validación falla (pre-validar con core).
 
 - [ ] **Step 1: Extender el test de contrato** — lista exacta de 14 herramientas (como conjunto); escenario: set_salary 1800 `2026-12`, upsert needs Alquiler 750, add_transaction expense Alquiler, get_budget refleja plan/real/objetivos, add_transaction con categoría SEGCAIXA → list_unassigned lo muestra → assign_unassigned crea item+equivalencia → get_budget ya lo cuenta en Necesidades; apply_actuals_to_plan fija planned a real.
-- [ ] **Step 2: Run → FAIL.** **Step 3: Implementar las 10 herramientas.** **Step 4: Run → PASS** (`cargo test -p neifinance-mcp` + `bash scripts/mcp-smoke.sh` sigue OK).
+- [ ] **Step 2: Run → FAIL.** **Step 3: Implementar las 10 herramientas y actualizar el conteo del smoke a 14.** **Step 4: Run → PASS** (`cargo test -p neifinance-mcp` + `bash scripts/mcp-smoke.sh` OK).
 - [ ] **Step 5: Commit:** `feat(presupuesto): MCP budget and equivalence tools`
 
 ### Task 4: Tauri + UI — shell por pestañas y pantalla Presupuesto (layout B)
