@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeiFinance — Mockup</title>
+<style>
+  :root{
+    --bg:#eef1ec; --surface:#fdfefb; --ink:#182420; --muted:#5b6a62;
+    --line:#d8dfd6; --accent:#0d7a4d; --accent-ink:#ffffff; --expense:#b13a24;
+    --income:#0d7a4d; --warn:#8a5a00; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;}
+  ::selection{background:#bfe3d2}
+  button{font:inherit;cursor:pointer}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+    outline:3px solid #7cc7a5;outline-offset:2px}
+  .num{font-variant-numeric:tabular-nums}
+  header{background:var(--surface);border-bottom:1px solid var(--line)}
+  .bar{max-width:1080px;margin:0 auto;padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .logo{font-weight:700;font-size:1.15rem;letter-spacing:-.02em}
+  .logo span{color:var(--accent)}
+  .local{font-size:.82rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+  nav{display:flex;gap:6px;margin-left:auto}
+  nav button{background:none;border:1px solid transparent;border-radius:10px;padding:8px 14px;color:var(--muted);font-weight:600}
+  nav button[aria-selected="true"]{background:#e3efe6;color:var(--ink);border-color:var(--line)}
+  .primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:10px 18px;font-weight:700}
+  .primary:hover{background:#0a6540}
+  .ghost{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 16px;font-weight:600}
+  main{max-width:1080px;margin:0 auto;padding:24px 20px 64px;display:grid;gap:20px}
+  section[hidden]{display:none}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+  h1{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.02em}
+  h2{font-size:1.05rem;margin:0 0 14px}
+  .sub{color:var(--muted);font-size:.9rem;margin:0}
+  .grid{display:grid;grid-template-columns:1.2fr .8fr;gap:20px}
+  @media (max-width:820px){.grid{grid-template-columns:1fr}}
+  .balance{font-size:2.1rem;font-weight:750;letter-spacing:-.03em;margin:2px 0 12px}
+  .rows{display:grid;gap:8px}
+  .rowline{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:10px;font-size:.95rem}
+  .rowline .k{color:var(--muted)}
+  .pos{color:var(--income);font-weight:650}
+  .neg{color:var(--expense);font-weight:650}
+  /* bars chart, hand-drawn with divs, labelled synthetic */
+  .chart{display:flex;align-items:flex-end;gap:10px;height:150px;border-bottom:1px solid var(--line);padding-top:8px}
+  .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%}
+  .col .pair{display:flex;align-items:flex-end;gap:3px;width:100%;justify-content:center}
+  .col .b{width:16px;border-radius:4px 4px 0 0}
+  .b.in{background:var(--income)} .b.out{background:var(--expense)}
+  .col label{font-size:.75rem;color:var(--muted)}
+  /* category bars */
+  .cat{display:grid;grid-template-columns:110px 1fr 84px;gap:10px;align-items:center;font-size:.9rem;padding:5px 0}
+  .track{height:10px;background:#e7ece5;border-radius:99px;overflow:hidden}
+  .fill{height:100%;background:var(--accent)}
+  .fill.hot{background:var(--expense)}
+  table{width:100%;border-collapse:collapse;font-size:.95rem}
+  th{ text-align:left;color:var(--muted);font-weight:600;font-size:.82rem;padding:8px 6px;border-bottom:1px solid var(--line)}
+  td{padding:10px 6px;border-bottom:1px solid var(--line)}
+  td.amt{text-align:right;font-weight:650;white-space:nowrap}
+  td.date{color:var(--muted);white-space:nowrap}
+  .tag{font-size:.78rem;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--muted)}
+  .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  select,input[type="search"],input[type="text"],input[type="number"],input[type="date"],textarea{
+    font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  label.f{display:grid;gap:6px;font-size:.88rem;font-weight:600;color:var(--muted)}
+  .formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  @media (max-width:640px){.formgrid{grid-template-columns:1fr} td.note-cell{display:none}}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{background:#fff;border:0;padding:9px 18px;font-weight:650;color:var(--muted)}
+  .seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+  code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  pre{background:#14201a;color:#d8f0e2;border-radius:12px;padding:16px;overflow:auto;font-size:.85rem;line-height:1.55}
+  .note{font-size:.88rem;color:var(--muted)}
+  .warnbox{border:1px solid #e3c98a;background:#fdf6e3;border-radius:10px;padding:12px 14px;font-size:.9rem}
+  footer{max-width:1080px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font-size:.85rem}
+  /* Automatic dark mode: follows OS, no JS, no storage, no cookies */
+  @media (prefers-color-scheme: dark){
+    :root{--bg:#101613;--surface:#171f1a;--ink:#e8f0ea;--muted:#9db3a6;
+      --line:#2b3a31;--accent:#35b57c;--accent-ink:#08130d;--expense:#e0705a;--income:#4cc38a}
+    nav button[aria-selected="true"]{background:#223129}
+    .seg button{background:var(--surface);color:var(--muted)}
+    .seg button[aria-pressed="true"]{background:#e8f0ea;color:#101613}
+    select,input[type="search"],input[type="text"],input[type="number"],input[type="date"],textarea{background:#101613;color:var(--ink)}
+    .track{background:#26332b}
+    .warnbox{background:#2a2210;border-color:#5c4a1e}
+    ::selection{background:#1d5c3e}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo">Nei<span>Finance</span></div>
+    <span class="local">Datos en tu navegador · sin cuenta</span>
+    <span class="local">Tema automático del sistema · sin cookies</span>
+    <nav role="tablist" aria-label="Vistas">
+      <button role="tab" aria-selected="true" data-tab="panel">Panel</button>
+      <button role="tab" aria-selected="false" data-tab="movs">Movimientos</button>
+      <button role="tab" aria-selected="false" data-tab="agent">Datos y agente</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- PANEL -->
+  <section id="panel">
+    <h1>Diciembre 2026</h1>
+    <p class="sub">Tu dinero en local. Nada sale de este navegador.</p>
+    <div class="grid" style="margin-top:16px">
+      <div style="display:grid;gap:20px">
+        <div class="panel">
+          <h2>Ingresos vs gastos · últimos 6 meses</h2>
+          <div class="chart" aria-label="Gráfico de barras, datos ficticios">
+            <div class="col"><div class="pair"><div class="b in" style="height:78px"></div><div class="b out" style="height:61px"></div></div><label>Jul</label></div>
+            <div class="col"><div class="pair"><div class="b in" style="height:80px"></div><div class="b out" style="height:66px"></div></div><label>Ago</label></div>
+            <div class="col"><div class="pair"><div class="b in" style="height:74px"></div><div class="b out" style="height:88px"></div></div><label>Sep</label></div>
+            <div class="col"><div class="pair"><div class="b in" style="height:82px"></div><div class="b out" style="height:70px"></div></div><label>Oct</label></div>
+            <div class="col"><div class="pair"><div class="b in" style="height:79px"></div><div class="b out" style="height:59px"></div></div><label>Nov</label></div>
+            <div class="col"><div class="pair"><div class="b in" style="height:86px"></div><div class="b out" style="height:64px"></div></div><label>Dic</label></div>
+          </div>
+          <p class="note">Verde: ingresos · Rojo: gastos. Ahorro de diciembre: <strong class="pos">+412,30 €</strong></p>
+        </div>
+        <div class="panel">
+          <h2>Gasto por categoría · diciembre</h2>
+          <div class="cat"><span>Vivienda</span><div class="track"><div class="fill hot" style="width:92%"></div></div><span class="num">650,00 €</span></div>
+          <div class="cat"><span>Comida</span><div class="track"><div class="fill" style="width:48%"></div></div><span class="num">238,45 €</span></div>
+          <div class="cat"><span>Transporte</span><div class="track"><div class="fill" style="width:22%"></div></div><span class="num">96,20 €</span></div>
+          <div class="cat"><span>Ocio</span><div class="track"><div class="fill" style="width:16%"></div></div><span class="num">61,90 €</span></div>
+          <div class="cat"><span>Otros</span><div class="track"><div class="fill" style="width:9%"></div></div><span class="num">40,15 €</span></div>
+        </div>
+      </div>
+      <div style="display:grid;gap:20px;align-content:start">
+        <div class="panel">
+          <h2>Saldo total</h2>
+          <div class="balance num">3.482,17 €</div>
+          <div class="rows">
+            <div class="rowline"><span class="k">Este mes entra</span><span class="num pos">+1.850,00 €</span></div>
+            <div class="rowline"><span class="k">Este mes sale</span><span class="num neg">−1.086,70 €</span></div>
+            <div class="rowline"><span class="k">Cuenta principal</span><span class="num">2.910,17 €</span></div>
+            <div class="rowline"><span class="k">Efectivo</span><span class="num">572,00 €</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Añadir movimiento</h2>
+          <div class="seg" role="group" aria-label="Tipo" style="margin-bottom:14px">
+            <button id="segOut" aria-pressed="true">Gasto</button>
+            <button id="segIn" aria-pressed="false">Ingreso</button>
+          </div>
+          <form class="formgrid" onsubmit="return false">
+            <label class="f">Importe (€)<input type="text" class="num" value="12,50" inputmode="decimal"></label>
+            <label class="f">Fecha<input type="date" value="2026-12-09"></label>
+            <label class="f">Categoría<select><option>Comida</option><option>Vivienda</option><option>Transporte</option><option>Ocio</option><option>Salario</option></select></label>
+            <label class="f">Cuenta<select><option>Cuenta principal</option><option>Efectivo</option></select></label>
+            <label class="f" style="grid-column:1/-1">Nota<input type="text" placeholder="Ej.: supermercado"></label>
+          </form>
+          <button class="primary" style="margin-top:14px;width:100%">Guardar movimiento</button>
+          <p class="note">En la app real este formulario se abre como panel lateral; aquí es solo visual.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MOVIMIENTOS -->
+  <section id="movs" hidden>
+    <h1>Movimientos</h1>
+    <p class="sub">Busca, filtra por mes o categoría, edita o borra.</p>
+    <div class="panel" style="margin-top:16px">
+      <div class="tools">
+        <input type="search" placeholder="Buscar nota o categoría…" aria-label="Buscar">
+        <select aria-label="Mes"><option>Diciembre 2026</option><option>Noviembre 2026</option><option>Todos</option></select>
+        <select aria-label="Categoría"><option>Todas</option><option>Comida</option><option>Vivienda</option></select>
+        <span class="tag">23 movimientos, datos ficticios</span>
+      </div>
+      <table>
+        <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th style="text-align:right">Importe</th></tr></thead>
+        <tbody>
+          <tr><td class="date num">09 dic</td><td class="note-cell">Supermercado</td><td>Comida</td><td class="amt num neg">−12,50 €</td></tr>
+          <tr><td class="date num">08 dic</td><td class="note-cell">Abono transporte</td><td>Transporte</td><td class="amt num neg">−21,00 €</td></tr>
+          <tr><td class="date num">05 dic</td><td class="note-cell">Nómina</td><td>Salario · <span class="tag">agente</span></td><td class="amt num pos">+1.850,00 €</td></tr>
+          <tr><td class="date num">02 dic</td><td class="note-cell">Alquiler</td><td>Vivienda</td><td class="amt num neg">−650,00 €</td></tr>
+          <tr><td class="date num">01 dic</td><td class="note-cell">Internet</td><td>Vivienda</td><td class="amt num neg">−39,90 €</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Cada movimiento guarda su origen: manual, importación o agente.</p>
+      <button class="ghost">Cargar más</button>
+    </div>
+  </section>
+
+  <!-- DATOS Y AGENTE -->
+  <section id="agent" hidden>
+    <h1>Datos y agente</h1>
+    <p class="sub">Tus datos viven en este navegador (almacenamiento local). Descarga una copia para tener backup o para que un agente trabaje sobre ella.</p>
+    <div class="grid" style="margin-top:16px">
+      <div class="panel">
+        <h2>Copia de seguridad</h2>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="primary">Exportar JSON</button>
+          <button class="ghost">Exportar CSV</button>
+          <button class="ghost">Importar…</button>
+        </div>
+        <p class="warnbox" style="margin-top:16px">Si borras los datos del navegador pierdes el histórico. Exporta una copia de vez en cuando. La importación siempre pide confirmación y muestra qué va a cambiar.</p>
+        <h2 style="margin-top:20px">Cómo puede meter datos un agente</h2>
+        <p class="note">Tres caminos, todos con confirmación tuya cuando vienen de fuera:</p>
+        <ol class="note">
+          <li><strong>CLI del repo</strong> — el agente edita tu fichero exportado y tú lo importas.</li>
+          <li><strong>API en la página</strong> — <code>NeiFinance.addTransaction()</code> si el agente automatiza el navegador.</li>
+          <li><strong>Enlace de alta</strong> — <code>#add=…</code> con vista previa; nada se guarda sin tu clic.</li>
+        </ol>
+      </div>
+      <div class="panel">
+        <h2>Ejemplos para agentes</h2>
+<pre>NeiFinance.addTransaction({
+  date: "2026-12-09",
+  type: "expense",
+  amount: "12.50",      // euros, sin float
+  category: "Comida",
+  account: "principal",
+  note: "Supermercado"
+})</pre>
+<pre>node scripts/neifinance.mjs add \
+  --amount 12.50 --category Comida \
+  --note Supermercado --date 2026-12-09 \
+  --file neifinance-export.json</pre>
+        <p class="note">Detalle completo en <code>AGENTS.md</code> del repo: esquema JSON v1, reglas y ejemplos.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>Mockup desechable con datos ficticios (no es la app). La app guardará los datos en <code>localStorage</code> de tu navegador y se servirá estática desde GitHub Pages.</footer>
+
+<script>
+  const tabs = document.querySelectorAll('[data-tab]');
+  tabs.forEach(b => b.addEventListener('click', () => {
+    tabs.forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== b.dataset.tab);
+  }));
+  const segIn = document.getElementById('segIn'), segOut = document.getElementById('segOut');
+  segIn.addEventListener('click', () => { segIn.setAttribute('aria-pressed','true'); segOut.setAttribute('aria-pressed','false'); });
+  segOut.addEventListener('click', () => { segOut.setAttribute('aria-pressed','true'); segIn.setAttribute('aria-pressed','false'); });
+</script>
+</body>
+</html>

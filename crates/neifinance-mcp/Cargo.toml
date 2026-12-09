@@ -1,0 +1,18 @@
+[package]
+name = "neifinance-mcp"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "neifinance-mcp"
+path = "src/main.rs"
+
+[dependencies]
+neifinance-core = { path = "../neifinance-core" }
+# default-features off: only the stdio server surface + tool macros.
+# (brief asked for server+transport-io; "macros" is added because the
+# #[tool]/#[tool_router] attributes live behind it in rmcp 3.x)
+rmcp = { version = "3", default-features = false, features = ["server", "transport-io", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-std"] }

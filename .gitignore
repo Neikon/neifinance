@@ -1,0 +1,6 @@
+/.cargo-home/
+/target/
+/*.flatpak
+/build-app/
+/repo/
+/.superpowers/

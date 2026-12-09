@@ -1,0 +1,8 @@
+{
+  "name": "neifinance-dev",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "workspaceFolder": "/work",
+  "customizations": {}
+}

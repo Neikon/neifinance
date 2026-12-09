@@ -1,0 +1,205 @@
+# NeiFinance — guía para agentes
+
+App personal de finanzas (EUR, UI en español). Este fichero es la memoria
+operativa del repo: léelo entero antes de tocar nada. Si algo aquí contradice
+el código, gana el código — y corrige este fichero en el mismo commit.
+
+## Estado (2026-12-09)
+
+- **PoC construida y revisada** en la rama `poc-tauri-mcp` (9 commits sobre el
+  baseline de docs). Revisión final de rama limpia, sin Critical/Important.
+- **Prueba con Unsloth ejecutada y PoC aceptada por el autor (2026-12-09):**
+  la tabla de [`docs/poc-unsloth-test.md`](docs/poc-unsloth-test.md) está
+  rellena (OK en conexión, altas, dedupe y totales). El modelo además
+  detectó que el orden de lista es por inserción, no por fecha — comportamiento
+  especificado en la PoC, sin cambios.
+- La app Flatpak `io.github.Neikon.NeiFinance` está instalada (`--user`) en la
+  máquina del autor; el bundle es `neifinance.flatpak` (gitignorado, se
+  regenera con `packaging/build-flatpak.sh`).
+
+## Memoria del proyecto (codebase-memory)
+
+El repo está indexado en codebase-memory (proyecto
+`var-home-neikon-Proyectos-neifinance`) y el índice persiste **en el repo**:
+`.codebase-memory/graph.db.zst` (commiteado; no borrar). Ahí viven el grafo
+del código y 6 ADR (solo-Tauri, MCP stdio, SQLite+céntimos+huella,
+devcontainer Podman, UI sin rastro web, alcance PoC/subagentes).
+
+- Antes de explorar estructura o responder «por qué»: `index_status` +
+  `manage_adr(mode="outline")`; para símbolos, `search_graph`/`trace_path`.
+- Tras cambios estructurales relevantes: re-indexar con persistencia
+  (`index_repository` con `persistence: true`) y commitear el `.zst`
+  actualizado en el mismo commit.
+- Este `AGENTS.md` sigue siendo la fuente portable de reglas; el ADR es el
+  registro de decisiones ligado al grafo. Si difieren, gana el código y se
+  corrigen ambos.
+
+## Qué es / arquitectura
+
+**Solo Tauri + Flatpak + MCP. No hay versión web** (decisión del autor,
+2026-12-09; la spec antigua en
+`docs/superpowers/specs/2026-12-09-neifinance-design.md` describe la web
+descartada y quedó marcada como superada).
+
+```
+Agente (Unsloth / OpenCode / otro cliente MCP)
+        │  MCP por stdio (sin puertos)
+        ▼
+neifinance-mcp ──┐
+                 ├──► neifinance-core (Rust) ──► SQLite en disco (db_path())
+App Tauri ───────┘        misma lógica, mismas reglas
+```
+
+- Workspace Cargo: `crates/neifinance-core` (lógica única: DB, dinero,
+  dedupe), `crates/neifinance-mcp` (binario MCP), `src-tauri` (app).
+- Frontend: `ui/index.html`, HTML/CSS/JS vanilla sin build ni dependencias.
+  Tauri v2 con `frontendDist: "../ui"` y `bundle.active: false`.
+- Empaquetado: Flatpak ensamblado a mano con la CLI del host
+  (`packaging/build-flatpak.sh`), runtime `org.gnome.Platform//50`
+  (ahí vive WebKitGTK 4.1, que Tauri usa en Linux).
+
+## Reglas duras (no negociables sin decisión expresa del autor)
+
+1. **Dinero en céntimos enteros.** En DB `amount_cents > 0` (INTEGER). Euros
+   solo como **texto** (`"12,50"` / `"12.5"`) en UI y MCP; la única conversión
+   es `parse_amount_to_cents` en core. Nunca floats, nunca redondeo silencioso:
+   importe inválido ⇒ error y cero escritura.
+2. **Dedupe por huella determinista.** `fingerprint = fnv1a64` hex sobre
+   `date|type|amount_cents|category_norm|note_norm` (norm = trim + minúsculas,
+   **solo** eso: no colapsar espacios internos). `id` = la huella. Reimportar
+   lo mismo ⇒ `Duplicate`, 0 filas nuevas.
+3. **Una sola lógica.** App y MCP llaman a `neifinance-core` sin modificarlo
+   desde fuera. El agente nunca ejecuta SQL: solo herramientas tipadas.
+   `source`: `"manual"` (UI) / `"agent"` (MCP).
+4. **Ruta de DB única**, resuelta por `db_path()`: `NEIFINANCE_DB` →
+   `$XDG_DATA_HOME/neifinance/neifinance.db` →
+   `~/.local/share/neifinance/neifinance.db`. En Flatpak cae en
+   `~/.var/app/io.github.Neikon.NeiFinance/data/neifinance/neifinance.db`
+   (misma para app y MCP lanzado con `flatpak run --command=`).
+5. **Sin toolchain en el host.** Nada de `cargo`/`rustup`/`flatpak-builder`
+   instalados en el sistema. Compilar y testear SOLO dentro del devcontainer:
+   `./scripts/in-dev.sh '<orden>'`. El empaquetado Flatpak sí usa la CLI de
+   Flatpak ya presente en el host (no instala nada).
+6. **MCP por stdio, stdout limpio.** Nada de `println!`/`eprintln!` a stdout
+   en el servidor (rompe JSON-RPC). Errores de validación/DB ⇒ error de
+   herramienta (`isError` + mensaje legible), nunca panic ni error de protocolo.
+7. **UI segura y sin rastro web.** Datos de usuario solo vía `textContent`
+   (prohibido `innerHTML` con datos). Sin `localStorage`, sin cookies, sin
+   analytics, sin CDNs. Tema oscuro automático solo por
+   `@media (prefers-color-scheme: dark)` (CSS, sin JS ni persistencia).
+8. **Flatpak con permisos mínimos**: wayland, fallback-x11, dri, ipc. Nada de
+   `filesystem=home` ni `share=network` sin justificar. No añadir remotes ni
+   publicar nada sin que el autor lo pida expresamente.
+9. **Idioma:** UI y docs para el autor, en español. Código/comentarios, en el
+   estilo del repo (inglés técnico breve donde ya se usa).
+
+## Contrato MCP (lo que cualquier cliente descubre al conectar)
+
+Transporte stdio. Comando vía Flatpak:
+`flatpak run --command=neifinance-mcp io.github.Neikon.NeiFinance`
+(argv: `["flatpak","run","--command=neifinance-mcp","io.github.Neikon.NeiFinance"]`).
+
+| Herramienta | Entrada | Salida |
+|---|---|---|
+| `ping` | — | `"pong"` |
+| `add_transaction` | `{date: "YYYY-MM-DD", kind: "income\|expense", amount: "12,50", category, note?}` | JSON `{"id": "...", "inserted": true\|false}` (`false` = duplicado por huella) |
+| `list_transactions` | `{limit?=20}` | JSON array de movimientos |
+| `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` |
+
+API pública de core (consumir tal cual, no renombrar):
+`parse_amount_to_cents(&str)`, `db_path()`, `open_db(&Path)`,
+`add_transaction(&Connection, &NewTx, source) -> AddOutcome::{Inserted,Duplicate}`,
+`list_transactions(&Connection, limit)`, `summary(&Connection)`.
+Ojo: en DB la columna es `type`; `kind` es solo el nombre en Rust/JSON.
+
+## Comandos
+
+```bash
+# Tests y builds (solo dentro del devcontainer Podman)
+./scripts/in-dev.sh 'cargo test --workspace'
+./scripts/in-dev.sh 'cargo build --release'
+
+# Smoke del MCP contra el binario del host (DB temporal)
+bash scripts/mcp-smoke.sh
+
+# Smoke contra el MCP dentro del Flatpak (DB del sandbox; necesita DB fresca:
+# aparta antes neifinance.db a neifinance.db.bak y restaura después)
+NEIFINANCE_MCP_CMD='flatpak run --command=neifinance-mcp io.github.Neikon.NeiFinance' \
+NEIFINANCE_MCP_USE_DEFAULT_DB=1 bash scripts/mcp-smoke.sh
+
+# Reconstruir el bundle Flatpak (binarios release deben existir en target/)
+./packaging/build-flatpak.sh
+flatpak install --user --reinstall ./neifinance.flatpak
+
+# Ventana en blanco dentro del Flatpak ⇒ reensamblar con:
+FLATPAK_WEBKIT_FIX=1 ./packaging/build-flatpak.sh
+```
+
+Notas de entorno:
+
+- `scripts/in-dev.sh` usa `podman run --userns=keep-id` con
+  `CARGO_HOME=/work/.cargo-home` sobre el workspace montado. La imagen
+  (`neifinance-dev`, 3 GB) se construye una vez: `podman build -t neifinance-dev .devcontainer`.
+- `scripts/mcp-smoke.sh` asserta de verdad (4 herramientas exactas, `pong`
+  ligado a su respuesta, mismo id en dedupe, importes inválidos sin escribir).
+  Si lo tocas, mantén las aserciones ligadas a los `id` de respuesta.
+- rmcp despacha peticiones en sesión en concurrencia: respuestas pueden
+  salir desordenadas. El smoke usa dos procesos secuenciales por eso mismo.
+
+## Cómo trabajar en este repo
+
+- Una tarea = su commit, con tests que ejerciten comportamiento real
+  (DB en memoria vale). Nada de comentarios-espejo ni placeholders sin uso.
+- Antes de dar algo por bueno: corre la suite en el contenedor y, si tocas
+  el MCP, el smoke. Si tocas Flatpak, reinstala el bundle y verifica la DB
+  del sandbox con `sqlite3`.
+- Cambios de contrato (herramientas MCP, esquema, `db_path()`): actualiza
+  este fichero y `docs/poc-unsloth-test.md` en el mismo commit.
+- No commitees: `target/`, `.cargo-home/`, `*.flatpak`, `build-app/`,
+  `repo/`, ni la DB del sandbox. La DB es del usuario; trátala como suya.
+- Pushes, PRs, merges y publicación del repo Flatpak en GitHub Pages:
+  **solo a petición expresa del autor.**
+
+## Deuda conocida (minors diferidos de las revisiones, por si los atacas)
+
+Aceptados para la PoC; ninguno bloquea el uso actual, pero entran antes de
+fiarnos de dedupe con datos reales:
+
+- Huella: el payload une campos con `|` sin escapar — un `|` literal cruzado
+  entre `category`/`note` puede colisionar. Fix: escapar o length-prefix.
+- `open_db` sin `busy_timeout` ni WAL: escritura simultánea app+MCP puede dar
+  `SQLITE_BUSY` (error visible, sin corrupción; reintentar funciona).
+- `list_transactions` acepta `limit` negativo/enorme (SQLite: ilimitado).
+- Categoría vacía pasa validación; año `0000` también (ISO 8601 proléptico).
+- `open_db` crea el fichero/tabla antes de validar: una llamada inválida
+  deja DB vacía (0 filas; el smoke prueba que no escribe filas).
+- `in-dev.sh` lleva `--security-opt label=disable` (SELinux denegaba el
+  bind-mount al desarrollarlo); preferible un relabel `:z` más estrecho.
+- Imagen `rust:1-bookworm` sin pin de digest (flota; `Cargo.lock` fija crates).
+- Tauri: CSP `null` (aceptable local-only, sin contenido remoto; endurecer
+  antes de añadir cualquier contenido externo).
+- UI: `formatCents` sin separador de miles; el formulario no se limpia tras
+  añadir (el dedupe hace el reenvío seguro).
+- Icono SVG instalado en `128x128/apps/`; la convención es `scalable/apps/`.
+- Schemas generados de Tauri commiteados (ruido de revisión, inofensivo).
+- Guía de Unsloth: la variante de fallback usa ruta relativa al repo;
+  mejor ruta absoluta o advertencia «desde la raíz del repo».
+
+## Post-PoC (no implementado, no asumas que existe)
+
+- Repo Flatpak publicado en GitHub Pages (`flatpak build-update-repo`,
+  firmado GPG) y manifiesto `flatpak-builder` declarativo con dependencias
+  vendorizadas (hoy: ensamblado manual).
+- Confirmación humana por lote para importaciones del agente (bandeja de
+  propuestas); en la PoC el MCP escribe directo.
+- Importación de CSV bancario con perfil de banco aprendido + clasificación
+  por reglas/LLM que solo propone (el código convierte y deduplica).
+- Reescritura de la spec web → spec Tauri (la actual quedó superada).
+
+## Decisiones cerradas (no reabrir sin el autor)
+
+- Solo Tauri, sin web. Runtime GNOME 50 (WebKitGTK; coste cero en la máquina
+  del autor porque ya lo comparten otras apps).
+- MCP por stdio vía `flatpak run --command=`, sin puertos abiertos.
+- SQLite en disco como almacén único; nada en el navegador.
+- Devcontainer Podman para todo toolchain; host limpio siempre.
