@@ -163,6 +163,14 @@ Ojo: en DB la columna es `type`; `kind` es solo el nombre en Rust/JSON.
 # Tests de la UI (node ya presente en el host; no instala nada nuevo)
 node --test tests/
 
+# Tests E2E de la UI en navegador real: Playwright headless (Chromium del
+# devcontainer) contra ui/index.html con el puente Tauri mockeado en tests/e2e-ui.mjs.
+# Desde 2026-12-09 las pruebas de comportamiento de la UI van aquí; las de
+# contrato de comandos siguen en los tests de node de arriba. Primera vez:
+# instala playwright-core (package.json). OJO: npm dentro del contenedor
+# debe usar --cache /tmp/npm-cache o ensucia el workspace (.npm/, .cache/).
+./scripts/in-dev.sh 'npm install --cache /tmp/npm-cache && HOME=/tmp node tests/e2e-ui.mjs'
+
 # Smoke del MCP contra el binario del host (DB temporal)
 bash scripts/mcp-smoke.sh
 

@@ -6,3 +6,5 @@
 /.superpowers/
 
 /src-tauri/gen/
+/node_modules/
+/e2e-inversiones.png
