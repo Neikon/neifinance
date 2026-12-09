@@ -138,11 +138,13 @@ Veredicto: ☑ PoC OK (aceptada por el autor, 2026-12-09) · ☐ Falla el servid
 
 ## 7. Flujo presupuesto (desde la rama `presupuesto`)
 
-El servidor MCP expone 14 herramientas: las 4 de la PoC (`ping`,
+El servidor MCP expone 17 herramientas: las 4 de la PoC (`ping`,
 `add_transaction`, `list_transactions`, `get_summary`) más `get_budget`,
 `set_salary`, `upsert_budget_item`, `delete_budget_item`,
 `apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
-`delete_equivalence`, `list_unassigned` y `assign_unassigned`.
+`delete_equivalence`, `list_unassigned`, `assign_unassigned`,
+`update_transaction`, `delete_transaction` y `restore_transaction`
+(estas tres corrigen/borran/restauran un movimiento por su `id`).
 
 Flujo típico con un extracto: el agente da de alta los movimientos con
 `add_transaction` (la categoría = texto del extracto, p. ej. `SEGCAIXA`);

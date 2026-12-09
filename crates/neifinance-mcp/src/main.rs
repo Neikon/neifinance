@@ -8,7 +8,7 @@ use neifinance_core::{
     list_equivalences as core_list_eq, list_transactions as core_list, open_db,
     set_salary as core_set_salary, summary as core_summary, upsert_budget_item as core_upsert_item,
     upsert_equivalence as core_upsert_eq, validate_budget_amount, validate_budget_month,
-    validate_budget_section, validate_new_tx, AddOutcome, NewTx,
+    validate_budget_section, validate_new_tx, AddOutcome, DeletedTx, NewTx, Tx,
 };
 use rmcp::{
     handler::server::wrapper::Parameters,
@@ -69,6 +69,37 @@ struct UpsertEquivalenceParams {
 struct DeleteEquivalenceParams {
     pattern: String,
     section: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct UpdateTransactionParams {
+    id: String,
+    date: String,
+    kind: String,
+    amount: String,
+    category: String,
+    #[serde(default)]
+    note: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct DeleteTransactionParams {
+    id: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct RestoreTransactionParams {
+    /// Fields of a transaction previously returned by delete_transaction
+    /// (including its created_at), so it can be restored exactly.
+    id: String,
+    date: String,
+    kind: String,
+    amount_cents: i64,
+    category: String,
+    #[serde(default)]
+    note: String,
+    source: String,
+    created_at: String,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -148,6 +179,80 @@ impl NeiFinance {
                 AddOutcome::Inserted(id) => serde_json::json!({ "id": id, "inserted": true }).to_string(),
                 AddOutcome::Duplicate(id) => serde_json::json!({ "id": id, "inserted": false }).to_string(),
             })
+        })())
+    }
+
+    #[tool(description = "Update an existing transaction by id, replacing date/kind/amount/category/note. Returns the updated transaction as JSON (its id is the fingerprint and changes with the content). Fails without writing if the result would duplicate another transaction.")]
+    fn update_transaction(&self, Parameters(p): Parameters<UpdateTransactionParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            require_non_empty(&p.id, "transaction id must not be empty")?;
+            let tx = NewTx {
+                date: p.date.clone(),
+                kind: p.kind.clone(),
+                amount: p.amount.clone(),
+                category: p.category.clone(),
+                note: p.note.clone(),
+            };
+            // Validate first: invalid input must not even create the DB file.
+            validate_new_tx(&tx)?;
+            let conn = open_db(&db_path())?;
+            json_or_error(&neifinance_core::update_transaction(&conn, &p.id, &tx)?)
+        })())
+    }
+
+    #[tool(description = "Delete a transaction by id. Returns the deleted transaction as JSON including created_at, so it can be passed back to restore_transaction for an exact undo.")]
+    fn delete_transaction(&self, Parameters(p): Parameters<DeleteTransactionParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            require_non_empty(&p.id, "transaction id must not be empty")?;
+            let conn = open_db(&db_path())?;
+            let deleted = neifinance_core::delete_transaction(&conn, &p.id)?;
+            let t = &deleted.tx;
+            Ok(serde_json::json!({
+                "id": t.id,
+                "date": t.date,
+                "kind": t.kind,
+                "amount_cents": t.amount_cents,
+                "category": t.category,
+                "note": t.note,
+                "source": t.source,
+                "created_at": deleted.created_at,
+            })
+            .to_string())
+        })())
+    }
+
+    #[tool(description = "Restore a transaction previously returned by delete_transaction, with its original id and created_at. Fails if it already exists.")]
+    fn restore_transaction(&self, Parameters(p): Parameters<RestoreTransactionParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            require_non_empty(&p.id, "transaction id must not be empty")?;
+            require_non_empty(&p.created_at, "created_at must not be empty")?;
+            require_non_empty(&p.source, "source must not be empty")?;
+            // Validate before opening the DB, like the other writes.
+            let amount = format!("{}.{:02}", p.amount_cents / 100, p.amount_cents.rem_euclid(100));
+            validate_new_tx(&NewTx {
+                date: p.date.clone(),
+                kind: p.kind.clone(),
+                amount,
+                category: p.category.clone(),
+                note: p.note.clone(),
+            })?;
+            let conn = open_db(&db_path())?;
+            neifinance_core::restore_transaction(
+                &conn,
+                &DeletedTx {
+                    tx: Tx {
+                        id: p.id.clone(),
+                        date: p.date.clone(),
+                        kind: p.kind.clone(),
+                        amount_cents: p.amount_cents,
+                        category: p.category.clone(),
+                        note: p.note.clone(),
+                        source: p.source.clone(),
+                    },
+                    created_at: p.created_at.clone(),
+                },
+            )?;
+            Ok(OK.to_string())
         })())
     }
 

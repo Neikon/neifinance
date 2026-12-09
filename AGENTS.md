@@ -20,7 +20,7 @@ el código, gana el código — y corrige este fichero en el mismo commit.
 - **Presupuesto implementado en la rama `presupuesto` (pendiente de merge):**
   pestañas Presupuesto/Equivalencias/Movimientos, plan mensual con copia al
   escribir un mes nuevo, objetivos 50/30/20, equivalencias y «Sin asignar»
-  asignable; 14 herramientas MCP (ver contrato abajo). Verificado en vivo
+  asignable; 17 herramientas MCP (ver contrato abajo). Verificado en vivo
   contra el Flatpak instalado (captura y limpieza de marcadores, 2026-12-09).
 
 ## Memoria del proyecto (codebase-memory)
@@ -111,6 +111,9 @@ Transporte stdio. Comando vía Flatpak:
 |---|---|---|
 | `ping` | — | `"pong"` |
 | `add_transaction` | `{date: "YYYY-MM-DD", kind: "income\|expense", amount: "12,50", category, note?}` | JSON `{"id": "...", "inserted": true\|false}` (`false` = duplicado por huella) |
+| `update_transaction` | `{id, date, kind, amount, category, note?}` | JSON del movimiento actualizado (el `id` es la huella: cambia con el contenido); error sin escribir si duplicaría otro |
+| `delete_transaction` | `{id}` | JSON del movimiento borrado incl. `created_at` (para `restore_transaction`) |
+| `restore_transaction` | `{id, date, kind, amount_cents, category, note?, source, created_at}` (los campos de `delete_transaction`) | `{"ok":true}`; error si ya existe |
 | `list_transactions` | `{limit?=20}` | JSON array de movimientos |
 | `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` |
 | `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents), `buckets[]` 50/30/20 (section/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents), `unassigned[]` (category/kind/total_cents/count) |
@@ -167,7 +170,7 @@ Notas de entorno:
 - `scripts/in-dev.sh` usa `podman run --userns=keep-id` con
   `CARGO_HOME=/work/.cargo-home` sobre el workspace montado. La imagen
   (`neifinance-dev`, 3 GB) se construye una vez: `podman build -t neifinance-dev .devcontainer`.
-- `scripts/mcp-smoke.sh` asserta de verdad (14 herramientas exactas, `pong`
+- `scripts/mcp-smoke.sh` asserta de verdad (17 herramientas exactas, `pong`
   ligado a su respuesta, mismo id en dedupe, importes inválidos sin escribir).
   Si lo tocas, mantén las aserciones ligadas a los `id` de respuesta.
 - rmcp despacha peticiones en sesión en concurrencia: respuestas pueden

@@ -25,7 +25,7 @@ pub enum AddOutcome {
     Duplicate(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tx {
     pub id: String,
     pub date: String,
@@ -34,6 +34,14 @@ pub struct Tx {
     pub category: String,
     pub note: String,
     pub source: String,
+}
+
+/// A deleted transaction plus its original `created_at`, so undo can
+/// re-insert the exact row (id, source and creation time preserved).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct DeletedTx {
+    pub tx: Tx,
+    pub created_at: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -278,6 +286,122 @@ pub fn add_transaction(conn: &Connection, tx: &NewTx, source: &str) -> Result<Ad
             None => Err(e.to_string()),
         },
     }
+}
+
+/// Replaces the transaction `id` with `tx` (validated first). The id is the
+/// fingerprint, so it changes with the content; `created_at` and `source`
+/// are preserved. Fails with no write when the new fingerprint collides
+/// with a different existing row (current or legacy fingerprint).
+pub fn update_transaction(conn: &Connection, id: &str, tx: &NewTx) -> Result<Tx, String> {
+    let amount_cents = validate_new_tx(tx)?;
+    if id.trim().is_empty() {
+        return Err("transaction id must not be empty".into());
+    }
+    let new_id = fingerprint(&tx.date, &tx.kind, amount_cents, &tx.category, &tx.note);
+    let write = begin_write_tx(conn)?;
+    let source: String = write
+        .query_row("SELECT source FROM transactions WHERE id = ?1", params![id], |r| r.get(0))
+        .optional()
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("transaction not found: {id}"))?;
+    if new_id != id {
+        if let Some(existing) = existing_id(&write, &new_id)? {
+            if existing != id {
+                return Err("the updated transaction would duplicate an existing one".into());
+            }
+        }
+        let legacy = legacy_fingerprint(&tx.date, &tx.kind, amount_cents, &tx.category, &tx.note);
+        if legacy != new_id {
+            if let Some(existing) = existing_id(&write, &legacy)? {
+                if existing != id {
+                    return Err("the updated transaction would duplicate an existing one".into());
+                }
+            }
+        }
+    }
+    write
+        .execute(
+            "UPDATE transactions SET id = ?1, fingerprint = ?1, date = ?2, type = ?3, \
+             amount_cents = ?4, category = ?5, note = ?6 WHERE id = ?7",
+            params![new_id, tx.date, tx.kind, amount_cents, tx.category, tx.note, id],
+        )
+        .map_err(|e| e.to_string())?;
+    write.commit().map_err(|e| e.to_string())?;
+    Ok(Tx {
+        id: new_id,
+        date: tx.date.clone(),
+        kind: tx.kind.clone(),
+        amount_cents,
+        category: tx.category.clone(),
+        note: tx.note.clone(),
+        source,
+    })
+}
+
+/// Deletes the transaction `id` and returns it (with `created_at`) so the
+/// caller can restore it exactly via `restore_transaction`.
+pub fn delete_transaction(conn: &Connection, id: &str) -> Result<DeletedTx, String> {
+    if id.trim().is_empty() {
+        return Err("transaction id must not be empty".into());
+    }
+    let write = begin_write_tx(conn)?;
+    let row: Option<(String, String, String, i64, String, String, String, String)> = write
+        .query_row(
+            "SELECT id, date, type, amount_cents, category, note, source, created_at \
+             FROM transactions WHERE id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    let (tid, date, kind, amount_cents, category, note, source, created_at) =
+        row.ok_or_else(|| format!("transaction not found: {id}"))?;
+    write
+        .execute("DELETE FROM transactions WHERE id = ?1", params![tid])
+        .map_err(|e| e.to_string())?;
+    write.commit().map_err(|e| e.to_string())?;
+    Ok(DeletedTx {
+        tx: Tx { id: tid, date, kind, amount_cents, category, note, source },
+        created_at,
+    })
+}
+
+/// Re-inserts a previously deleted transaction with its original id,
+/// fingerprint, `created_at` and `source`. Fails when that transaction
+/// already exists (already restored, or a colliding row is present).
+pub fn restore_transaction(conn: &Connection, deleted: &DeletedTx) -> Result<(), String> {
+    let tx = &deleted.tx;
+    if tx.id.trim().is_empty() {
+        return Err("transaction id must not be empty".into());
+    }
+    if deleted.created_at.trim().is_empty() {
+        return Err("created_at must not be empty".into());
+    }
+    validate_date(&tx.date)?;
+    if tx.kind != "income" && tx.kind != "expense" {
+        return Err(format!("invalid kind (expected income|expense): {}", tx.kind));
+    }
+    if tx.category.trim().is_empty() {
+        return Err("category must not be empty".into());
+    }
+    if tx.amount_cents <= 0 {
+        return Err("amount_cents must be positive".into());
+    }
+    if tx.source.trim().is_empty() {
+        return Err("source must not be empty".into());
+    }
+    let write = begin_write_tx(conn)?;
+    if existing_id(&write, &tx.id)?.is_some() {
+        return Err("transaction already exists (already restored?)".into());
+    }
+    write
+        .execute(
+            "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at) \
+             VALUES (?1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![tx.id, tx.date, tx.kind, tx.amount_cents, tx.category, tx.note, tx.source, deleted.created_at],
+        )
+        .map_err(|e| e.to_string())?;
+    write.commit().map_err(|e| e.to_string())
 }
 
 pub fn list_transactions(conn: &Connection, limit: i64) -> Result<Vec<Tx>, String> {
@@ -1824,5 +1948,69 @@ mod tests {
         drop(c1);
         drop(c2);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn update_transaction_recomputes_fingerprint_and_rejects_collision() {
+        let c = open_db_in_memory();
+        let a = tx("2026-12-09", "expense", "12,50", "Comida");
+        let AddOutcome::Inserted(id_a) = add_transaction(&c, &a, "manual").unwrap() else {
+            panic!("insert a");
+        };
+        let b = tx("2026-12-09", "expense", "3", "Cafe");
+        let AddOutcome::Inserted(id_b) = add_transaction(&c, &b, "agent").unwrap() else {
+            panic!("insert b");
+        };
+        // Update a -> different content: new id, source/created_at preserved.
+        let upd = NewTx { amount: "20".into(), note: "Super".into(), ..a.clone() };
+        let updated = update_transaction(&c, &id_a, &upd).unwrap();
+        assert_ne!(updated.id, id_a);
+        assert_eq!(updated.amount_cents, 2000);
+        assert_eq!(updated.source, "manual");
+        // Re-adding the updated content dedupes against the new fingerprint.
+        assert!(matches!(
+            add_transaction(&c, &upd, "agent").unwrap(),
+            AddOutcome::Duplicate(id) if id == updated.id
+        ));
+        assert_eq!(summary(&c).unwrap().count, 2);
+        // Updating b onto a's new content collides with a different row: no write.
+        assert!(update_transaction(&c, &id_b, &upd).is_err());
+        let listed = list_transactions(&c, 10).unwrap();
+        assert_eq!(listed.len(), 2);
+        assert!(listed.iter().any(|t| t.id == id_b && t.amount_cents == 300));
+        // Unknown id and invalid content fail too.
+        assert!(update_transaction(&c, "nope", &upd).is_err());
+        let bad = NewTx { amount: "abc".into(), ..a.clone() };
+        assert!(update_transaction(&c, &updated.id, &bad).is_err());
+    }
+
+    #[test]
+    fn delete_then_restore_transaction_roundtrip() {
+        let c = open_db_in_memory();
+        let a = tx("2026-12-09", "expense", "12,50", "Comida");
+        let AddOutcome::Inserted(id) = add_transaction(&c, &a, "agent").unwrap() else {
+            panic!("insert");
+        };
+        let deleted = delete_transaction(&c, &id).unwrap();
+        assert_eq!(deleted.tx.id, id);
+        assert_eq!(deleted.tx.amount_cents, 1250);
+        assert_eq!(deleted.tx.source, "agent");
+        assert!(!deleted.created_at.is_empty());
+        assert_eq!(summary(&c).unwrap().count, 0);
+        assert!(delete_transaction(&c, &id).is_err());
+
+        restore_transaction(&c, &deleted).unwrap();
+        assert_eq!(summary(&c).unwrap().count, 1);
+        let created: String = c
+            .query_row("SELECT created_at FROM transactions WHERE id = ?1", params![id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(created, deleted.created_at);
+        // Second restore errors; the updated content dedupes against it.
+        assert!(restore_transaction(&c, &deleted).is_err());
+        assert!(matches!(
+            add_transaction(&c, &a, "manual").unwrap(),
+            AddOutcome::Duplicate(existing) if existing == id
+        ));
+        assert_eq!(summary(&c).unwrap().count, 1);
     }
 }

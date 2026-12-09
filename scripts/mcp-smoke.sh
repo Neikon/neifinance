@@ -66,16 +66,17 @@ sed 's/\\"/"/g' "$OUT" >"$CLEAN"
 fail() { echo "FAIL: $1" >&2; exit 1; }
 check() { grep -qF "$2" "$CLEAN" || fail "$1 (missing: $2)"; }
 
-for tool in ping add_transaction list_transactions get_summary get_budget set_salary \
+for tool in ping add_transaction update_transaction delete_transaction restore_transaction \
+  list_transactions get_summary get_budget set_salary \
   upsert_budget_item delete_budget_item apply_actuals_to_plan list_equivalences \
   upsert_equivalence delete_equivalence list_unassigned assign_unassigned; do
   check "tools/list contains $tool" "\"$tool\""
 done
-# Exactly 14 tools (a plain name-presence loop would pass with a 15th).
+# Exactly 17 tools (a plain name-presence loop would pass with an 18th).
 # Count only tool entries ("name":"<tool>"), not schema properties named
 # "name" (budget-item inputs), which would inflate a plain '"name":' count.
 n_tools=$(grep -F '"id":2,' "$CLEAN" | grep -o '"name":"[a-z_]*"' | wc -l)
-[ "$((n_tools))" -eq 14 ] || fail "tools/list returned $n_tools tools, expected exactly 14"
+[ "$((n_tools))" -eq 17 ] || fail "tools/list returned $n_tools tools, expected exactly 17"
 # Bind pong to the id:3 response itself (tools/list text also mentions pong).
 grep -F '"id":3,' "$CLEAN" | grep -qF '"text":"pong"' || fail "ping response (id 3) is not pong"
 # Dedupe must return the SAME id as the first insert.

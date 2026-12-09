@@ -8,7 +8,7 @@ use neifinance_core::{
     summary as core_summary, upsert_budget_item as core_upsert_item,
     upsert_equivalence as core_upsert_eq, validate_budget_amount, validate_budget_month,
     validate_budget_section, validate_new_tx, AddOutcome, ApplySummary, AssignSummary,
-    BudgetView, Equivalence, NewTx, Summary, Tx, UnassignedGroup,
+    BudgetView, DeletedTx, Equivalence, NewTx, Summary, Tx, UnassignedGroup,
 };
 
 #[tauri::command]
@@ -23,6 +23,42 @@ fn add_transaction(input: NewTx) -> Result<AddOutcome, String> {
     validate_new_tx(&input)?;
     let conn = open_db(&db_path())?;
     neifinance_core::add_transaction(&conn, &input, "manual")
+}
+
+#[tauri::command]
+fn update_transaction(id: String, input: NewTx) -> Result<Tx, String> {
+    require_non_empty(&id, "transaction id must not be empty")?;
+    validate_new_tx(&input)?;
+    let conn = open_db(&db_path())?;
+    neifinance_core::update_transaction(&conn, &id, &input)
+}
+
+#[tauri::command]
+fn delete_transaction(id: String) -> Result<DeletedTx, String> {
+    require_non_empty(&id, "transaction id must not be empty")?;
+    let conn = open_db(&db_path())?;
+    neifinance_core::delete_transaction(&conn, &id)
+}
+
+#[tauri::command]
+fn restore_transaction(deleted: DeletedTx) -> Result<(), String> {
+    require_non_empty(&deleted.tx.id, "transaction id must not be empty")?;
+    require_non_empty(&deleted.created_at, "created_at must not be empty")?;
+    require_non_empty(&deleted.tx.source, "source must not be empty")?;
+    let amount = format!(
+        "{}.{:02}",
+        deleted.tx.amount_cents / 100,
+        deleted.tx.amount_cents.rem_euclid(100)
+    );
+    validate_new_tx(&NewTx {
+        date: deleted.tx.date.clone(),
+        kind: deleted.tx.kind.clone(),
+        amount,
+        category: deleted.tx.category.clone(),
+        note: deleted.tx.note.clone(),
+    })?;
+    let conn = open_db(&db_path())?;
+    neifinance_core::restore_transaction(&conn, &deleted)
 }
 
 #[tauri::command]
@@ -152,6 +188,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             list_transactions,
             add_transaction,
+            update_transaction,
+            delete_transaction,
+            restore_transaction,
             get_summary,
             get_budget,
             set_salary,

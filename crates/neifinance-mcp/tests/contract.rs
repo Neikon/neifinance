@@ -76,7 +76,7 @@ fn mcp_wire_contract() {
     let _ = std::fs::remove_file(&db);
     let mut mcp = spawn_mcp(&db);
 
-    // Exactly the 14 contracted tools (as a set).
+    // Exactly the 17 contracted tools (as a set).
     mcp.send(serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}));
     let list = mcp.await_id(2);
     let mut names: Vec<&str> = list["result"]["tools"].as_array().unwrap()
@@ -84,9 +84,10 @@ fn mcp_wire_contract() {
     names.sort_unstable();
     assert_eq!(names, [
         "add_transaction", "apply_actuals_to_plan", "assign_unassigned",
-        "delete_budget_item", "delete_equivalence", "get_budget", "get_summary",
-        "list_equivalences", "list_transactions", "list_unassigned", "ping",
-        "set_salary", "upsert_budget_item", "upsert_equivalence",
+        "delete_budget_item", "delete_equivalence", "delete_transaction",
+        "get_budget", "get_summary", "list_equivalences", "list_transactions",
+        "list_unassigned", "ping", "restore_transaction", "set_salary",
+        "update_transaction", "upsert_budget_item", "upsert_equivalence",
     ]);
 
     assert_eq!(tool_text(&mcp.call(3, "ping", serde_json::json!({}))), "pong");
@@ -234,6 +235,38 @@ fn mcp_wire_contract() {
     let month = v["month"].as_str().unwrap();
     assert_eq!(month.len(), 7);
     assert_eq!(&month[4..5], "-");
+
+    // --- Transaction update/delete/restore on the first Comida row (id) ---
+    let upd: serde_json::Value = serde_json::from_str(&tool_text(&mcp.call(28, "update_transaction", serde_json::json!({
+        "id": id, "date": "2026-12-09", "kind": "expense", "amount": "13,50",
+        "category": "Comida", "note": "Contract2"})))).unwrap();
+    assert_eq!(upd["amount_cents"], 1350);
+    assert_eq!(upd["category"], "Comida");
+    assert_eq!(upd["source"], "agent");
+    let id2 = upd["id"].as_str().unwrap().to_string();
+    assert_ne!(id2, id);
+
+    // Invalid update: tool error, nothing written.
+    let bad_upd = mcp.call(29, "update_transaction", serde_json::json!({
+        "id": id2, "date": "2026-12-09", "kind": "expense", "amount": "abc",
+        "category": "Comida"}));
+    assert_eq!(bad_upd["result"]["isError"], true);
+
+    let deleted: serde_json::Value = serde_json::from_str(
+        &tool_text(&mcp.call(30, "delete_transaction", serde_json::json!({"id": id2})))).unwrap();
+    assert_eq!(deleted["id"], id2);
+    assert_eq!(deleted["amount_cents"], 1350);
+    assert!(!deleted["created_at"].as_str().unwrap().is_empty());
+
+    let restored = ok(&mcp.call(31, "restore_transaction", deleted.clone()));
+    assert_eq!(restored, serde_json::json!({"ok": true}));
+    // Second restore of the same payload errors (already exists).
+    let again = mcp.call(32, "restore_transaction", deleted);
+    assert_eq!(again["result"]["isError"], true);
+
+    let listed: serde_json::Value = serde_json::from_str(
+        &tool_text(&mcp.call(33, "list_transactions", serde_json::json!({"limit": 50})))).unwrap();
+    assert!(listed.as_array().unwrap().iter().any(|t| t["id"] == id2 && t["amount_cents"] == 1350));
 
     mcp.child.kill().ok();
     let _ = std::fs::remove_file(&db);
