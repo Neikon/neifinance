@@ -4,7 +4,7 @@
 // returns the exact serde shapes core emits (camelCase portfolio fields,
 // snake_case budget/transaction fields) — shapes themselves stay pinned
 // by the Rust MCP contract tests; this script pins DOM behavior.
-// Run: ./scripts/in-dev.sh 'node tests/e2e-ui.mjs'  (after `npm install`)
+// Run: ./scripts/in-dev.sh 'npm install --cache /tmp/npm-cache && HOME=/tmp node tests/e2e-ui.mjs'
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -31,6 +31,90 @@ function check(name, cond) {
   if (!cond) failures++;
 }
 
+// Injected before any page script (Playwright addInitScript). Self-contained:
+// it cannot reference this module's scope.
+function mockBridge() {
+  const items = [
+    { id: 1, section: "savings", entity: "Banco", concept: "Fondo emergencia", amountCents: 200000 },
+    { id: 2, section: "investments", entity: "MyInvestor", concept: "MSCI World", amountCents: 30000 },
+    { id: 3, section: "investments", entity: "Indexa", concept: "Renta fija", amountCents: 70000 },
+  ];
+  let nextId = 4;
+  function parseAmount(text) {
+    let t = String(text).trim().replace(/\s/g, "");
+    if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+    const n = Number(t);
+    if (!t || !Number.isFinite(n) || n <= 0) throw "invalid amount: " + text;
+    return Math.round(n * 100);
+  }
+  function validate(section, entity, concept, cents) {
+    if (section !== "savings" && section !== "investments") throw "invalid portfolio section: " + section;
+    if (!entity.trim()) throw "entity must not be empty";
+    if (!concept.trim()) throw "concept must not be empty";
+    if (!(cents > 0)) throw "amount must be > 0";
+  }
+  function view() {
+    const savingsCents = items.filter((i) => i.section === "savings").reduce((s, i) => s + i.amountCents, 0);
+    const investmentsCents = items.filter((i) => i.section === "investments").reduce((s, i) => s + i.amountCents, 0);
+    return {
+      totalCents: savingsCents + investmentsCents,
+      savingsCents,
+      investmentsCents,
+      items: items.map((i) => ({ ...i })),
+    };
+  }
+  const bucket = (section) => ({
+    section, target_cents: 0, planned_cents: 0, real_cents: 0, consumed_pct: 0, remaining_cents: 0,
+  });
+  async function invoke(cmd, args = {}) {
+    switch (cmd) {
+      case "list_portfolio":
+        return view();
+      case "add_portfolio_item": {
+        const cents = parseAmount(args.amount);
+        validate(args.section, args.entity, args.concept, cents);
+        const item = {
+          id: nextId++, section: args.section,
+          entity: args.entity.trim(), concept: args.concept.trim(), amountCents: cents,
+        };
+        items.push(item);
+        return item.id;
+      }
+      case "update_portfolio_item": {
+        const item = items.find((i) => i.id === args.id);
+        if (!item) throw "portfolio item not found: " + args.id;
+        const cents = parseAmount(args.amount);
+        validate(args.section, args.entity, args.concept, cents);
+        item.section = args.section;
+        item.entity = args.entity.trim();
+        item.concept = args.concept.trim();
+        item.amountCents = cents;
+        return { ...item };
+      }
+      case "delete_portfolio_item": {
+        const idx = items.findIndex((i) => i.id === args.id);
+        if (idx < 0) throw "portfolio item not found: " + args.id;
+        return items.splice(idx, 1)[0];
+      }
+      case "get_summary":
+        return { income_cents: 0, expense_cents: 0, count: 0 };
+      case "list_transactions":
+        return [];
+      case "list_equivalences":
+        return [];
+      case "get_budget":
+        return {
+          month: args.month || "2026-12",
+          salary_planned_cents: 0, salary_real_cents: 0, planned_income_cents: 0,
+          items: [], buckets: [bucket("needs"), bucket("wants"), bucket("savings")], unassigned: [],
+        };
+      default:
+        return {};
+    }
+  }
+  window.__TAURI__ = { core: { invoke } };
+}
+
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
   args: ["--no-sandbox", "--disable-dev-shm-usage"],
@@ -38,87 +122,7 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ viewport: { width: 900, height: 900 } });
   page.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
-  await page.addInitScript(() => {
-    const items = [
-      { id: 1, section: "savings", entity: "Banco", concept: "Fondo emergencia", amountCents: 200000 },
-      { id: 2, section: "investments", entity: "MyInvestor", concept: "MSCI World", amountCents: 30000 },
-      { id: 3, section: "investments", entity: "Indexa", concept: "Renta fija", amountCents: 70000 },
-    ];
-    let nextId = 4;
-    function parseAmount(text) {
-      let t = String(text).trim().replace(/\s/g, "");
-      if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
-      const n = Number(t);
-      if (!t || !Number.isFinite(n) || n <= 0) throw "invalid amount: " + text;
-      return Math.round(n * 100);
-    }
-    function validate(section, entity, concept, cents) {
-      if (section !== "savings" && section !== "investments") throw "invalid portfolio section: " + section;
-      if (!entity.trim()) throw "entity must not be empty";
-      if (!concept.trim()) throw "concept must not be empty";
-      if (!(cents > 0)) throw "amount must be > 0";
-    }
-    function view() {
-      const savingsCents = items.filter((i) => i.section === "savings").reduce((s, i) => s + i.amountCents, 0);
-      const investmentsCents = items.filter((i) => i.section === "investments").reduce((s, i) => s + i.amountCents, 0);
-      return {
-        totalCents: savingsCents + investmentsCents,
-        savingsCents,
-        investmentsCents,
-        items: items.map((i) => ({ ...i })),
-      };
-    }
-    const bucket = (section) => ({
-      section, target_cents: 0, planned_cents: 0, real_cents: 0, consumed_pct: 0, remaining_cents: 0,
-    });
-    async function invoke(cmd, args = {}) {
-      switch (cmd) {
-        case "list_portfolio":
-          return view();
-        case "add_portfolio_item": {
-          const cents = parseAmount(args.amount);
-          validate(args.section, args.entity, args.concept, cents);
-          const item = {
-            id: nextId++, section: args.section,
-            entity: args.entity.trim(), concept: args.concept.trim(), amountCents: cents,
-          };
-          items.push(item);
-          return item.id;
-        }
-        case "update_portfolio_item": {
-          const item = items.find((i) => i.id === args.id);
-          if (!item) throw "portfolio item not found: " + args.id;
-          const cents = parseAmount(args.amount);
-          validate(args.section, args.entity, args.concept, cents);
-          item.section = args.section;
-          item.entity = args.entity.trim();
-          item.concept = args.concept.trim();
-          item.amountCents = cents;
-          return { ...item };
-        }
-        case "delete_portfolio_item": {
-          const idx = items.findIndex((i) => i.id === args.id);
-          if (idx < 0) throw "portfolio item not found: " + args.id;
-          return items.splice(idx, 1)[0];
-        }
-        case "get_summary":
-          return { income_cents: 0, expense_cents: 0, count: 0 };
-        case "list_transactions":
-          return [];
-        case "list_equivalences":
-          return [];
-        case "get_budget":
-          return {
-            month: args.month || "2026-12",
-            salary_planned_cents: 0, salary_real_cents: 0, planned_income_cents: 0,
-            items: [], buckets: [bucket("needs"), bucket("wants"), bucket("savings")], unassigned: [],
-          };
-        default:
-          return {};
-      }
-    }
-    window.__TAURI__ = { core: { invoke } };
-  });
+  await page.addInitScript(mockBridge);
 
   await page.goto(url);
   await page.waitForSelector('[data-tab="inversiones"]');
@@ -182,6 +186,32 @@ try {
   // 5) Screenshot evidence (element of the whole tab panel).
   await page.locator("#panel-inversiones").screenshot({ path: path.join(root, "e2e-inversiones.png") });
   console.log("screenshot: e2e-inversiones.png");
+  await page.close();
+
+  // 6) Dark mode: same seeded data, prefers-color-scheme: dark emulated.
+  //    The app must repaint with dark surfaces (media query, no JS toggle)
+  //    and render the same amounts/percentages legibly.
+  const dark = await browser.newPage({ viewport: { width: 900, height: 900 } });
+  dark.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
+  await dark.emulateMedia({ colorScheme: "dark" });
+  await dark.addInitScript(mockBridge);
+  await dark.goto(url);
+  await dark.waitForSelector('[data-tab="inversiones"]');
+  await dark.click('[data-tab="inversiones"]');
+  await dark.waitForFunction(() =>
+    document.getElementById("portfolio-total")?.textContent.includes("3.000,00"));
+  const darkBg = await dark.evaluate(() => {
+    const panel = document.querySelector("#panel-inversiones .panel");
+    return getComputedStyle(panel).backgroundColor;
+  });
+  const m = darkBg.match(/\d+/g).map(Number);
+  const luminance = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2];
+  check(`modo oscuro: fondo del panel oscuro (${darkBg})`, luminance < 60);
+  const darkText = await dark.locator("#portfolio-investments-list").innerText();
+  check("modo oscuro: mismas filas y % (sin NaN)",
+    darkText.includes("MyInvestor — MSCI World") && darkText.includes("% bloque 30,0 %") && !darkText.includes("NaN"));
+  await dark.locator("#panel-inversiones").screenshot({ path: path.join(root, "e2e-inversiones-dark.png") });
+  console.log("screenshot: e2e-inversiones-dark.png");
 } finally {
   await browser.close();
   server.close();
