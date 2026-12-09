@@ -72,17 +72,27 @@
 
   function formatCents(cents) {
     const abs = Math.abs(cents);
-    return Math.floor(abs / 100) + "," + String(abs % 100).padStart(2, "0") + " €";
+    const euros = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return euros + "," + String(abs % 100).padStart(2, "0") + " €";
   }
 
+  let lastSignature = null;
   async function refresh() {
     const summary = await invoke("get_summary");
+    const txs = await invoke("list_transactions", { limit: 100 });
+    // Polling runs every 2s: skip the repaint (and keep text selection) when
+    // nothing changed since the last paint.
+    const signature =
+      summary.income_cents + "/" + summary.expense_cents + "/" + summary.count +
+      ":" + txs.map((tx) => tx.id).join(",");
+    if (signature === lastSignature) return;
+    lastSignature = signature;
+
     summaryEl.textContent =
       "Ingresos: " + formatCents(summary.income_cents) +
       " · Gastos: " + formatCents(summary.expense_cents) +
       " · Movimientos: " + summary.count;
 
-    const txs = await invoke("list_transactions", { limit: 100 });
     listEl.replaceChildren();
     for (const tx of txs) {
       const li = document.createElement("li");
@@ -115,8 +125,14 @@
           note: document.getElementById("note").value,
         },
       });
-      messageEl.textContent =
-        result.outcome === "Inserted" ? "Añadido" : "Duplicado: ya existía";
+      if (result.outcome === "Inserted") {
+        messageEl.textContent = "Añadido";
+        document.getElementById("amount").value = "";
+        document.getElementById("category").value = "";
+        document.getElementById("note").value = "";
+      } else {
+        messageEl.textContent = "Duplicado: ya existía";
+      }
       await refresh();
     } catch (e) {
       showError(e);

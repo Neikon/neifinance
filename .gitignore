@@ -4,3 +4,5 @@
 /build-app/
 /repo/
 /.superpowers/
+
+/src-tauri/gen/
