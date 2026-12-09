@@ -19,12 +19,21 @@ OUT="$TMP/out.jsonl"
 ADD='{"date":"2026-12-09","kind":"expense","amount":"12,50","category":"Comida"}'
 BAD='{"date":"2026-12-09","kind":"expense","amount":"abc","category":"Comida"}'
 
+# Two sequential server processes over the SAME db file: rmcp dispatches
+# requests concurrently within one session (responses can arrive out of
+# order), so a single piped session cannot prove add-before-summary order.
+# Phase A inserts; phase B (started only after A exits) dedupes/reads.
 NEIFINANCE_DB="$TMP/t.db" "$BIN" <<EOF >"$OUT"
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"smoke","version":"0.1.0"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ping","arguments":{}}}
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"add_transaction","arguments":$ADD}}
+EOF
+
+NEIFINANCE_DB="$TMP/t.db" "$BIN" <<EOF >>"$OUT"
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"smoke","version":"0.1.0"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"add_transaction","arguments":$ADD}}
 {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"add_transaction","arguments":$BAD}}
 {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"list_transactions","arguments":{"limit":20}}}
@@ -43,9 +52,17 @@ check() { grep -qF "$2" "$CLEAN" || fail "$1 (missing: $2)"; }
 for tool in ping add_transaction list_transactions get_summary; do
   check "tools/list contains $tool" "\"$tool\""
 done
-check "ping replies pong" "pong"
-check "first add inserted" '"inserted":true'
-check "second add deduped" '"inserted":false'
+# Exactly 4 tools (a plain name-presence loop would pass with a 5th).
+n_tools=$(grep -F '"id":2,' "$CLEAN" | grep -o '"name":' | wc -l)
+[ "$((n_tools))" -eq 4 ] || fail "tools/list returned $n_tools tools, expected exactly 4"
+# Bind pong to the id:3 response itself (tools/list text also mentions pong).
+grep -F '"id":3,' "$CLEAN" | grep -qF '"text":"pong"' || fail "ping response (id 3) is not pong"
+# Dedupe must return the SAME id as the first insert.
+grep -F '"id":4,' "$CLEAN" | grep -qF '"inserted":true' || fail "first add (id 4) not inserted:true"
+grep -F '"id":5,' "$CLEAN" | grep -qF '"inserted":false' || fail "second add (id 5) not inserted:false"
+id_first=$(grep -F '"id":4,' "$CLEAN" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+id_second=$(grep -F '"id":5,' "$CLEAN" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+[ -n "$id_first" ] && [ "$id_first" = "$id_second" ] || fail "dedupe id mismatch: first='$id_first' second='$id_second'"
 check "invalid amount is a legible tool error" "invalid amount: abc"
 check "list shows the stored expense" '"amount_cents":1250'
 check "summary expense cents" '"expenseCents":1250'
