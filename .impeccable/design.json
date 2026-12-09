@@ -70,7 +70,12 @@
       "headline": { "displayName": "Headline", "purpose": "Wordmark y etiqueta de mes en curso." },
       "title": { "displayName": "Title", "purpose": "Encabezados de tarjeta y sección (h2)." },
       "body": { "displayName": "Body", "purpose": "Texto general y filas de datos; base 16px/1.45 del sistema." },
-      "label": { "displayName": "Label", "purpose": "Navegación, botones fantasma y metadatos en apagado." }
+      "label": { "displayName": "Label", "purpose": "Navegación, botones fantasma y metadatos en apagado." },
+      "balance": { "displayName": "Balance", "purpose": "La cifra del saldo en el encabezado de Presupuesto (.balance)." },
+      "guidance": { "displayName": "Guidance", "purpose": "Variante guía del saldo cuando aún no hay plan (.balance.guidance)." },
+      "meta": { "displayName": "Meta (label-xs)", "purpose": "Metadatos, cabeceras de tabla y líneas secundarias en 0.82rem." },
+      "body-sm": { "displayName": "Body Small", "purpose": "Tablas y filas de datos compactas en 0.95rem." },
+      "tag": { "displayName": "Tag", "purpose": "Píldoras de etiqueta y origen en 0.78rem." }
     },
     "shadows": [],
     "motion": [],
