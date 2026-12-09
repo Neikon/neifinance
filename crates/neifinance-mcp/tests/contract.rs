@@ -40,12 +40,9 @@ fn tool_text(resp: &serde_json::Value) -> String {
     resp["result"]["content"][0]["text"].as_str().expect("tool text").to_string()
 }
 
-#[test]
-fn mcp_wire_contract() {
-    let db = std::env::temp_dir().join(format!("neifinance-mcp-contract-{}.db", std::process::id()));
-    let _ = std::fs::remove_file(&db);
+fn spawn_mcp(db: &std::path::Path) -> Mcp {
     let mut child = Command::new(env!("CARGO_BIN_EXE_neifinance-mcp"))
-        .env("NEIFINANCE_DB", &db)
+        .env("NEIFINANCE_DB", db)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .spawn()
@@ -70,6 +67,14 @@ fn mcp_wire_contract() {
     }));
     mcp.await_id(1);
     mcp.send(serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
+    mcp
+}
+
+#[test]
+fn mcp_wire_contract() {
+    let db = std::env::temp_dir().join(format!("neifinance-mcp-contract-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&db);
+    let mut mcp = spawn_mcp(&db);
 
     // Exactly the 14 contracted tools (as a set).
     mcp.send(serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}));
@@ -127,7 +132,8 @@ fn mcp_wire_contract() {
             .unwrap_or_else(|| panic!("bucket {section} missing in {v}")).clone()
     };
 
-    // Invalid salary: tool error, nothing written (no month row is created).
+    // Invalid salary: tool error (the fresh-DB proof at the end asserts the
+    // file is not even created for such writes).
     let bad_salary = mcp.call(9, "set_salary", serde_json::json!({
         "month": "2026-12", "amount": "abc"}));
     assert_eq!(bad_salary["result"]["isError"], true);
@@ -230,4 +236,30 @@ fn mcp_wire_contract() {
 
     mcp.child.kill().ok();
     let _ = std::fs::remove_file(&db);
+
+    // Invalid budget writes must not even create the DB file (fresh install):
+    // pre-validation happens before open_db, like add_transaction.
+    let fresh = std::env::temp_dir()
+        .join(format!("neifinance-mcp-contract-fresh-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&fresh);
+    let mut mcp = spawn_mcp(&fresh);
+    assert!(!fresh.exists());
+
+    let bad = mcp.call(2, "set_salary", serde_json::json!({
+        "month": "2026-12", "amount": "abc"}));
+    assert_eq!(bad["result"]["isError"], true);
+    assert!(!fresh.exists(), "invalid set_salary created the DB file");
+
+    let bad = mcp.call(3, "upsert_budget_item", serde_json::json!({
+        "month": "2026-12", "section": "fun", "name": "X", "amount": "10"}));
+    assert_eq!(bad["result"]["isError"], true);
+    assert!(!fresh.exists(), "invalid upsert_budget_item created the DB file");
+
+    let bad = mcp.call(4, "assign_unassigned", serde_json::json!({
+        "month": "2026-13", "from_category": "X", "concept_name": "Y", "section": "needs"}));
+    assert_eq!(bad["result"]["isError"], true);
+    assert!(!fresh.exists(), "invalid assign_unassigned created the DB file");
+
+    mcp.child.kill().ok();
+    let _ = std::fs::remove_file(&fresh);
 }

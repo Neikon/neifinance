@@ -364,7 +364,8 @@ pub struct BudgetView {
     pub unassigned: Vec<UnassignedGroup>,
 }
 
-fn validate_month(month: &str) -> Result<(), String> {
+/// Reusable pre-validation (e.g. before opening the DB): YYYY-MM, month 01-12.
+pub fn validate_budget_month(month: &str) -> Result<(), String> {
     let b = month.as_bytes();
     let digits = |r: std::ops::Range<usize>| {
         b.get(r).is_some_and(|d| d.iter().all(|c| c.is_ascii_digit()))
@@ -389,7 +390,7 @@ pub fn current_month(conn: &Connection) -> Result<String, String> {
 /// nearest stored month < `month` when the month itself has no row) and never
 /// writes. Real totals match by normalized category + section-coherent kind.
 pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String> {
-    validate_month(month)?;
+    validate_budget_month(month)?;
 
     // Effective plan month: the month itself, else nearest stored month before it.
     let effective: Option<(String, i64)> = conn
@@ -552,7 +553,8 @@ fn equivalence_id(pattern: &str, section: &str, concept_name: &str) -> String {
     ))
 }
 
-fn validate_section(section: &str) -> Result<(), String> {
+/// Reusable pre-validation (e.g. before opening the DB): the 4 budget sections.
+pub fn validate_budget_section(section: &str) -> Result<(), String> {
     match section {
         "income_extra" | "needs" | "wants" | "savings" => Ok(()),
         _ => Err(format!("invalid section: {section}")),
@@ -619,7 +621,7 @@ fn check_concept_free(
 /// reads never do. The caller must already hold the write transaction: this
 /// helper never begins one itself (rusqlite cannot nest transactions).
 fn ensure_month_conn(conn: &Connection, month: &str) -> Result<(), String> {
-    validate_month(month)?;
+    validate_budget_month(month)?;
     if plan_source_month(conn, month)?.as_deref() == Some(month) {
         return Ok(());
     }
@@ -667,6 +669,16 @@ fn ensure_month_conn(conn: &Connection, month: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Reusable pre-validation (e.g. before opening the DB): same amount rules as
+/// the writes themselves; `allow_zero` also accepts exact zero ("0", "0,00").
+pub fn validate_budget_amount(amount: &str, allow_zero: bool) -> Result<(), String> {
+    if allow_zero {
+        parse_salary_cents(amount).map(|_| ())
+    } else {
+        parse_amount_to_cents(amount).map(|_| ())
+    }
+}
+
 fn parse_salary_cents(s: &str) -> Result<i64, String> {
     match parse_amount_to_cents(s) {
         Ok(v) => Ok(v),
@@ -702,7 +714,7 @@ fn begin_write_tx(conn: &Connection) -> Result<Transaction<'_>, String> {
 }
 
 pub fn set_salary(conn: &Connection, month: &str, amount_text: &str) -> Result<(), String> {
-    validate_month(month)?;
+    validate_budget_month(month)?;
     let cents = parse_salary_cents(amount_text)?;
     let tx = begin_write_tx(conn)?;
     ensure_month_conn(&tx, month)?;
@@ -721,8 +733,8 @@ pub fn upsert_budget_item(
     name: &str,
     amount_text: &str,
 ) -> Result<(), String> {
-    validate_month(month)?;
-    validate_section(section)?;
+    validate_budget_month(month)?;
+    validate_budget_section(section)?;
     if name.trim().is_empty() {
         return Err("concept name must not be empty".into());
     }
@@ -749,8 +761,8 @@ pub fn delete_budget_item(
     section: &str,
     name: &str,
 ) -> Result<(), String> {
-    validate_month(month)?;
-    validate_section(section)?;
+    validate_budget_month(month)?;
+    validate_budget_section(section)?;
     if name.trim().is_empty() {
         return Err("concept name must not be empty".into());
     }
@@ -788,7 +800,7 @@ pub struct ApplySummary {
 }
 
 pub fn apply_actuals_to_plan(conn: &Connection, month: &str) -> Result<ApplySummary, String> {
-    validate_month(month)?;
+    validate_budget_month(month)?;
     let tx = begin_write_tx(conn)?;
     ensure_month_conn(&tx, month)?;
     let view = budget_view(&tx, month)?;
@@ -871,7 +883,7 @@ pub fn upsert_equivalence(
     concept_name: &str,
     section: &str,
 ) -> Result<(), String> {
-    validate_section(section)?;
+    validate_budget_section(section)?;
     if pattern.trim().is_empty() {
         return Err("equivalence pattern must not be empty".into());
     }
@@ -885,7 +897,7 @@ pub fn upsert_equivalence(
 }
 
 pub fn delete_equivalence(conn: &Connection, pattern: &str, section: &str) -> Result<(), String> {
-    validate_section(section)?;
+    validate_budget_section(section)?;
     if pattern.trim().is_empty() {
         return Err("equivalence pattern must not be empty".into());
     }
@@ -912,8 +924,8 @@ pub fn assign_unassigned(
     concept_name: &str,
     section: &str,
 ) -> Result<AssignSummary, String> {
-    validate_month(month)?;
-    validate_section(section)?;
+    validate_budget_month(month)?;
+    validate_budget_section(section)?;
     if from_category.trim().is_empty() {
         return Err("from_category must not be empty".into());
     }

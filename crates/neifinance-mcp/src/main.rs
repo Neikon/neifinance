@@ -7,7 +7,8 @@ use neifinance_core::{
     delete_budget_item as core_delete_item, delete_equivalence as core_delete_eq,
     list_equivalences as core_list_eq, list_transactions as core_list, open_db,
     set_salary as core_set_salary, summary as core_summary, upsert_budget_item as core_upsert_item,
-    upsert_equivalence as core_upsert_eq, validate_new_tx, AddOutcome, NewTx,
+    upsert_equivalence as core_upsert_eq, validate_budget_amount, validate_budget_month,
+    validate_budget_section, validate_new_tx, AddOutcome, NewTx,
 };
 use rmcp::{
     handler::server::wrapper::Parameters,
@@ -91,6 +92,22 @@ fn ok_with<T: serde::Serialize>(v: &T) -> Result<String, String> {
         map.insert("ok".to_string(), serde_json::Value::Bool(true));
     }
     obj.map(|v| v.to_string())
+}
+
+fn require_non_empty(v: &str, msg: &str) -> Result<(), String> {
+    if v.trim().is_empty() {
+        Err(msg.to_string())
+    } else {
+        Ok(())
+    }
+}
+
+fn require_concept_name(name: &str) -> Result<(), String> {
+    require_non_empty(name, "concept name must not be empty")?;
+    if name.trim().eq_ignore_ascii_case("sueldo") {
+        return Err("concept name must not be 'sueldo'".to_string());
+    }
+    Ok(())
 }
 
 /// A core failure becomes a tool-level error (isError + legible text): the
@@ -178,6 +195,9 @@ impl NeiFinance {
     #[tool(description = "Set the planned salary of a month. Returns {\"ok\":true}.")]
     fn set_salary(&self, Parameters(p): Parameters<SetSalaryParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
+            // Validate first: invalid input must not even create the DB file.
+            validate_budget_month(&p.month)?;
+            validate_budget_amount(&p.amount, true)?;
             let conn = open_db(&db_path())?;
             core_set_salary(&conn, &p.month, &p.amount)?;
             Ok(OK.to_string())
@@ -187,6 +207,10 @@ impl NeiFinance {
     #[tool(description = "Create or update a budget item (section: income_extra|needs|wants|savings). Returns {\"ok\":true}.")]
     fn upsert_budget_item(&self, Parameters(p): Parameters<UpsertBudgetItemParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
+            validate_budget_month(&p.month)?;
+            validate_budget_section(&p.section)?;
+            require_concept_name(&p.name)?;
+            validate_budget_amount(&p.amount, false)?;
             let conn = open_db(&db_path())?;
             core_upsert_item(&conn, &p.month, &p.section, &p.name, &p.amount)?;
             Ok(OK.to_string())
@@ -196,6 +220,9 @@ impl NeiFinance {
     #[tool(description = "Delete a budget item of a month. Returns {\"ok\":true}.")]
     fn delete_budget_item(&self, Parameters(p): Parameters<DeleteBudgetItemParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
+            validate_budget_month(&p.month)?;
+            validate_budget_section(&p.section)?;
+            require_non_empty(&p.name, "concept name must not be empty")?;
             let conn = open_db(&db_path())?;
             core_delete_item(&conn, &p.month, &p.section, &p.name)?;
             Ok(OK.to_string())
@@ -205,6 +232,7 @@ impl NeiFinance {
     #[tool(description = "Fix planned amounts to real amounts for a month. Returns {\"ok\":true} plus the apply summary.")]
     fn apply_actuals_to_plan(&self, Parameters(p): Parameters<MonthRequiredParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
+            validate_budget_month(&p.month)?;
             let conn = open_db(&db_path())?;
             ok_with(&core_apply(&conn, &p.month)?)
         })())
@@ -221,6 +249,9 @@ impl NeiFinance {
     #[tool(description = "Save a category->concept equivalence. Returns {\"ok\":true}.")]
     fn upsert_equivalence(&self, Parameters(p): Parameters<UpsertEquivalenceParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
+            validate_budget_section(&p.section)?;
+            require_non_empty(&p.pattern, "equivalence pattern must not be empty")?;
+            require_concept_name(&p.concept_name)?;
             let conn = open_db(&db_path())?;
             core_upsert_eq(&conn, &p.pattern, &p.concept_name, &p.section)?;
             Ok(OK.to_string())
@@ -230,6 +261,8 @@ impl NeiFinance {
     #[tool(description = "Delete equivalences for a pattern+section. Returns {\"ok\":true}.")]
     fn delete_equivalence(&self, Parameters(p): Parameters<DeleteEquivalenceParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
+            validate_budget_section(&p.section)?;
+            require_non_empty(&p.pattern, "equivalence pattern must not be empty")?;
             let conn = open_db(&db_path())?;
             core_delete_eq(&conn, &p.pattern, &p.section)?;
             Ok(OK.to_string())
@@ -251,6 +284,10 @@ impl NeiFinance {
     #[tool(description = "Assign an unassigned category of a month to a concept: retags its transactions in that month, creates the plan item if missing and saves an equivalence. Returns {\"ok\":true} plus the assign summary.")]
     fn assign_unassigned(&self, Parameters(p): Parameters<AssignUnassignedParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
+            validate_budget_month(&p.month)?;
+            validate_budget_section(&p.section)?;
+            require_non_empty(&p.from_category, "from_category must not be empty")?;
+            require_concept_name(&p.concept_name)?;
             let conn = open_db(&db_path())?;
             ok_with(&core_assign(&conn, &p.month, &p.from_category, &p.concept_name, &p.section)?)
         })())
