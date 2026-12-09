@@ -9,6 +9,15 @@ const match = html.match(/function formatCents\(cents\) \{[\s\S]*?\n  \}/);
 assert.ok(match, "formatCents not found in ui/index.html");
 const formatCents = new Function(`${match[0]}; return formatCents;`)();
 
+test("shell has the three tab ids and budget invoke names", () => {
+  for (const id of ["tab-presupuesto", "tab-equivalencias", "tab-movimientos"]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  for (const cmd of ["get_budget", "apply_actuals_to_plan", "assign_unassigned"]) {
+    assert.ok(html.includes(`"${cmd}"`), `missing invoke "${cmd}"`);
+  }
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");

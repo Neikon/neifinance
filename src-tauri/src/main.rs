@@ -1,11 +1,20 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use neifinance_core::{db_path, open_db, validate_new_tx, AddOutcome, NewTx, Summary, Tx};
+use neifinance_core::{
+    apply_actuals_to_plan as core_apply, assign_unassigned as core_assign,
+    budget_view as core_budget_view, db_path, delete_budget_item as core_delete_item,
+    delete_equivalence as core_delete_eq, list_equivalences as core_list_eq,
+    list_transactions as core_list, open_db, set_salary as core_set_salary,
+    summary as core_summary, upsert_budget_item as core_upsert_item,
+    upsert_equivalence as core_upsert_eq, validate_budget_amount, validate_budget_month,
+    validate_budget_section, validate_new_tx, AddOutcome, ApplySummary, AssignSummary,
+    BudgetView, Equivalence, NewTx, Summary, Tx, UnassignedGroup,
+};
 
 #[tauri::command]
 fn list_transactions(limit: i64) -> Result<Vec<Tx>, String> {
     let conn = open_db(&db_path())?;
-    neifinance_core::list_transactions(&conn, limit)
+    core_list(&conn, limit)
 }
 
 #[tauri::command]
@@ -19,7 +28,112 @@ fn add_transaction(input: NewTx) -> Result<AddOutcome, String> {
 #[tauri::command]
 fn get_summary() -> Result<Summary, String> {
     let conn = open_db(&db_path())?;
-    neifinance_core::summary(&conn)
+    core_summary(&conn)
+}
+
+fn require_non_empty(v: &str, msg: &str) -> Result<(), String> {
+    if v.trim().is_empty() {
+        Err(msg.to_string())
+    } else {
+        Ok(())
+    }
+}
+
+fn require_concept_name(name: &str) -> Result<(), String> {
+    require_non_empty(name, "concept name must not be empty")?;
+    if name.trim().eq_ignore_ascii_case("sueldo") {
+        return Err("concept name must not be 'sueldo'".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn get_budget(month: String) -> Result<BudgetView, String> {
+    let conn = open_db(&db_path())?;
+    core_budget_view(&conn, &month)
+}
+
+#[tauri::command]
+fn set_salary(month: String, amount: String) -> Result<(), String> {
+    validate_budget_month(&month)?;
+    validate_budget_amount(&amount, true)?;
+    let conn = open_db(&db_path())?;
+    core_set_salary(&conn, &month, &amount)
+}
+
+#[tauri::command]
+fn upsert_budget_item(
+    month: String,
+    section: String,
+    name: String,
+    amount: String,
+) -> Result<(), String> {
+    validate_budget_month(&month)?;
+    validate_budget_section(&section)?;
+    require_concept_name(&name)?;
+    validate_budget_amount(&amount, false)?;
+    let conn = open_db(&db_path())?;
+    core_upsert_item(&conn, &month, &section, &name, &amount)
+}
+
+#[tauri::command]
+fn delete_budget_item(month: String, section: String, name: String) -> Result<(), String> {
+    validate_budget_month(&month)?;
+    validate_budget_section(&section)?;
+    require_non_empty(&name, "concept name must not be empty")?;
+    let conn = open_db(&db_path())?;
+    core_delete_item(&conn, &month, &section, &name)
+}
+
+#[tauri::command]
+fn apply_actuals_to_plan(month: String) -> Result<ApplySummary, String> {
+    validate_budget_month(&month)?;
+    let conn = open_db(&db_path())?;
+    core_apply(&conn, &month)
+}
+
+#[tauri::command]
+fn list_equivalences() -> Result<Vec<Equivalence>, String> {
+    let conn = open_db(&db_path())?;
+    core_list_eq(&conn)
+}
+
+#[tauri::command]
+fn upsert_equivalence(pattern: String, concept_name: String, section: String) -> Result<(), String> {
+    validate_budget_section(&section)?;
+    require_non_empty(&pattern, "equivalence pattern must not be empty")?;
+    require_concept_name(&concept_name)?;
+    let conn = open_db(&db_path())?;
+    core_upsert_eq(&conn, &pattern, &concept_name, &section)
+}
+
+#[tauri::command]
+fn delete_equivalence(pattern: String, section: String) -> Result<(), String> {
+    validate_budget_section(&section)?;
+    require_non_empty(&pattern, "equivalence pattern must not be empty")?;
+    let conn = open_db(&db_path())?;
+    core_delete_eq(&conn, &pattern, &section)
+}
+
+#[tauri::command]
+fn list_unassigned(month: String) -> Result<Vec<UnassignedGroup>, String> {
+    let conn = open_db(&db_path())?;
+    Ok(core_budget_view(&conn, &month)?.unassigned)
+}
+
+#[tauri::command]
+fn assign_unassigned(
+    month: String,
+    from_category: String,
+    concept_name: String,
+    section: String,
+) -> Result<AssignSummary, String> {
+    validate_budget_month(&month)?;
+    validate_budget_section(&section)?;
+    require_non_empty(&from_category, "from_category must not be empty")?;
+    require_concept_name(&concept_name)?;
+    let conn = open_db(&db_path())?;
+    core_assign(&conn, &month, &from_category, &concept_name, &section)
 }
 
 fn main() {
@@ -27,7 +141,17 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             list_transactions,
             add_transaction,
-            get_summary
+            get_summary,
+            get_budget,
+            set_salary,
+            upsert_budget_item,
+            delete_budget_item,
+            apply_actuals_to_plan,
+            list_equivalences,
+            upsert_equivalence,
+            delete_equivalence,
+            list_unassigned,
+            assign_unassigned
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
