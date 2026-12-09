@@ -17,6 +17,19 @@ el código, gana el código — y corrige este fichero en el mismo commit.
 - La app Flatpak `io.github.Neikon.NeiFinance` está instalada (`--user`) en la
   máquina del autor; el bundle es `neifinance.flatpak` (gitignorado, se
   regenera con `packaging/build-flatpak.sh`).
+- **Presupuesto implementado en la rama `presupuesto` (pendiente de merge):**
+  pestañas Presupuesto/Equivalencias/Movimientos, plan mensual con copia al
+  escribir un mes nuevo, objetivos 50/30/20, equivalencias y «Sin asignar»
+  asignable; 17 herramientas MCP en ese hito (hoy 21, ver contrato abajo).
+  Verificado en vivo contra el Flatpak instalado (captura y limpieza de
+  marcadores, 2026-12-09).
+- **Inversiones implementado en la rama `presupuesto` (pendiente de merge):**
+  pestaña Inversiones con dos bloques (Ahorros / Cartera), totales y
+  porcentajes por fila, alta/edición/borrado con confirmación; 4 herramientas
+  MCP de cartera (21 en total, ver contrato abajo). Verificado en vivo contra
+  el Flatpak instalado vía MCP (altas de prueba, totales por bloque y limpieza
+  de filas, 2026-12-09); la comprobación visual de la pestaña seleccionada
+  queda pendiente de una mirada del autor.
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -106,13 +119,38 @@ Transporte stdio. Comando vía Flatpak:
 |---|---|---|
 | `ping` | — | `"pong"` |
 | `add_transaction` | `{date: "YYYY-MM-DD", kind: "income\|expense", amount: "12,50", category, note?}` | JSON `{"id": "...", "inserted": true\|false}` (`false` = duplicado por huella) |
+| `update_transaction` | `{id, date, kind, amount, category, note?}` | JSON del movimiento actualizado (el `id` es la huella: cambia con el contenido); error sin escribir si duplicaría otro |
+| `delete_transaction` | `{id}` | JSON del movimiento borrado incl. `created_at` (para `restore_transaction`) |
+| `restore_transaction` | `{id, date, kind, amount_cents, category, note?, source, created_at}` (los campos de `delete_transaction`) | `{"ok":true}`; error si ya existe |
 | `list_transactions` | `{limit?=20}` | JSON array de movimientos |
 | `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` |
+| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents), `buckets[]` 50/30/20 (section/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents), `unassigned[]` (category/kind/total_cents/count) |
+| `set_salary` | `{month, amount}` | `{"ok":true}` |
+| `upsert_budget_item` | `{month, section: "income_extra\|needs\|wants\|savings", name, amount}` | `{"ok":true}` |
+| `delete_budget_item` | `{month, section, name}` | `{"ok":true}` |
+| `apply_actuals_to_plan` | `{month}` | `{"ok":true, "updated_items": N (solo los que cambian), "salary_updated": bool, "unassigned_groups": N}` |
+| `list_equivalences` | — | JSON array de equivalencias (id/pattern/concept_name/section) |
+| `upsert_equivalence` | `{pattern, concept_name, section}` | `{"ok":true}` |
+| `delete_equivalence` | `{pattern, section}` | `{"ok":true}` |
+| `list_unassigned` | `{month?}` (defecto: mes actual) | JSON array de grupos sin asignar del mes |
+| `assign_unassigned` | `{month, from_category, concept_name, section}` | `{"ok":true, "retagged": N, "merged": N, "created_item": bool}` (solo ese mes; crea concepto y equivalencia) |
+| `list_portfolio` | — | JSON vista de cartera: `totalCents`, `savingsCents`, `investmentsCents`, `items[]` (id/section/entity/concept/amountCents) |
+| `add_portfolio_item` | `{section: "savings\|investments", entity, concept, amount}` | JSON `{"id": N}` |
+| `update_portfolio_item` | `{id, section, entity, concept, amount}` | JSON del ítem actualizado (id/section/entity/concept/amountCents); error si no existe |
+| `delete_portfolio_item` | `{id}` | JSON del ítem borrado (id/section/entity/concept/amountCents); error si no existe |
 
 API pública de core (consumir tal cual, no renombrar):
 `parse_amount_to_cents(&str)`, `db_path()`, `open_db(&Path)`,
 `add_transaction(&Connection, &NewTx, source) -> AddOutcome::{Inserted,Duplicate}`,
-`list_transactions(&Connection, limit)`, `summary(&Connection)`.
+`list_transactions(&Connection, limit)`, `summary(&Connection)`,
+`validate_new_tx(&NewTx)`, `validate_budget_month/section/amount(...)`,
+`budget_view(&Connection, month)`, `current_month(&Connection)`,
+`set_salary`, `upsert_budget_item`, `delete_budget_item`,
+`apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
+`delete_equivalence`, `assign_unassigned`,
+`validate_portfolio_item`, `add_portfolio_item`, `update_portfolio_item`,
+`delete_portfolio_item`, `portfolio_view` (firmas completas en
+`crates/neifinance-core/src/lib.rs`).
 Ojo: en DB la columna es `type`; `kind` es solo el nombre en Rust/JSON.
 
 ## Comandos
@@ -124,6 +162,14 @@ Ojo: en DB la columna es `type`; `kind` es solo el nombre en Rust/JSON.
 
 # Tests de la UI (node ya presente en el host; no instala nada nuevo)
 node --test tests/
+
+# Tests E2E de la UI en navegador real: Playwright headless (Chromium del
+# devcontainer) contra ui/index.html con el puente Tauri mockeado en tests/e2e-ui.mjs.
+# Desde 2026-12-09 las pruebas de comportamiento de la UI van aquí; las de
+# contrato de comandos siguen en los tests de node de arriba. Primera vez:
+# instala playwright-core (package.json). OJO: npm dentro del contenedor
+# debe usar --cache /tmp/npm-cache o ensucia el workspace (.npm/, .cache/).
+./scripts/in-dev.sh 'npm install --cache /tmp/npm-cache && HOME=/tmp node tests/e2e-ui.mjs'
 
 # Smoke del MCP contra el binario del host (DB temporal)
 bash scripts/mcp-smoke.sh
@@ -146,7 +192,7 @@ Notas de entorno:
 - `scripts/in-dev.sh` usa `podman run --userns=keep-id` con
   `CARGO_HOME=/work/.cargo-home` sobre el workspace montado. La imagen
   (`neifinance-dev`, 3 GB) se construye una vez: `podman build -t neifinance-dev .devcontainer`.
-- `scripts/mcp-smoke.sh` asserta de verdad (4 herramientas exactas, `pong`
+- `scripts/mcp-smoke.sh` asserta de verdad (21 herramientas exactas, `pong`
   ligado a su respuesta, mismo id en dedupe, importes inválidos sin escribir).
   Si lo tocas, mantén las aserciones ligadas a los `id` de respuesta.
 - rmcp despacha peticiones en sesión en concurrencia: respuestas pueden
@@ -175,8 +221,8 @@ categoría vacía y año `0000` rechazados, validación antes de abrir la DB
 de miles (`1.234,56`), tipos serde en core sin espejos en Tauri, schemas
 generados fuera de git, CSP mínima, icono en `scalable/apps/`, imagen
 pinneada por digest, artefactos web movidos a `docs/history/`. Tests:
-8 en core + contrato MCP (`crates/neifinance-mcp/tests/contract.rs`) +
-`node --test tests/` para la UI.
+27 en core (incl. presupuesto/equivalencias) + contrato MCP
+(`crates/neifinance-mcp/tests/contract.rs`) + `node --test tests/` para la UI.
 
 Lo que queda, asumido:
 

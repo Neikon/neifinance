@@ -9,6 +9,128 @@ const match = html.match(/function formatCents\(cents\) \{[\s\S]*?\n  \}/);
 assert.ok(match, "formatCents not found in ui/index.html");
 const formatCents = new Function(`${match[0]}; return formatCents;`)();
 
+test("shell has the three tab ids and budget invoke names", () => {
+  for (const id of ["tab-presupuesto", "tab-equivalencias", "tab-movimientos"]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  for (const cmd of ["get_budget", "apply_actuals_to_plan", "assign_unassigned"]) {
+    assert.ok(html.includes(`"${cmd}"`), `missing invoke "${cmd}"`);
+  }
+});
+
+test("equivalences tab has form ids and invoke names", () => {
+  for (const id of [
+    "equivalences-list",
+    "equivalence-form",
+    "equivalence-pattern",
+    "equivalence-concept",
+    "equivalence-section",
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  for (const cmd of ["list_equivalences", "upsert_equivalence", "delete_equivalence"]) {
+    assert.ok(html.includes(`"${cmd}"`), `missing invoke "${cmd}"`);
+  }
+});
+
+test("critique fix ids: headline, movements table, hoy and undo", () => {
+  for (const id of ["headline-balance", "movements-table", "month-today", "undo-btn", "budget-freshness"]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.ok(html.includes('id="list"'), "missing movements tbody #list");
+});
+
+test("round-2 fix ids: bulk bar, headline cta, apply confirm, filters, help", () => {
+  for (const id of [
+    "bulk-bar", "bulk-picker", "bulk-apply", "bulk-new-name", "bulk-new-section",
+    "headline-salary-cta", "apply-confirm", "apply-confirm-text", "apply-confirm-btn",
+    "apply-cancel-btn", "objectives-note", "tx-month-filter", "tx-search",
+    "load-more", "category-list", "eq-pattern-list", "eq-concept-list",
+    "equivalence-error", "equivalence-dup-warning", "add-error", "message-dismiss",
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  for (const cmd of ["update_transaction", "delete_transaction", "restore_transaction"]) {
+    assert.ok(html.includes(`"${cmd}"`), `missing invoke "${cmd}"`);
+  }
+  // Help expanders in all four panels; panels carry no tabindex stops.
+  assert.equal((html.match(/<details class="help">/g) || []).length, 4);
+  assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-presupuesto" tabindex'));
+  assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-equivalencias" tabindex'));
+  assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-movimientos" tabindex'));
+  assert.ok(!html.includes("<h1>"));
+  // Bridge headline vocabulary.
+  assert.ok(html.includes("Ahorrado ") && html.includes("sin asignar este mes"));
+});
+
+test("row-edit update_transaction nests fields under input (Tauri (id, input) shape)", () => {
+  // Tauri command is update_transaction(id, input: NewTx): JS must send
+  // { id, input: { date, kind, amount, category, note } }, not flat fields.
+  assert.match(
+    html,
+    /invoke\("update_transaction",\s*\{\s*id:\s*tx\.id,\s*input:\s*\{/,
+    "update_transaction call must nest the tx fields under input:"
+  );
+  assert.doesNotMatch(
+    html,
+    /invoke\("update_transaction",\s*\{\s*id:\s*tx\.id,\s*date:/,
+    "update_transaction call must not be flat"
+  );
+});
+
+test("inversiones tab exists between presupuesto and equivalencias", () => {
+  const iP = html.indexOf('data-tab="presupuesto"');
+  const iI = html.indexOf('data-tab="inversiones"');
+  const iE = html.indexOf('data-tab="equivalencias"');
+  assert.ok(iP >= 0 && iI > iP && iE > iI);
+  assert.match(html, /id="panel-inversiones"[^>]*role="tabpanel"/);
+});
+
+test("inversiones uses the four flat portfolio invokes", () => {
+  assert.match(html, /invoke\("list_portfolio"\)/);
+  assert.match(html, /invoke\("add_portfolio_item", \{ section, entity, concept, amount \}\)/);
+  assert.match(html, /invoke\("update_portfolio_item", \{ id, section, entity, concept, amount \}\)/);
+  assert.match(html, /invoke\("delete_portfolio_item", \{ id \}\)/);
+});
+
+test("inversiones render never paints user text as HTML", () => {
+  const render = html.slice(html.indexOf("function renderPortfolio"));
+  assert.ok(!render.includes(".innerHTML"), "portfolio render must use textContent only");
+});
+
+test("inversiones formats zero-total percentages as 0,0 %", () => {
+  assert.match(html, /"0,0 %"/);
+});
+
+test("portfolio rows use camelCase amountCents (serde rename_all)", () => {
+  // PortfolioItem serializes camelCase; transactions keep snake_case elsewhere.
+  const block = html.slice(
+    html.indexOf("// ---------- Inversiones"),
+    html.indexOf("// ---------- Tabs")
+  );
+  assert.ok(block.includes("item.amountCents"), "portfolio block must read item.amountCents");
+  assert.ok(!block.includes("item.amount_cents"), "portfolio block must not read item.amount_cents");
+});
+
+test("portfolio delete asks for confirmation and offers undo", () => {
+  const block = html.slice(
+    html.indexOf("// ---------- Inversiones"),
+    html.indexOf("// ---------- Tabs")
+  );
+  assert.ok(block.includes("confirm-panel"), "portfolio delete must confirm in a confirm-panel");
+  assert.ok(block.includes("showDeleted"), "portfolio delete must offer undo");
+  assert.ok(html.includes('"portfolio"'), "portfolio undo branch must exist");
+});
+
+test("inversiones critique hooks: progressbar, labelled edit, datalists, empty guidance", () => {
+  assert.match(html, /setAttribute\("role",\s*"progressbar"\)/);
+  assert.ok(html.includes('setAttribute("aria-label", "Editar '), "edit buttons need per-row aria-label");
+  assert.ok(html.includes('id="pf-entities-list"'));
+  assert.ok(html.includes('id="pf-concepts-list"'));
+  assert.ok(html.includes("Nada apuntado en este bloque todavía — usa el formulario de este bloque."));
+  assert.ok(!html.includes("portfolio-savings-subtotal") && !html.includes("portfolio-investments-subtotal"));
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");

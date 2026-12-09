@@ -135,3 +135,47 @@ Veredicto: ☑ PoC OK (aceptada por el autor, 2026-12-09) · ☐ Falla el servid
   paso 2.3.
 - No commitear la DB del sandbox ni ningún fichero de
   `~/.var/app/io.github.Neikon.NeiFinance/`.
+
+## 7. Flujo presupuesto (desde la rama `presupuesto`)
+
+El servidor MCP expone 21 herramientas: las 4 de la PoC (`ping`,
+`add_transaction`, `list_transactions`, `get_summary`) más `get_budget`,
+`set_salary`, `upsert_budget_item`, `delete_budget_item`,
+`apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
+`delete_equivalence`, `list_unassigned`, `assign_unassigned`,
+`update_transaction`, `delete_transaction` y `restore_transaction`
+(estas tres corrigen/borran/restauran un movimiento por su `id`), más las
+4 de cartera de §8 (`list_portfolio`, `add_portfolio_item`,
+`update_portfolio_item`, `delete_portfolio_item`).
+
+Flujo típico con un extracto: el agente da de alta los movimientos con
+`add_transaction` (la categoría = texto del extracto, p. ej. `SEGCAIXA`);
+`list_unassigned`/`get_budget` muestran lo que no casa con ningún concepto
+del plan; `assign_unassigned(month, from_category, concept_name, section)`
+re-etiqueta esos movimientos **solo en ese mes**, crea el concepto en el plan
+si falta (cantidad inicial = total real asignado) y guarda la equivalencia
+texto→concepto para la próxima vez. `upsert_equivalence` mantiene esa tabla
+a mano si hace falta, y `apply_actuals_to_plan(month)` fija la cantidad
+planificada solo de los conceptos con real > 0 a su total real del mes
+(y el sueldo previsto solo si el sueldo real es > 0; botón «Convertir
+datos reales en plan» en la pestaña Presupuesto).
+
+## 8. Inversiones y ahorros
+
+Cuatro herramientas MCP de cartera (aportan el total de 21): `list_portfolio`
+— vista: `totalCents`, `savingsCents`, `investmentsCents`, `items[]`
+(id/section/entity/concept/amountCents) —, `add_portfolio_item`
+(`{section: "savings|investments", entity, concept, amount}` → `{"id": N}`),
+`update_portfolio_item` (`{id, section, entity, concept, amount}` → ítem
+actualizado) y `delete_portfolio_item` (`{id}` → ítem borrado; ambas dan
+error legible si el `id` no existe, sin escribir). Importes en
+euros como texto, igual que en movimientos; `section` = `savings` (ahorros) o
+`investments` (cartera).
+
+Flujo típico: el agente apunta «MyInvestor — MSCI World — 300 €» con
+`add_portfolio_item(section="investments", entity="MyInvestor",
+concept="MSCI World", amount="300,00")` y después lee `list_portfolio` para
+dar totales (total / ahorros / cartera) y el importe de cada fila; la pestaña
+Inversiones de la app calcula los porcentajes (% del total y % de su bloque).
+Para corregir una cifra: `update_portfolio_item` con el `id` devuelto al
+crear; para retirarla: `delete_portfolio_item` con ese `id`.

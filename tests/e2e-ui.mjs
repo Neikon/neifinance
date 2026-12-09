@@ -1,0 +1,240 @@
+// Browser UI tests (Playwright + headless Chromium, devcontainer only).
+// Loads the real ui/index.html and injects a mocked Tauri bridge
+// (window.__TAURI__.core.invoke) BEFORE any page script runs. The mock
+// returns the exact serde shapes core emits (camelCase portfolio fields,
+// snake_case budget/transaction fields) — shapes themselves stay pinned
+// by the Rust MCP contract tests; this script pins DOM behavior.
+// Run: ./scripts/in-dev.sh 'npm install --cache /tmp/npm-cache && HOME=/tmp node tests/e2e-ui.mjs'
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const html = await readFile(path.join(root, "ui", "index.html"), "utf8");
+const server = http.createServer((req, res) => {
+  if (req.url === "/" || req.url === "/index.html") {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(html);
+  } else {
+    res.writeHead(404);
+    res.end();
+  }
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const url = `http://127.0.0.1:${server.address().port}/`;
+
+let failures = 0;
+function check(name, cond) {
+  console.log(`${cond ? "ok" : "FAIL"} - ${name}`);
+  if (!cond) failures++;
+}
+
+// Injected before any page script (Playwright addInitScript). Self-contained:
+// it cannot reference this module's scope.
+function mockBridge() {
+  const items = [
+    { id: 1, section: "savings", entity: "Banco", concept: "Fondo emergencia", amountCents: 200000 },
+    { id: 2, section: "investments", entity: "MyInvestor", concept: "MSCI World", amountCents: 30000 },
+    { id: 3, section: "investments", entity: "Indexa", concept: "Renta fija", amountCents: 70000 },
+  ];
+  let nextId = 4;
+  function parseAmount(text) {
+    let t = String(text).trim().replace(/\s/g, "");
+    if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+    const n = Number(t);
+    if (!t || !Number.isFinite(n) || n <= 0) throw "invalid amount: " + text;
+    return Math.round(n * 100);
+  }
+  function validate(section, entity, concept, cents) {
+    if (section !== "savings" && section !== "investments") throw "invalid portfolio section: " + section;
+    if (!entity.trim()) throw "entity must not be empty";
+    if (!concept.trim()) throw "concept must not be empty";
+    if (!(cents > 0)) throw "amount must be > 0";
+  }
+  function view() {
+    const savingsCents = items.filter((i) => i.section === "savings").reduce((s, i) => s + i.amountCents, 0);
+    const investmentsCents = items.filter((i) => i.section === "investments").reduce((s, i) => s + i.amountCents, 0);
+    return {
+      totalCents: savingsCents + investmentsCents,
+      savingsCents,
+      investmentsCents,
+      items: items.map((i) => ({ ...i })),
+    };
+  }
+  const bucket = (section) => ({
+    section, target_cents: 0, planned_cents: 0, real_cents: 0, consumed_pct: 0, remaining_cents: 0,
+  });
+  async function invoke(cmd, args = {}) {
+    switch (cmd) {
+      case "list_portfolio":
+        return view();
+      case "add_portfolio_item": {
+        const cents = parseAmount(args.amount);
+        validate(args.section, args.entity, args.concept, cents);
+        const item = {
+          id: nextId++, section: args.section,
+          entity: args.entity.trim(), concept: args.concept.trim(), amountCents: cents,
+        };
+        items.push(item);
+        return item.id;
+      }
+      case "update_portfolio_item": {
+        const item = items.find((i) => i.id === args.id);
+        if (!item) throw "portfolio item not found: " + args.id;
+        const cents = parseAmount(args.amount);
+        validate(args.section, args.entity, args.concept, cents);
+        item.section = args.section;
+        item.entity = args.entity.trim();
+        item.concept = args.concept.trim();
+        item.amountCents = cents;
+        return { ...item };
+      }
+      case "delete_portfolio_item": {
+        const idx = items.findIndex((i) => i.id === args.id);
+        if (idx < 0) throw "portfolio item not found: " + args.id;
+        return items.splice(idx, 1)[0];
+      }
+      case "get_summary":
+        return { income_cents: 0, expense_cents: 0, count: 0 };
+      case "list_transactions":
+        return [];
+      case "list_equivalences":
+        return [];
+      case "get_budget":
+        return {
+          month: args.month || "2026-12",
+          salary_planned_cents: 0, salary_real_cents: 0, planned_income_cents: 0,
+          items: [], buckets: [bucket("needs"), bucket("wants"), bucket("savings")], unassigned: [],
+        };
+      default:
+        return {};
+    }
+  }
+  window.__TAURI__ = { core: { invoke } };
+}
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+  args: ["--no-sandbox", "--disable-dev-shm-usage"],
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 900, height: 900 } });
+  page.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
+  await page.addInitScript(mockBridge);
+
+  await page.goto(url);
+  await page.waitForSelector('[data-tab="inversiones"]');
+
+  // 1) Tab switch + populated rendering (amounts and percentages, no NaN).
+  await page.click('[data-tab="inversiones"]');
+  await page.waitForFunction(() =>
+    document.getElementById("portfolio-total")?.textContent.includes("3.000,00"));
+  const invList = page.locator("#portfolio-investments-list");
+  const invText = await invList.innerText();
+  check("total general 3.000,00 €", (await page.locator("#portfolio-total").innerText()).includes("3.000,00"));
+  const splitText = await page.locator("#portfolio-split").innerText();
+  check("split muestra importes por bloque sin % del total",
+    splitText.includes("2.000,00 €") && splitText.includes("1.000,00 €") && !splitText.includes("%"));
+  check("fila MyInvestor — MSCI World visible", invText.includes("MyInvestor — MSCI World"));
+  check("importe 300,00 € sin NaN", invText.includes("300,00 €") && !invText.includes("NaN"));
+  check("% del bloque 30,0 % y sin % del total", invText.includes("% del bloque 30,0 %") && !invText.includes("% del total"));
+  check("Indexa % del bloque 70,0 %", invText.includes("% del bloque 70,0 %"));
+  const editLabel = await page.locator('#portfolio-investments-list button[aria-label="Editar MyInvestor — MSCI World"]').getAttribute("aria-label");
+  check("botón Editar con aria-label por fila", !!editLabel && editLabel.includes("MyInvestor"));
+  check("help Cómo funciona en el panel", (await page.locator("#panel-inversiones details.help summary").innerText()).includes("Cómo funciona"));
+
+  // 2) Add flow in Cartera updates the total.
+  await page.fill("#pf-entity-investments", "Trade Republic");
+  await page.fill("#pf-concept-investments", "Monetario");
+  await page.fill("#pf-amount-investments", "500,00");
+  await page.click('#portfolio-add-investments button[type="submit"]');
+  await page.waitForFunction(() =>
+    document.getElementById("portfolio-total")?.textContent.includes("3.500,00"));
+  check("alta en Cartera suma al total (3.500,00 €)",
+    (await invList.innerText()).includes("Trade Republic — Monetario"));
+  check("eco de alta en #message",
+    (await page.locator("#message").innerText()).includes("Añadido «Trade Republic"));
+
+  // 3) Inline edit moves the item to Ahorros with a new amount.
+  const row = page.locator(".concept-row", { hasText: "Trade Republic — Monetario" });
+  await row.getByRole("button", { name: "Editar Trade Republic — Monetario" }).click();
+  await page.locator('[aria-label="Importe en euros"]').fill("250,00");
+  await page.locator('select[aria-label="Bloque"]').selectOption("savings");
+  // After Editar, the row's text is replaced by inputs, so re-locate by role.
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await page.waitForFunction(() =>
+    document.querySelector("#portfolio-savings-list")?.textContent.includes("Trade Republic"));
+  check("edición mueve la fila a Ahorros",
+    (await page.locator("#portfolio-savings-list").innerText()).includes("Trade Republic — Monetario"));
+  check("split Ahorros 2.250,00 € tras mover",
+    (await page.locator("#portfolio-split").innerText()).includes("2.250,00 €"));
+
+  // 4) Delete requires confirmation; Cancel keeps the row, Confirm removes it.
+  const savRow = page.locator("#portfolio-savings-list .concept-row", { hasText: "Trade Republic — Monetario" });
+  await savRow.locator("button.del").click();
+  await page.waitForSelector(".portfolio-confirm");
+  check("panel de confirmación visible antes de borrar",
+    (await page.locator(".portfolio-confirm").innerText()).includes("Borrar «Trade Republic — Monetario»"));
+  const focusedOnOpen = await page.evaluate(() => document.activeElement?.textContent || "");
+  check("al abrir confirmación el foco va a Cancelar", focusedOnOpen.includes("Cancelar"));
+  await page.locator(".portfolio-confirm").getByRole("button", { name: "Cancelar" }).click();
+  await page.waitForFunction(() =>
+    document.querySelector("#portfolio-savings-list")?.textContent.includes("Trade Republic"));
+  check("Cancelar conserva la fila",
+    (await page.locator("#portfolio-savings-list").innerText()).includes("Trade Republic — Monetario"));
+  // Esc cancels the confirm too.
+  await page.locator("#portfolio-savings-list .concept-row", { hasText: "Trade Republic" })
+    .locator("button.del").click();
+  await page.waitForSelector(".portfolio-confirm");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() =>
+    !document.querySelector(".portfolio-confirm") &&
+    document.querySelector("#portfolio-savings-list")?.textContent.includes("Trade Republic"));
+  check("Esc cancela la confirmación y conserva la fila",
+    (await page.locator("#portfolio-savings-list").innerText()).includes("Trade Republic — Monetario"));
+  await page.locator("#portfolio-savings-list .concept-row", { hasText: "Trade Republic" })
+    .locator("button.del").click();
+  await page.waitForSelector(".portfolio-confirm");
+  await page.locator(".portfolio-confirm").getByRole("button", { name: "Confirmar" }).click();
+  await page.waitForFunction(() =>
+    !document.querySelector("#portfolio-savings-list")?.textContent.includes("Trade Republic"));
+  check("Confirmar borra la fila", true);
+
+  // 5) Screenshot evidence (element of the whole tab panel).
+  await page.locator("#panel-inversiones").screenshot({ path: path.join(root, "e2e-inversiones.png") });
+  console.log("screenshot: e2e-inversiones.png");
+  await page.close();
+
+  // 6) Dark mode: same seeded data, prefers-color-scheme: dark emulated.
+  //    The app must repaint with dark surfaces (media query, no JS toggle)
+  //    and render the same amounts/percentages legibly.
+  const dark = await browser.newPage({ viewport: { width: 900, height: 900 } });
+  dark.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
+  await dark.emulateMedia({ colorScheme: "dark" });
+  await dark.addInitScript(mockBridge);
+  await dark.goto(url);
+  await dark.waitForSelector('[data-tab="inversiones"]');
+  await dark.click('[data-tab="inversiones"]');
+  await dark.waitForFunction(() =>
+    document.getElementById("portfolio-total")?.textContent.includes("3.000,00"));
+  const darkBg = await dark.evaluate(() => {
+    const panel = document.querySelector("#panel-inversiones .panel");
+    return getComputedStyle(panel).backgroundColor;
+  });
+  const m = darkBg.match(/\d+/g).map(Number);
+  const luminance = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2];
+  check(`modo oscuro: fondo del panel oscuro (${darkBg})`, luminance < 60);
+  const darkText = await dark.locator("#portfolio-investments-list").innerText();
+  check("modo oscuro: mismas filas y % (sin NaN)",
+    darkText.includes("MyInvestor — MSCI World") && darkText.includes("% del bloque 30,0 %") && !darkText.includes("NaN"));
+  await dark.locator("#panel-inversiones").screenshot({ path: path.join(root, "e2e-inversiones-dark.png") });
+  console.log("screenshot: e2e-inversiones-dark.png");
+} finally {
+  await browser.close();
+  server.close();
+}
+
+console.log(failures === 0 ? "E2E OK" : `E2E FAILURES: ${failures}`);
+process.exit(failures === 0 ? 0 : 1);
