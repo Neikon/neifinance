@@ -6,8 +6,9 @@ el código, gana el código — y corrige este fichero en el mismo commit.
 
 ## Estado (2026-12-09)
 
-- **PoC construida y revisada** en la rama `poc-tauri-mcp` (9 commits sobre el
-  baseline de docs). Revisión final de rama limpia, sin Critical/Important.
+- **PoC construida y revisada** en la rama `poc-tauri-mcp`. Revisión final
+  de rama limpia, sin Critical/Important; la auditoría posterior (12
+  findings) también está aplicada y testeada (ver «Deuda conocida»).
 - **Prueba con Unsloth ejecutada y PoC aceptada por el autor (2026-12-09):**
   la tabla de [`docs/poc-unsloth-test.md`](docs/poc-unsloth-test.md) está
   rellena (OK en conexión, altas, dedupe y totales). El modelo además
@@ -66,7 +67,8 @@ App Tauri ───────┘        misma lógica, mismas reglas
    importe inválido ⇒ error y cero escritura.
 2. **Dedupe por huella determinista.** `fingerprint = fnv1a64` hex sobre
    `date|type|amount_cents|category_norm|note_norm` (norm = trim + minúsculas,
-   **solo** eso: no colapsar espacios internos). `id` = la huella. Reimportar
+   **solo** eso: no colapsar espacios internos; los `|` de campos libres van
+   escapados). `id` = la huella. Reimportar
    lo mismo ⇒ `Duplicate`, 0 filas nuevas.
 3. **Una sola lógica.** App y MCP llaman a `neifinance-core` sin modificarlo
    desde fuera. El agente nunca ejecuta SQL: solo herramientas tipadas.
@@ -119,6 +121,9 @@ Ojo: en DB la columna es `type`; `kind` es solo el nombre en Rust/JSON.
 ./scripts/in-dev.sh 'cargo test --workspace'
 ./scripts/in-dev.sh 'cargo build --release'
 
+# Tests de la UI (node ya presente en el host; no instala nada nuevo)
+node --test tests/
+
 # Smoke del MCP contra el binario del host (DB temporal)
 bash scripts/mcp-smoke.sh
 
@@ -160,30 +165,30 @@ Notas de entorno:
 - Pushes, PRs, merges y publicación del repo Flatpak en GitHub Pages:
   **solo a petición expresa del autor.**
 
-## Deuda conocida (minors diferidos de las revisiones, por si los atacas)
+## Deuda conocida
 
-Aceptados para la PoC; ninguno bloquea el uso actual, pero entran antes de
-fiarnos de dedupe con datos reales:
+La auditoría del 2026-12-09 (12 findings + omitidos) está **aplicada**:
+busy_timeout 5s, escape de `|` en la huella, clamp de `limit` 0..1000,
+categoría vacía y año `0000` rechazados, validación antes de abrir la DB
+(`validate_new_tx`), orden por fecha del movimiento, parser con separador
+de miles (`1.234,56`), tipos serde en core sin espejos en Tauri, schemas
+generados fuera de git, CSP mínima, icono en `scalable/apps/`, imagen
+pinneada por digest, artefactos web movidos a `docs/history/`. Tests:
+8 en core + contrato MCP (`crates/neifinance-mcp/tests/contract.rs`) +
+`node --test tests/` para la UI.
 
-- Huella: el payload une campos con `|` sin escapar — un `|` literal cruzado
-  entre `category`/`note` puede colisionar. Fix: escapar o length-prefix.
-- `open_db` sin `busy_timeout` ni WAL: escritura simultánea app+MCP puede dar
-  `SQLITE_BUSY` (error visible, sin corrupción; reintentar funciona).
-- `list_transactions` acepta `limit` negativo/enorme (SQLite: ilimitado).
-- Categoría vacía pasa validación; año `0000` también (ISO 8601 proléptico).
-- `open_db` crea el fichero/tabla antes de validar: una llamada inválida
-  deja DB vacía (0 filas; el smoke prueba que no escribe filas).
-- `in-dev.sh` lleva `--security-opt label=disable` (SELinux denegaba el
-  bind-mount al desarrollarlo); preferible un relabel `:z` más estrecho.
-- Imagen `rust:1-bookworm` sin pin de digest (flota; `Cargo.lock` fija crates).
-- Tauri: CSP `null` (aceptable local-only, sin contenido remoto; endurecer
-  antes de añadir cualquier contenido externo).
-- UI: `formatCents` sin separador de miles; el formulario no se limpia tras
-  añadir (el dedupe hace el reenvío seguro).
-- Icono SVG instalado en `128x128/apps/`; la convención es `scalable/apps/`.
-- Schemas generados de Tauri commiteados (ruido de revisión, inofensivo).
-- Guía de Unsloth: la variante de fallback usa ruta relativa al repo;
-  mejor ruta absoluta o advertencia «desde la raíz del repo».
+Lo que queda, asumido:
+
+- CSP permite `'unsafe-inline'` (script/style inline de la UI actual);
+  endurecer si el contenido deja de ser local.
+- `scripts/in-dev.sh` monta el workspace con `:z`: la primera ejecución
+  reetiqueta los ficheros del repo a `container_file_t` (compartido).
+  Verificado inofensivo en esta máquina; si molesta, volver a
+  `label=disable` siendo consciente del intercambio.
+- Sin WAL: con `busy_timeout` las escrituras simultáneas esperan, no fallan;
+  WAL solo haría falta con escritores frecuentes concurrentes.
+- El orden de lista es por fecha del movimiento (`date DESC`); a igual
+  fecha manda el orden de inserción (`created_at DESC`).
 
 ## Post-PoC (no implementado, no asumas que existe)
 

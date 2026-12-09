@@ -1,0 +1,19 @@
+// UI logic test: extract formatCents from ui/index.html and exercise it.
+// Run on the host (node is already there): node --test tests/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const html = readFileSync(new URL("../ui/index.html", import.meta.url), "utf8");
+const match = html.match(/function formatCents\(cents\) \{[\s\S]*?\n  \}/);
+assert.ok(match, "formatCents not found in ui/index.html");
+const formatCents = new Function(`${match[0]}; return formatCents;`)();
+
+test("formatCents formats cents as es-ES euros text", () => {
+  assert.equal(formatCents(0), "0,00 €");
+  assert.equal(formatCents(5), "0,05 €");
+  assert.equal(formatCents(1250), "12,50 €");
+  assert.equal(formatCents(150000), "1.500,00 €");
+  assert.equal(formatCents(123456789), "1.234.567,89 €");
+  assert.equal(formatCents(-375), "3,75 €");
+});

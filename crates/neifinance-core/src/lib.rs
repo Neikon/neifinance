@@ -3,7 +3,7 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct NewTx {
     pub date: String,
     pub kind: String, // income | expense
@@ -12,13 +12,14 @@ pub struct NewTx {
     pub note: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "outcome", content = "id")]
 pub enum AddOutcome {
     Inserted(String),
     Duplicate(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Tx {
     pub id: String,
     pub date: String,
@@ -29,7 +30,7 @@ pub struct Tx {
     pub source: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Summary {
     pub income_cents: i64,
     pub expense_cents: i64,
@@ -43,10 +44,15 @@ pub fn parse_amount_to_cents(s: &str) -> Result<i64, String> {
     if t.is_empty() {
         return Err("empty amount".into());
     }
-    if t.contains('.') && t.contains(',') {
-        return Err(format!("invalid amount: {s}"));
-    }
-    let normalized = t.replace(',', ".");
+    // Both separators present ("1.234,56" es-ES or "1,234.56" en-US): the
+    // LAST one is the decimal separator; the other is thousands grouping.
+    let normalized = if t.contains('.') && t.contains(',') {
+        let decimal = if t.rfind('.') > t.rfind(',') { '.' } else { ',' };
+        let other = if decimal == '.' { ',' } else { '.' };
+        t.replace(other, "").replace(decimal, ".")
+    } else {
+        t.replace(',', ".")
+    };
     let (int_part, frac_part, has_dot) = match normalized.split_once('.') {
         Some((i, f)) => (i, f, true),
         None => (normalized.as_str(), "", false),
@@ -85,7 +91,10 @@ pub fn db_path() -> PathBuf {
     if let Some(x) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
         return PathBuf::from(x).join("neifinance").join("neifinance.db");
     }
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let home = std::env::var_os("HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
     home.join(".local")
         .join("share")
         .join("neifinance")
@@ -100,6 +109,10 @@ pub fn open_db(path: &Path) -> Result<Connection, String> {
         }
     }
     let conn = Connection::open(path).map_err(|e| e.to_string())?;
+    // App polls reads while the agent writes: wait briefly instead of
+    // failing the write with SQLITE_BUSY.
+    conn.busy_timeout(std::time::Duration::from_secs(5))
+        .map_err(|e| e.to_string())?;
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS transactions(\
              id TEXT PRIMARY KEY, \
@@ -123,6 +136,9 @@ fn validate_date(s: &str) -> Result<(), String> {
         return Err(format!("invalid date (expected YYYY-MM-DD): {s}"));
     }
     let year: i64 = s[0..4].parse().map_err(|_| format!("invalid date: {s}"))?;
+    if year == 0 {
+        return Err(format!("invalid date: {s}"));
+    }
     let month: u32 = s[5..7].parse().map_err(|_| format!("invalid date: {s}"))?;
     let day: u32 = s[8..10].parse().map_err(|_| format!("invalid date: {s}"))?;
     let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
@@ -143,12 +159,17 @@ fn normalize(s: &str) -> String {
     s.trim().to_lowercase()
 }
 
-/// FNV-1a 64 over `date|kind|amount_cents|category_norm|note_norm`; id = hash in hex.
+fn escape_field(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('|', "\\|")
+}
+
+/// FNV-1a 64 over `date|kind|amount_cents|category_norm|note_norm` (free-text
+/// fields escaped so a literal `|` cannot forge a boundary); id = hash in hex.
 fn fingerprint(date: &str, kind: &str, amount_cents: i64, category: &str, note: &str) -> String {
     let payload = format!(
         "{date}|{kind}|{amount_cents}|{}|{}",
-        normalize(category),
-        normalize(note)
+        escape_field(&normalize(category)),
+        escape_field(&normalize(note))
     );
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in payload.as_bytes() {
@@ -168,12 +189,22 @@ fn existing_id(conn: &Connection, fingerprint: &str) -> Result<Option<String>, S
     .map_err(|e| e.to_string())
 }
 
-pub fn add_transaction(conn: &Connection, tx: &NewTx, source: &str) -> Result<AddOutcome, String> {
+/// Validates a candidate transaction and returns its amount in cents.
+/// Callers run this BEFORE opening the DB so invalid input never even
+/// creates the database file.
+pub fn validate_new_tx(tx: &NewTx) -> Result<i64, String> {
     validate_date(&tx.date)?;
     if tx.kind != "income" && tx.kind != "expense" {
         return Err(format!("invalid kind (expected income|expense): {}", tx.kind));
     }
-    let amount_cents = parse_amount_to_cents(&tx.amount)?;
+    if tx.category.trim().is_empty() {
+        return Err("category must not be empty".into());
+    }
+    parse_amount_to_cents(&tx.amount)
+}
+
+pub fn add_transaction(conn: &Connection, tx: &NewTx, source: &str) -> Result<AddOutcome, String> {
+    let amount_cents = validate_new_tx(tx)?;
     let id = fingerprint(&tx.date, &tx.kind, amount_cents, &tx.category, &tx.note);
     if let Some(existing) = existing_id(conn, &id)? {
         return Ok(AddOutcome::Duplicate(existing));
@@ -193,10 +224,11 @@ pub fn add_transaction(conn: &Connection, tx: &NewTx, source: &str) -> Result<Ad
 }
 
 pub fn list_transactions(conn: &Connection, limit: i64) -> Result<Vec<Tx>, String> {
+    let limit = limit.clamp(0, 1000);
     let mut stmt = conn
         .prepare(
             "SELECT id, date, type, amount_cents, category, note, source FROM transactions \
-             ORDER BY created_at DESC, rowid DESC LIMIT ?1",
+             ORDER BY date DESC, created_at DESC, rowid DESC LIMIT ?1",
         )
         .map_err(|e| e.to_string())?;
     let rows = stmt
@@ -355,5 +387,91 @@ mod tests {
             AddOutcome::Inserted(_)
         ));
         assert_eq!(summary(&c).unwrap().count, 2);
+    }
+
+    #[test]
+    fn thousands_separator_amounts() {
+        assert_eq!(parse_amount_to_cents("1.234,56").unwrap(), 123456);
+        assert_eq!(parse_amount_to_cents("1,234.56").unwrap(), 123456);
+        assert_eq!(parse_amount_to_cents("1.234.567,89").unwrap(), 123456789);
+        // Ambiguous single-separator thousands stay rejected (>2 decimals).
+        assert!(parse_amount_to_cents("1.234").is_err());
+    }
+
+    #[test]
+    fn pipe_in_free_text_cannot_forge_fingerprint_boundary() {
+        let c = open_db_in_memory();
+        let a = NewTx {
+            date: "2026-12-09".into(),
+            kind: "expense".into(),
+            amount: "1".into(),
+            category: "x".into(),
+            note: "y|z".into(),
+        };
+        let b = NewTx {
+            category: "x|y".into(),
+            note: "z".into(),
+            ..a.clone()
+        };
+        assert!(matches!(add_transaction(&c, &a, "agent").unwrap(), AddOutcome::Inserted(_)));
+        assert!(matches!(add_transaction(&c, &b, "agent").unwrap(), AddOutcome::Inserted(_)));
+        assert_eq!(summary(&c).unwrap().count, 2);
+    }
+
+    #[test]
+    fn rejects_empty_category_year_zero_and_clamps_limit() {
+        let c = open_db_in_memory();
+        let blank_cat = NewTx {
+            date: "2026-12-09".into(),
+            kind: "expense".into(),
+            amount: "1".into(),
+            category: "  ".into(),
+            note: String::new(),
+        };
+        assert!(add_transaction(&c, &blank_cat, "agent").is_err());
+        let year_zero = NewTx {
+            date: "0000-01-01".into(),
+            kind: "expense".into(),
+            amount: "1".into(),
+            category: "X".into(),
+            note: String::new(),
+        };
+        assert!(add_transaction(&c, &year_zero, "agent").is_err());
+
+        let ok = NewTx {
+            date: "2026-12-09".into(),
+            kind: "expense".into(),
+            amount: "1".into(),
+            category: "X".into(),
+            note: String::new(),
+        };
+        add_transaction(&c, &ok, "agent").unwrap();
+        // Negative/zero limits clamp to 0 rows — never SQLite's LIMIT -1 (unlimited).
+        assert_eq!(list_transactions(&c, -1).unwrap().len(), 0);
+        assert_eq!(list_transactions(&c, 0).unwrap().len(), 0);
+    }
+
+    #[test]
+    fn lists_by_transaction_date_not_insertion() {
+        let c = open_db_in_memory();
+        let newer_date_first_inserted = NewTx {
+            date: "2026-12-09".into(),
+            kind: "expense".into(),
+            amount: "2".into(),
+            category: "InsertedFirstDatedLater".into(),
+            note: String::new(),
+        };
+        let older_date_second = NewTx {
+            date: "2026-12-08".into(),
+            kind: "income".into(),
+            amount: "100".into(),
+            category: "InsertedSecondDatedEarlier".into(),
+            note: String::new(),
+        };
+        add_transaction(&c, &newer_date_first_inserted, "manual").unwrap();
+        add_transaction(&c, &older_date_second, "manual").unwrap();
+        let listed = list_transactions(&c, 10).unwrap();
+        assert_eq!(listed[0].category, "InsertedFirstDatedLater");
+        assert_eq!(listed[1].category, "InsertedSecondDatedEarlier");
     }
 }

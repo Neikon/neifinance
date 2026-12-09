@@ -24,7 +24,7 @@ install -Dm755 target/release/neifinance "$files/bin/neifinance"
 install -Dm755 target/release/neifinance-mcp "$files/bin/neifinance-mcp"
 install -Dm644 packaging/$APP_ID.desktop "$files/share/applications/$APP_ID.desktop"
 install -Dm644 packaging/$APP_ID.metainfo.xml "$files/share/metainfo/$APP_ID.metainfo.xml"
-install -Dm644 packaging/icon.svg "$files/share/icons/hicolor/128x128/apps/$APP_ID.svg"
+install -Dm644 packaging/icon.svg "$files/share/icons/hicolor/scalable/apps/$APP_ID.svg"
 
 finish_args=(--command=neifinance --share=ipc --socket=wayland --socket=fallback-x11 --device=dri)
 [ "${FLATPAK_WEBKIT_FIX:-}" = 1 ] && finish_args+=(--env=WEBKIT_DISABLE_DMABUF_RENDERER=1)

@@ -1964,7 +1964,6 @@ name = "neifinance"
 version = "0.1.0"
 dependencies = [
  "neifinance-core",
- "serde",
  "tauri",
  "tauri-build",
 ]
@@ -1974,6 +1973,7 @@ name = "neifinance-core"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
+ "serde",
 ]
 
 [[package]]
