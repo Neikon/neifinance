@@ -1,14 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use neifinance_core::{
-    apply_actuals_to_plan as core_apply, assign_unassigned as core_assign,
-    budget_view as core_budget_view, db_path, delete_budget_item as core_delete_item,
-    delete_equivalence as core_delete_eq, list_equivalences as core_list_eq,
-    list_transactions as core_list, open_db, set_salary as core_set_salary,
-    summary as core_summary, upsert_budget_item as core_upsert_item,
+    add_portfolio_item as core_add_portfolio_item, apply_actuals_to_plan as core_apply,
+    assign_unassigned as core_assign, budget_view as core_budget_view, db_path,
+    delete_budget_item as core_delete_item, delete_equivalence as core_delete_eq,
+    delete_portfolio_item as core_delete_portfolio_item, list_equivalences as core_list_eq,
+    list_transactions as core_list, open_db, parse_amount_to_cents,
+    portfolio_view as core_portfolio_view, set_salary as core_set_salary, summary as core_summary,
+    update_portfolio_item as core_update_portfolio_item, upsert_budget_item as core_upsert_item,
     upsert_equivalence as core_upsert_eq, validate_budget_amount, validate_budget_month,
-    validate_budget_section, validate_new_tx, AddOutcome, ApplySummary, AssignSummary,
-    BudgetView, DeletedTx, Equivalence, NewTx, Summary, Tx, UnassignedGroup,
+    validate_budget_section, validate_new_tx, validate_portfolio_item, AddOutcome, ApplySummary,
+    AssignSummary, BudgetView, DeletedTx, Equivalence, NewTx, PortfolioItem, PortfolioView,
+    Summary, Tx, UnassignedGroup,
 };
 
 #[tauri::command]
@@ -134,6 +137,45 @@ fn delete_budget_item(month: String, section: String, name: String) -> Result<()
 }
 
 #[tauri::command]
+fn list_portfolio() -> Result<PortfolioView, String> {
+    let conn = open_db(&db_path())?;
+    core_portfolio_view(&conn)
+}
+
+#[tauri::command]
+fn add_portfolio_item(
+    section: String,
+    entity: String,
+    concept: String,
+    amount: String,
+) -> Result<i64, String> {
+    let cents = parse_amount_to_cents(&amount)?;
+    validate_portfolio_item(&section, &entity, &concept, cents)?;
+    let conn = open_db(&db_path())?;
+    Ok(core_add_portfolio_item(&conn, &section, &entity, &concept, cents)?.id)
+}
+
+#[tauri::command]
+fn update_portfolio_item(
+    id: i64,
+    section: String,
+    entity: String,
+    concept: String,
+    amount: String,
+) -> Result<PortfolioItem, String> {
+    let cents = parse_amount_to_cents(&amount)?;
+    validate_portfolio_item(&section, &entity, &concept, cents)?;
+    let conn = open_db(&db_path())?;
+    core_update_portfolio_item(&conn, id, &section, &entity, &concept, cents)
+}
+
+#[tauri::command]
+fn delete_portfolio_item(id: i64) -> Result<PortfolioItem, String> {
+    let conn = open_db(&db_path())?;
+    core_delete_portfolio_item(&conn, id)
+}
+
+#[tauri::command]
 fn apply_actuals_to_plan(month: String) -> Result<ApplySummary, String> {
     validate_budget_month(&month)?;
     let conn = open_db(&db_path())?;
@@ -204,7 +246,11 @@ fn main() {
             upsert_equivalence,
             delete_equivalence,
             list_unassigned,
-            assign_unassigned
+            assign_unassigned,
+            list_portfolio,
+            add_portfolio_item,
+            update_portfolio_item,
+            delete_portfolio_item
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
