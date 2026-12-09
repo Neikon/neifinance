@@ -8,10 +8,11 @@ el código, gana el código — y corrige este fichero en el mismo commit.
 
 - **PoC construida y revisada** en la rama `poc-tauri-mcp` (9 commits sobre el
   baseline de docs). Revisión final de rama limpia, sin Critical/Important.
-- **Pendiente, lo ejecuta el humano:** prueba con Unsloth según
-  [`docs/poc-unsloth-test.md`](docs/poc-unsloth-test.md) (configurar el MCP,
-  correr 3 prompts, rellenar la tabla de resultados). Ese veredicto decide el
-  siguiente paso; no des la PoC por validada hasta que la tabla esté rellena.
+- **Prueba con Unsloth ejecutada y PoC aceptada por el autor (2026-12-09):**
+  la tabla de [`docs/poc-unsloth-test.md`](docs/poc-unsloth-test.md) está
+  rellena (OK en conexión, altas, dedupe y totales). El modelo además
+  detectó que el orden de lista es por inserción, no por fecha — comportamiento
+  especificado en la PoC, sin cambios.
 - La app Flatpak `io.github.Neikon.NeiFinance` está instalada (`--user`) en la
   máquina del autor; el bundle es `neifinance.flatpak` (gitignorado, se
   regenera con `packaging/build-flatpak.sh`).

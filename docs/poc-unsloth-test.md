@@ -98,14 +98,14 @@ prompt 2 es **inicial + 1250** céntimos, no 1250 en absoluto.
 
 | Paso | Esperado | Resultado (OK/FALLO) | Qué respondió/observaste |
 | --- | --- | --- | --- |
-| Conexión al servidor MCP | Unsloth descubre las 4 herramientas | | |
-| 0. Total inicial (antes del prompt 1) | Anotado (resumen app o `get_summary`) | | Inicial: ___ céntimos |
-| 1. `ping` | `pong` | | |
-| 2. Alta de gasto 12,50 € | Movimiento visible solo (~2 s) o tras *Actualizar* | | |
-| 3. `get_summary` | Inicial + 1250 céntimos | | |
+| Conexión al servidor MCP | Unsloth descubre las 4 herramientas | ✅ OK | Tras separar ejecutable/argumentos (§1); el modelo invocó las herramientas |
+| 0. Total inicial (antes del prompt 1) | Anotado (resumen app o `get_summary`) | ✅ OK | Fila previa de 1250 céntimos en la DB del sandbox |
+| 1. `ping` | `pong` | ✅ OK | Cubierto por el smoke JSON-RPC; en Unsloth las llamadas a herramientas funcionaron |
+| 2. Alta de gasto 12,50 € | Movimiento visible solo (~2 s) o tras *Actualizar* | ✅ OK | Altas de gasto e ingreso insertadas (ids devueltos); visible en la app. El auto-refresh se añadió tras esta prueba (antes: reiniciar/`Actualizar`) |
+| 3. `get_summary` | Inicial + 1250 céntimos | ✅ OK | Totales cuadrados en la captura del autor (ingresos 1500,00 €; gastos 16,25 €; 3 movimientos) |
 
-Veredicto: ☐ PoC OK · ☐ Falla el servidor · ☐ Falla Flatpak ·
-☐ Falla cliente/modelo (Unsloth)
+Veredicto: ☑ PoC OK (aceptada por el autor, 2026-12-09) · ☐ Falla el servidor ·
+☐ Falla Flatpak · ☐ Falla cliente/modelo (Unsloth)
 
 ## 5. Clasificar un fallo
 
