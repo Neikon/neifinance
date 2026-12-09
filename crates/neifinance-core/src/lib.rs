@@ -140,7 +140,7 @@ fn validate_date(s: &str) -> Result<(), String> {
 }
 
 fn normalize(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+    s.trim().to_lowercase()
 }
 
 /// FNV-1a 64 over `date|kind|amount_cents|category_norm|note_norm`; id = hash in hex.
@@ -319,5 +319,41 @@ mod tests {
         assert_eq!(listed[0].amount_cents, 325);
         let s = summary(&c).unwrap();
         assert_eq!((s.income_cents, s.expense_cents, s.count), (10000, 325, 2));
+    }
+
+    #[test]
+    fn fingerprint_normalizes_trim_and_case_but_not_internal_spacing() {
+        let c = open_db_in_memory();
+        let base = NewTx {
+            date: "2026-12-09".into(),
+            kind: "expense".into(),
+            amount: "12,50".into(),
+            category: "Comida".into(),
+            note: "a b".into(),
+        };
+        assert!(matches!(
+            add_transaction(&c, &base, "agent").unwrap(),
+            AddOutcome::Inserted(_)
+        ));
+        // Trim/case variant dedupes.
+        let variant = NewTx {
+            category: "  COMIDA ".into(),
+            note: "  A B ".into(),
+            ..base.clone()
+        };
+        assert!(matches!(
+            add_transaction(&c, &variant, "agent").unwrap(),
+            AddOutcome::Duplicate(_)
+        ));
+        // Internal-spacing variant does not dedupe.
+        let spaced = NewTx {
+            note: "a  b".into(),
+            ..base
+        };
+        assert!(matches!(
+            add_transaction(&c, &spaced, "agent").unwrap(),
+            AddOutcome::Inserted(_)
+        ));
+        assert_eq!(summary(&c).unwrap().count, 2);
     }
 }
