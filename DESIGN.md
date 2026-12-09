@@ -55,12 +55,12 @@ typography:
   balance:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif"
     fontSize: "2.1rem"
-    fontWeight: 700
+    fontWeight: 750
     letterSpacing: "-0.02em"
   guidance:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif"
     fontSize: "1.25rem"
-    fontWeight: 700
+    fontWeight: 750
     letterSpacing: "-0.02em"
   meta:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif"
@@ -191,8 +191,8 @@ Un verde y un terracota hacen todo el trabajo semántico; el resto es papel, tin
 ### Hierarchy
 
 - **Display** (700, 1.5rem, interletraje −0,02em): título de página (h1) y la cifra grande cuando exista.
-- **Balance** (700, 2.1rem, interletraje −0,02em): la cifra del saldo en el encabezado de Presupuesto (`.balance`).
-- **Guidance** (700, 1.25rem): variante guía del saldo cuando aún no hay plan (`.balance.guidance`).
+- **Balance** (750, 2.1rem, interletraje −0,02em): la cifra del saldo en el encabezado de Presupuesto (`.balance`).
+- **Guidance** (750, 1.25rem): variante guía del saldo cuando aún no hay plan (`.balance.guidance`).
 - **Headline** (700, 1.15rem, interletraje −0,02em): wordmark y etiqueta de mes.
 - **Title** (700, 1.05rem): encabezados de tarjeta (h2).
 - **Body** (400, 16px, altura 1.45): texto general y filas de datos.

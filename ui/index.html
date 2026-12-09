@@ -306,6 +306,7 @@
   function clearUndo() {
     lastDeleted = null;
     undoBtn.hidden = true;
+    undoBtn.textContent = "Deshacer";
     if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
     if (undoTick) { clearInterval(undoTick); undoTick = null; }
   }
@@ -329,18 +330,23 @@
     lastDeleted = payload;
     undoText = text;
     let remaining = 10;
-    setMessage("ok", text + " · Deshacer (" + remaining + " s)");
+    // Countdown lives in the undo button's own label: intervening messages
+    // in #message must not kill it (undo survival semantics unchanged).
+    setMessage("ok", text);
+    undoBtn.textContent = "Deshacer (" + remaining + " s)";
     undoBtn.hidden = false;
     undoTick = setInterval(() => {
       remaining -= 1;
-      if (remaining <= 0) { clearUndo(); if (messageEl.textContent.startsWith(undoText)) setMessage("", ""); return; }
-      if (lastDeleted && messageEl.textContent.startsWith(undoText)) {
-        setMessage("ok", undoText + " · Deshacer (" + remaining + " s)");
+      if (remaining <= 0) {
+        clearUndo();
+        if (messageEl.textContent === undoText) setMessage("", "");
+        return;
       }
+      if (lastDeleted) undoBtn.textContent = "Deshacer (" + remaining + " s)";
     }, 1000);
     undoTimer = setTimeout(() => {
       clearUndo();
-      if (messageEl.textContent.startsWith(undoText)) setMessage("", "");
+      if (messageEl.textContent === undoText) setMessage("", "");
     }, 10000);
   }
   messageDismissBtn.addEventListener("click", clearMessage);
@@ -356,7 +362,7 @@
       } else if (payload.type === "transaction") {
         await invoke("restore_transaction", { deleted: payload.deleted });
         lastSignature = null;
-        await refresh().catch(() => {});
+        await refresh(true).catch(() => {});
       } else if (payload.type === "convert") {
         await invoke("set_salary", { month: payload.month, amount: payload.salary });
         for (const it of payload.items) {
@@ -431,7 +437,7 @@
     try {
       const deleted = await invoke("delete_transaction", { id: tx.id });
       lastSignature = null;
-      await refresh().catch(() => {});
+      await refresh(true).catch(() => {});
       showDeleted(
         "Borrado «" + tx.category + "» (" + formatCents(tx.amount_cents) + ")",
         { type: "transaction", deleted }
@@ -474,14 +480,16 @@
       try {
         await invoke("update_transaction", {
           id: tx.id,
-          date: dateIn.value,
-          kind: kindSel.value,
-          amount: amtIn.value,
-          category: catIn.value,
-          note: noteIn.value,
+          input: {
+            date: dateIn.value,
+            kind: kindSel.value,
+            amount: amtIn.value,
+            category: catIn.value,
+            note: noteIn.value,
+          },
         });
         lastSignature = null;
-        await refresh().catch(() => {});
+        await refresh(true).catch(() => {});
         showOk("Guardado");
       } catch (e) {
         const msg = String(e);
@@ -538,13 +546,17 @@
     document.getElementById("load-more").style.visibility = movTxs.length >= movLimit ? "visible" : "hidden";
   }
 
-  async function refresh() {
+  async function refresh(force = false) {
     const summary = await invoke("get_summary");
     const txs = await invoke("list_transactions", { limit: movLimit });
     const signature =
       summary.income_cents + "/" + summary.expense_cents + "/" + summary.count +
       ":" + txs.map((tx) => tx.id).join(",") + ":" + movLimit;
     if (signature === lastSignature) return;
+    // Poll gate (same pattern as Presupuesto): never repaint over an
+    // in-progress row edit. Signature is left stale, so the next poll
+    // after the edit ends repaints; nothing claims «updated» meanwhile.
+    if (!force && document.querySelector("#panel-movimientos .edit-input")) return;
     lastSignature = signature;
     movTxs = txs;
 
@@ -575,12 +587,12 @@
   document.getElementById("load-more").addEventListener("click", () => {
     movLimit = Math.min(movLimit + 100, 1000);
     lastSignature = null;
-    refresh().catch((e) => showError("No se pudo cargar: " + String(e)));
+    refresh(true).catch((e) => showError("No se pudo cargar: " + String(e)));
   });
 
   document.getElementById("refresh").addEventListener("click", () => {
     lastSignature = null;
-    refresh().catch((e) => showError("No se pudo actualizar: " + String(e)));
+    refresh(true).catch((e) => showError("No se pudo actualizar: " + String(e)));
   });
 
   const addErrorEl = document.getElementById("add-error");
@@ -796,13 +808,14 @@
     let subText = "Ingresos reales " + formatCents(realIncomeAll) +
       " · Gastos reales " + formatCents(realExpenseNoSavings) +
       " · Ahorrado " + formatCents(savingsReal);
-    if (unassignedTotal > 0) {
+    const isGuidance = view.planned_income_cents === 0;
+    if (unassignedTotal > 0 && !isGuidance) {
       subText += " · Sin asignar: " + formatCents(unassignedTotal) + " (" + unassignedCount + " mov.)";
     }
     const headlineEl = document.getElementById("headline-balance");
     const subEl = document.getElementById("headline-sub");
     const ctaEl = document.getElementById("headline-salary-cta");
-    if (view.planned_income_cents === 0) {
+    if (isGuidance) {
       headlineEl.textContent = "Pon tu sueldo para activar los objetivos 50/30/20";
       headlineEl.className = "balance num guidance";
       ctaEl.hidden = false;
@@ -1217,8 +1230,13 @@
   });
 
   const applyConfirmEl = document.getElementById("apply-confirm");
+  const applyBtnEl = document.getElementById("apply-actuals");
   function hideApplyConfirm() {
     applyConfirmEl.hidden = true;
+    // Only Confirmar is primary while the panel is open; restore Convertir.
+    applyBtnEl.classList.remove("ghost");
+    applyBtnEl.classList.add("primary");
+    applyBtnEl.disabled = false;
   }
   function openApplyConfirm() {
     const view = currentBudgetView;
@@ -1236,6 +1254,9 @@
     }
     document.getElementById("apply-confirm-text").textContent = text;
     applyConfirmEl.hidden = false;
+    applyBtnEl.classList.remove("primary");
+    applyBtnEl.classList.add("ghost");
+    applyBtnEl.disabled = true;
     document.getElementById("apply-confirm-btn").focus();
   }
   document.getElementById("apply-actuals").addEventListener("click", openApplyConfirm);

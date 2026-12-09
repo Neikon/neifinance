@@ -45,6 +45,9 @@ fn restore_transaction(deleted: DeletedTx) -> Result<(), String> {
     require_non_empty(&deleted.tx.id, "transaction id must not be empty")?;
     require_non_empty(&deleted.created_at, "created_at must not be empty")?;
     require_non_empty(&deleted.tx.source, "source must not be empty")?;
+    if deleted.tx.amount_cents <= 0 {
+        return Err("amount_cents must be positive".into());
+    }
     let amount = format!(
         "{}.{:02}",
         deleted.tx.amount_cents / 100,

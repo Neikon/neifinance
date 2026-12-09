@@ -390,8 +390,14 @@ pub fn restore_transaction(conn: &Connection, deleted: &DeletedTx) -> Result<(),
     if tx.source.trim().is_empty() {
         return Err("source must not be empty".into());
     }
+    // The id IS the fingerprint: a forged payload whose id does not match
+    // its recomputed fingerprint is rejected before anything is written.
+    let recomputed = fingerprint(&tx.date, &tx.kind, tx.amount_cents, &tx.category, &tx.note);
+    if recomputed != tx.id {
+        return Err("transaction id does not match its fingerprint".into());
+    }
     let write = begin_write_tx(conn)?;
-    if existing_id(&write, &tx.id)?.is_some() {
+    if existing_id(&write, &recomputed)?.is_some() {
         return Err("transaction already exists (already restored?)".into());
     }
     write
@@ -1998,6 +2004,12 @@ mod tests {
         assert!(!deleted.created_at.is_empty());
         assert_eq!(summary(&c).unwrap().count, 0);
         assert!(delete_transaction(&c, &id).is_err());
+
+        // Forged restore: id is not the payload's fingerprint -> Err, no write.
+        let mut forged = deleted.clone();
+        forged.tx.id = "ffffffffffffffff".into();
+        assert!(restore_transaction(&c, &forged).is_err());
+        assert_eq!(summary(&c).unwrap().count, 0);
 
         restore_transaction(&c, &deleted).unwrap();
         assert_eq!(summary(&c).unwrap().count, 1);

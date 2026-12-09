@@ -227,6 +227,9 @@ impl NeiFinance {
             require_non_empty(&p.id, "transaction id must not be empty")?;
             require_non_empty(&p.created_at, "created_at must not be empty")?;
             require_non_empty(&p.source, "source must not be empty")?;
+            if p.amount_cents <= 0 {
+                return Err("amount_cents must be positive".to_string());
+            }
             // Validate before opening the DB, like the other writes.
             let amount = format!("{}.{:02}", p.amount_cents / 100, p.amount_cents.rem_euclid(100));
             validate_new_tx(&NewTx {

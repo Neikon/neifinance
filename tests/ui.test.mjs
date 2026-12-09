@@ -63,6 +63,21 @@ test("round-2 fix ids: bulk bar, headline cta, apply confirm, filters, help", ()
   assert.ok(html.includes("Ahorrado ") && html.includes("sin asignar este mes"));
 });
 
+test("row-edit update_transaction nests fields under input (Tauri (id, input) shape)", () => {
+  // Tauri command is update_transaction(id, input: NewTx): JS must send
+  // { id, input: { date, kind, amount, category, note } }, not flat fields.
+  assert.match(
+    html,
+    /invoke\("update_transaction",\s*\{\s*id:\s*tx\.id,\s*input:\s*\{/,
+    "update_transaction call must nest the tx fields under input:"
+  );
+  assert.doesNotMatch(
+    html,
+    /invoke\("update_transaction",\s*\{\s*id:\s*tx\.id,\s*date:/,
+    "update_transaction call must not be flat"
+  );
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");
