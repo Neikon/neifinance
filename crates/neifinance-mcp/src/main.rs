@@ -2,8 +2,12 @@
 //! Opens the DB per tool call (short-lived) and writes with source="agent".
 
 use neifinance_core::{
-    add_transaction as core_add, db_path, list_transactions as core_list, open_db, summary as core_summary,
-    validate_new_tx, AddOutcome, NewTx,
+    add_transaction as core_add, apply_actuals_to_plan as core_apply, assign_unassigned as core_assign,
+    budget_view as core_budget_view, current_month as core_current_month, db_path,
+    delete_budget_item as core_delete_item, delete_equivalence as core_delete_eq,
+    list_equivalences as core_list_eq, list_transactions as core_list, open_db,
+    set_salary as core_set_salary, summary as core_summary, upsert_budget_item as core_upsert_item,
+    upsert_equivalence as core_upsert_eq, validate_new_tx, AddOutcome, NewTx,
 };
 use rmcp::{
     handler::server::wrapper::Parameters,
@@ -18,6 +22,75 @@ struct ListParams {
     /// Max transactions to return (default 20)
     #[serde(default)]
     limit: Option<i64>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct MonthParams {
+    /// Month as YYYY-MM (default: current month)
+    #[serde(default)]
+    month: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct SetSalaryParams {
+    month: String,
+    amount: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct UpsertBudgetItemParams {
+    month: String,
+    section: String,
+    name: String,
+    amount: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct DeleteBudgetItemParams {
+    month: String,
+    section: String,
+    name: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct MonthRequiredParams {
+    month: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct UpsertEquivalenceParams {
+    pattern: String,
+    concept_name: String,
+    section: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct DeleteEquivalenceParams {
+    pattern: String,
+    section: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+struct AssignUnassignedParams {
+    month: String,
+    from_category: String,
+    concept_name: String,
+    section: String,
+}
+
+const OK: &str = "{\"ok\":true}";
+
+fn json_or_error<T: serde::Serialize>(v: &T) -> Result<String, String> {
+    serde_json::to_string(v).map_err(|e| e.to_string())
+}
+
+/// `{"ok":true}` plus the core summary struct's fields.
+fn ok_with<T: serde::Serialize>(v: &T) -> Result<String, String> {
+    let mut obj = serde_json::to_value(v).map_err(|e| e.to_string());
+    if let Ok(serde_json::Value::Object(map)) = obj.as_mut() {
+        map.insert("ok".to_string(), serde_json::Value::Bool(true));
+    }
+    obj.map(|v| v.to_string())
 }
 
 /// A core failure becomes a tool-level error (isError + legible text): the
@@ -87,6 +160,99 @@ impl NeiFinance {
                 "count": s.count,
             })
             .to_string())
+        })())
+    }
+
+    #[tool(description = "Budget view for a month as JSON (default: current month): planned/real salary, items, 50/30/20 buckets and unassigned groups")]
+    fn get_budget(&self, Parameters(p): Parameters<MonthParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            let conn = open_db(&db_path())?;
+            let month = match p.month {
+                Some(m) => m,
+                None => core_current_month(&conn)?,
+            };
+            json_or_error(&core_budget_view(&conn, &month)?)
+        })())
+    }
+
+    #[tool(description = "Set the planned salary of a month. Returns {\"ok\":true}.")]
+    fn set_salary(&self, Parameters(p): Parameters<SetSalaryParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            let conn = open_db(&db_path())?;
+            core_set_salary(&conn, &p.month, &p.amount)?;
+            Ok(OK.to_string())
+        })())
+    }
+
+    #[tool(description = "Create or update a budget item (section: income_extra|needs|wants|savings). Returns {\"ok\":true}.")]
+    fn upsert_budget_item(&self, Parameters(p): Parameters<UpsertBudgetItemParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            let conn = open_db(&db_path())?;
+            core_upsert_item(&conn, &p.month, &p.section, &p.name, &p.amount)?;
+            Ok(OK.to_string())
+        })())
+    }
+
+    #[tool(description = "Delete a budget item of a month. Returns {\"ok\":true}.")]
+    fn delete_budget_item(&self, Parameters(p): Parameters<DeleteBudgetItemParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            let conn = open_db(&db_path())?;
+            core_delete_item(&conn, &p.month, &p.section, &p.name)?;
+            Ok(OK.to_string())
+        })())
+    }
+
+    #[tool(description = "Fix planned amounts to real amounts for a month. Returns {\"ok\":true} plus the apply summary.")]
+    fn apply_actuals_to_plan(&self, Parameters(p): Parameters<MonthRequiredParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            let conn = open_db(&db_path())?;
+            ok_with(&core_apply(&conn, &p.month)?)
+        })())
+    }
+
+    #[tool(description = "List category->concept equivalences as a JSON array")]
+    fn list_equivalences(&self) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            let conn = open_db(&db_path())?;
+            json_or_error(&core_list_eq(&conn)?)
+        })())
+    }
+
+    #[tool(description = "Save a category->concept equivalence. Returns {\"ok\":true}.")]
+    fn upsert_equivalence(&self, Parameters(p): Parameters<UpsertEquivalenceParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            let conn = open_db(&db_path())?;
+            core_upsert_eq(&conn, &p.pattern, &p.concept_name, &p.section)?;
+            Ok(OK.to_string())
+        })())
+    }
+
+    #[tool(description = "Delete equivalences for a pattern+section. Returns {\"ok\":true}.")]
+    fn delete_equivalence(&self, Parameters(p): Parameters<DeleteEquivalenceParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            let conn = open_db(&db_path())?;
+            core_delete_eq(&conn, &p.pattern, &p.section)?;
+            Ok(OK.to_string())
+        })())
+    }
+
+    #[tool(description = "Unassigned transaction groups of a month as a JSON array (default: current month)")]
+    fn list_unassigned(&self, Parameters(p): Parameters<MonthParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            let conn = open_db(&db_path())?;
+            let month = match p.month {
+                Some(m) => m,
+                None => core_current_month(&conn)?,
+            };
+            json_or_error(&core_budget_view(&conn, &month)?.unassigned)
+        })())
+    }
+
+    #[tool(description = "Assign an unassigned category of a month to a concept: retags its transactions in that month, creates the plan item if missing and saves an equivalence. Returns {\"ok\":true} plus the assign summary.")]
+    fn assign_unassigned(&self, Parameters(p): Parameters<AssignUnassignedParams>) -> Result<CallToolResult, McpError> {
+        text_or_error((|| {
+            let conn = open_db(&db_path())?;
+            ok_with(&core_assign(&conn, &p.month, &p.from_category, &p.concept_name, &p.section)?)
         })())
     }
 }
