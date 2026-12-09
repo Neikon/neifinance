@@ -10,40 +10,45 @@
     --bg: #eef1ec; --surface: #fdfefb; --ink: #182420; --muted: #5b6a62;
     --line: #d8dfd6; --accent: #0d7a4d; --accent-ink: #ffffff; --expense: #b13a24;
     --income: #0d7a4d; --radius: 14px;
+    --track: #e7ece5; --selection: #bfe3d2; --focus-ring: #0d7a4d;
+    --accent-hover: #0a6540; --ok-bg: #dcefe2; --err-bg: #f6ddd5;
     --fg: var(--ink); --border: var(--line);
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #101613; --surface: #171f1a; --ink: #e8f0ea; --muted: #9db3a6;
       --line: #2b3a31; --accent: #35b57c; --accent-ink: #08130d; --expense: #e0705a; --income: #4cc38a;
+      --track: #26332b; --selection: #1d5c3e; --focus-ring: #7cc7a5;
+      --accent-hover: #2a9c6a; --ok-bg: #1d3a2a; --err-bg: #3d241e;
+      --nav-selected: #223129;
     }
-    nav button[aria-selected="true"] { background: #223129; }
+    nav button[aria-selected="true"] { background: var(--nav-selected); }
     select, input { background: #101613; color: var(--ink); }
-    .track { background: #26332b; }
-    ::selection { background: #1d5c3e; }
   }
   * { box-sizing: border-box; }
   body {
     font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
     background: var(--bg); color: var(--ink); margin: 0;
   }
-  ::selection { background: #bfe3d2; }
-  button { font: inherit; cursor: pointer; }
+  ::selection { background: var(--selection); }
+  button { font: inherit; cursor: pointer; transition: background-color 120ms; }
   button:focus-visible, input:focus-visible, select:focus-visible {
-    outline: 3px solid #7cc7a5; outline-offset: 2px;
+    outline: 3px solid var(--focus-ring); outline-offset: 2px;
   }
   .num { font-variant-numeric: tabular-nums; }
   header { background: var(--surface); border-bottom: 1px solid var(--line); }
   .bar { max-width: 1080px; margin: 0 auto; padding: 14px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   .logo { font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; }
   .logo span { color: var(--accent); }
+  .local { font-size: .82rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
   nav { display: flex; gap: 6px; margin-left: auto; }
-  nav button { background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; color: var(--muted); font-weight: 600; }
+  nav button { background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; color: var(--muted); font-weight: 600; min-height: 36px; }
   nav button[aria-selected="true"] { background: #e3efe6; color: var(--ink); border-color: var(--line); }
-  @media (prefers-color-scheme: dark) { nav button[aria-selected="true"] { background: #223129; } }
-  .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; }
-  .ghost { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-weight: 600; }
-  .del { background: none; border: 0; color: var(--expense); font-weight: 700; padding: 2px 8px; }
+  .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; min-height: 36px; }
+  .primary:hover { background: var(--accent-hover); }
+  .ghost { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-weight: 600; min-height: 36px; }
+  .ghost:hover { background: var(--track); }
+  .del { background: none; border: 0; color: var(--expense); font-weight: 700; padding: 6px 10px; min-height: 32px; }
   main { max-width: 1080px; margin: 0 auto; padding: 24px 20px 64px; display: grid; gap: 20px; }
   section[hidden] { display: none; }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
@@ -53,10 +58,16 @@
   .note { font-size: .88rem; color: var(--muted); }
   .rows { display: grid; gap: 8px; }
   .rowline { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 10px; font-size: .95rem; flex-wrap: wrap; }
+  .rowline:hover { background: var(--track); }
   .rowline .k { color: var(--muted); }
+  .rowline.secondary { font-size: .82rem; color: var(--muted); }
+  .rowline.secondary .num { color: var(--muted); font-weight: 400; }
+  .concept-name { min-width: 0; overflow-wrap: anywhere; }
   .pos { color: var(--income); font-weight: 650; }
   .neg { color: var(--expense); font-weight: 650; }
-  .track { height: 10px; background: #e7ece5; border-radius: 99px; overflow: hidden; margin: 10px 0; }
+  .balance { font-size: 2.1rem; font-weight: 750; letter-spacing: -.03em; margin: 2px 0 12px; }
+  .balance.guidance { font-size: 1.25rem; letter-spacing: -.02em; color: var(--ink); }
+  .track { height: 10px; background: var(--track); border-radius: 99px; overflow: hidden; margin: 10px 0; }
   .fill { height: 100%; background: var(--accent); }
   .fill.hot { background: var(--expense); }
   .tag { font-size: .78rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); }
@@ -64,47 +75,74 @@
   @media (max-width: 820px) { .buckets { grid-template-columns: 1fr; } }
   .monthnav { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .monthnav .mlabel { font-weight: 700; font-size: 1.1rem; min-width: 11rem; text-align: center; }
+  .monthnav .ghost { min-width: 40px; min-height: 36px; }
   label { display: block; margin-top: 0.75rem; }
+  .rowline label { display: inline; margin-top: 0; font-weight: 600; }
   input, select, button {
     font: inherit; color: inherit;
     background: var(--surface); border: 1px solid var(--line);
     padding: 0.35rem 0.5rem; border-radius: 8px;
   }
-  input.amt { width: 7.5rem; text-align: right; }
+  input.amt { width: 7.5rem; text-align: right; border-color: var(--muted); }
   input.cname { flex: 1; min-width: 8rem; }
-  button[type="submit"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  #salary-input { border-color: var(--accent); border-width: 2px; font-weight: 700; }
+  input[aria-invalid="true"] { border-color: var(--expense); }
+  button[type="submit"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); min-height: 36px; }
+  button[type="submit"]:hover { background: var(--accent-hover); }
   ul { padding-left: 1.25rem; }
-  #message { max-width: 1080px; margin: 12px auto 0; padding: 0 20px; min-height: 1.4em; font-weight: 600; }
+  #message-bar { position: sticky; top: 0; z-index: 20; max-width: 1080px; margin: 12px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center; }
+  #message { margin: 0; min-height: 1.4em; font-weight: 600; padding: 6px 12px; border-radius: 10px; flex: 1; }
+  #message:empty { padding: 0; }
+  #message.is-error { background: var(--err-bg); color: var(--ink); }
+  #message.is-ok { background: var(--ok-bg); color: var(--ink); }
+  #message-bar button { min-height: 36px; }
   .assign-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .assign-row label { display: inline-flex; gap: 4px; align-items: center; margin-top: 0; font-size: .9rem; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: .82rem; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 10px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  td.amt { text-align: right; font-weight: 650; white-space: nowrap; }
+  td.date { color: var(--muted); white-space: nowrap; }
+  #apply-actuals.armed { background: var(--expense); color: #fff; }
 </style>
 </head>
 <body>
 <header>
   <div class="bar">
     <div class="logo">Nei<span>Finance</span></div>
-    <nav role="tablist" aria-label="Vistas">
-      <button role="tab" id="tab-presupuesto" data-tab="presupuesto" aria-selected="true">Presupuesto</button>
-      <button role="tab" id="tab-equivalencias" data-tab="equivalencias" aria-selected="false">Equivalencias</button>
-      <button role="tab" id="tab-movimientos" data-tab="movimientos" aria-selected="false">Movimientos</button>
+    <span class="local">Datos en tu equipo · sin cuenta</span>
+    <nav role="tablist" aria-label="Vistas" id="tablist">
+      <button role="tab" id="tab-presupuesto" data-tab="presupuesto" aria-selected="true" aria-controls="panel-presupuesto" tabindex="0">Presupuesto</button>
+      <button role="tab" id="tab-equivalencias" data-tab="equivalencias" aria-selected="false" aria-controls="panel-equivalencias" tabindex="-1">Equivalencias</button>
+      <button role="tab" id="tab-movimientos" data-tab="movimientos" aria-selected="false" aria-controls="panel-movimientos" tabindex="-1">Movimientos</button>
     </nav>
   </div>
 </header>
 
-<p id="message" role="status"></p>
+<div id="message-bar"><p id="message" role="status"></p><button id="undo-btn" class="ghost" type="button" hidden>Deshacer</button></div>
 
 <main>
-  <section id="panel-presupuesto">
+  <section id="panel-presupuesto" role="tabpanel" aria-labelledby="tab-presupuesto" tabindex="0">
     <div class="panel">
+      <h2 id="headline-title">Este mes</h2>
+      <div class="balance num" id="headline-balance">0,00 €</div>
+      <p class="sub num" id="headline-sub"></p>
+      <p class="note" id="budget-freshness"></p>
+    </div>
+
+    <div class="panel" style="margin-top:20px">
       <div class="monthnav">
         <button class="ghost" id="month-prev" aria-label="Mes anterior">‹</button>
         <span class="mlabel num" id="month-label"></span>
         <button class="ghost" id="month-next" aria-label="Mes siguiente">›</button>
+        <button class="ghost" id="month-today" type="button">Hoy</button>
         <button class="primary" id="apply-actuals" style="margin-left:auto">Convertir datos reales en plan</button>
       </div>
+      <p class="note" id="apply-note">Reescribe el plan de este mes con los totales reales</p>
       <div class="rows" style="margin-top:12px">
         <div class="rowline">
-          <span class="k">Sueldo (plan)</span>
-          <span><input id="salary-input" class="amt num" type="text" inputmode="decimal" aria-label="Sueldo planificado"> €
+          <label for="salary-input" class="k">Sueldo (plan)</label>
+          <span><input id="salary-input" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-label="Sueldo planificado"> €
             · <span class="k">real</span> <span id="salary-real" class="num pos"></span></span>
         </div>
         <div id="income-extras"></div>
@@ -116,7 +154,8 @@
       <button class="ghost" id="add-income-extra" style="margin-top:12px">+ concepto</button>
     </div>
 
-    <div class="buckets" id="buckets" style="margin-top:20px"></div>
+    <p class="note" style="margin-top:20px">Objetivos: 50% necesidades · 30% caprichos · 20% ahorro, sobre tus ingresos planificados</p>
+    <div class="buckets" id="buckets" style="margin-top:8px"></div>
 
     <div class="panel" style="margin-top:20px">
       <h2>Sin asignar</h2>
@@ -124,12 +163,13 @@
     </div>
   </section>
 
-  <section id="panel-equivalencias" hidden>
+  <section id="panel-equivalencias" role="tabpanel" aria-labelledby="tab-equivalencias" tabindex="0" hidden>
     <div class="panel">
       <h2>Equivalencias</h2>
       <p class="note">El agente mantiene esta tabla vía MCP; los cambios se aplican al asignar/importar. Añadir o borrar una equivalencia afecta a asignaciones futuras; las ya hechas se quedan.</p>
       <div id="equivalences-list" class="rows"></div>
       <form id="equivalence-form">
+        <p class="note">Coincide si el texto del extracto contiene esto (sin distinguir mayúsculas)</p>
         <label>Texto del extracto <input id="equivalence-pattern" type="text" required></label>
         <label>Concepto destino <input id="equivalence-concept" type="text" required></label>
         <label>Sección
@@ -145,24 +185,30 @@
     </div>
   </section>
 
-  <section id="panel-movimientos" hidden>
-    <h1>Movimientos</h1>
-    <p id="summary"></p>
-    <form id="add-form">
-      <label>Fecha <input id="date" type="date" required></label>
-      <label>Tipo
-        <select id="kind">
-          <option value="expense">Gasto</option>
-          <option value="income">Ingreso</option>
-        </select>
-      </label>
-      <label>Importe (€) <input id="amount" type="text" inputmode="decimal" placeholder="12,50" required></label>
-      <label>Categoría <input id="category" type="text" required></label>
-      <label>Nota <input id="note" type="text"></label>
-      <button type="submit">Añadir</button>
-      <button type="button" id="refresh">Actualizar</button>
-    </form>
-    <ul id="list"></ul>
+  <section id="panel-movimientos" role="tabpanel" aria-labelledby="tab-movimientos" tabindex="0" hidden>
+    <div class="panel">
+      <h1>Movimientos</h1>
+      <p id="summary"></p>
+      <form id="add-form">
+        <label>Fecha <input id="date" type="date" required></label>
+        <label>Tipo
+          <select id="kind">
+            <option value="expense">Gasto</option>
+            <option value="income">Ingreso</option>
+          </select>
+        </label>
+        <label>Importe (€) <input id="amount" type="text" inputmode="decimal" placeholder="0,00" required></label>
+        <label>Categoría <input id="category" type="text" required></label>
+        <label>Nota <input id="note" type="text"></label>
+        <button type="submit">Añadir</button>
+        <button type="button" id="refresh" class="ghost">Actualizar</button>
+      </form>
+      <table id="movements-table">
+        <thead><tr><th>Fecha</th><th>Categoría</th><th>Nota</th><th style="text-align:right">Importe</th><th>Origen</th></tr></thead>
+        <tbody id="list"></tbody>
+      </table>
+      <p class="note" id="movements-note"></p>
+    </div>
   </section>
 </main>
 
@@ -171,6 +217,7 @@
   const summaryEl = document.getElementById("summary");
   const listEl = document.getElementById("list");
   const messageEl = document.getElementById("message");
+  const undoBtn = document.getElementById("undo-btn");
   const dateEl = document.getElementById("date");
 
   function formatCents(cents) {
@@ -179,19 +226,75 @@
     return euros + "," + String(abs % 100).padStart(2, "0") + " €";
   }
 
+  let lastDeleted = null;
+  let undoTimer = null;
+  function clearUndo() {
+    lastDeleted = null;
+    undoBtn.hidden = true;
+    if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
+  }
+  function clearMessage() {
+    messageEl.textContent = "";
+    messageEl.className = "";
+    clearUndo();
+  }
   function showError(e) {
+    clearUndo();
+    messageEl.className = "is-error";
     messageEl.textContent = String(e);
   }
   function showOk(text) {
+    clearUndo();
+    messageEl.className = "is-ok";
     messageEl.textContent = text;
   }
+  function showDeleted(text, payload) {
+    lastDeleted = payload;
+    messageEl.className = "is-ok";
+    messageEl.textContent = text;
+    undoBtn.hidden = false;
+    if (undoTimer) clearTimeout(undoTimer);
+    undoTimer = setTimeout(clearUndo, 8000);
+  }
+  undoBtn.addEventListener("click", async () => {
+    const payload = lastDeleted;
+    if (!payload) return;
+    clearUndo();
+    try {
+      if (payload.type === "item") {
+        await invoke("upsert_budget_item", { month: payload.month, section: payload.section, name: payload.name, amount: payload.amount });
+        budgetDirty = false;
+        await refreshBudget(true).catch(() => {});
+      } else {
+        await invoke("upsert_equivalence", { pattern: payload.pattern, conceptName: payload.conceptName, section: payload.section });
+        await refreshEquivalences().catch(() => {});
+      }
+      showOk("Restaurado");
+    } catch (e) {
+      showError(e);
+    }
+  });
   // Plain euro text for editable inputs (no thousands separator needed).
   function centsToText(cents) {
     const abs = Math.abs(cents);
     return (cents < 0 ? "-" : "") + Math.floor(abs / 100) + "," + String(abs % 100).padStart(2, "0");
   }
   function signedCents(cents) {
+    if (cents === 0) return formatCents(0);
     return (cents < 0 ? "−" : "+") + formatCents(cents);
+  }
+  function textToCents(t) {
+    let s = String(t).trim();
+    if (s.includes(".") && s.includes(",")) {
+      const dec = s.lastIndexOf(".") > s.lastIndexOf(",") ? "." : ",";
+      s = s.split(dec === "." ? "," : ".").join("");
+      s = s.split(dec).join(".");
+    } else {
+      s = s.replace(",", ".");
+    }
+    const parts = s.split(".");
+    if (parts.length > 2 || !/^\d+$/.test(parts[0]) || (parts[1] !== undefined && !/^\d{1,2}$/.test(parts[1]))) return null;
+    return Number(parts[0]) * 100 + (parts[1] ? Number(parts[1].padEnd(2, "0")) : 0);
   }
   function h(tag, cls, text) {
     const node = document.createElement(tag);
@@ -205,8 +308,6 @@
   async function refresh() {
     const summary = await invoke("get_summary");
     const txs = await invoke("list_transactions", { limit: 100 });
-    // Polling runs every 2s: skip the repaint (and keep text selection) when
-    // nothing changed since the last paint.
     const signature =
       summary.income_cents + "/" + summary.expense_cents + "/" + summary.count +
       ":" + txs.map((tx) => tx.id).join(",");
@@ -220,14 +321,19 @@
 
     listEl.replaceChildren();
     for (const tx of txs) {
-      const li = document.createElement("li");
-      const sign = tx.kind === "income" ? "+" : "-";
-      li.textContent =
-        tx.date + " · " + tx.category +
-        (tx.note ? " · " + tx.note : "") +
-        " · " + sign + formatCents(tx.amount_cents);
-      listEl.appendChild(li);
+      const tr = document.createElement("tr");
+      const tdDate = h("td", "date num", tx.date);
+      const tdCat = h("td", null, tx.category);
+      const tdNote = h("td", null, tx.note || "");
+      const signed = tx.kind === "income" ? tx.amount_cents : -tx.amount_cents;
+      const tdAmt = h("td", "amt num " + (tx.kind === "income" ? "pos" : "neg"), signedCents(signed));
+      const tdSrc = h("td");
+      tdSrc.appendChild(h("span", "tag", tx.source === "manual" ? "Manual" : tx.source === "agent" ? "Agente" : tx.source));
+      tr.append(tdDate, tdCat, tdNote, tdAmt, tdSrc);
+      listEl.appendChild(tr);
     }
+    document.getElementById("movements-note").textContent =
+      txs.length >= 100 ? "Mostrando los 100 más recientes" : "";
   }
 
   document.getElementById("refresh").addEventListener("click", () => {
@@ -236,13 +342,16 @@
 
   document.getElementById("add-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const amountText = document.getElementById("amount").value;
+    const categoryText = document.getElementById("category").value;
+    const dateText = dateEl.value;
     try {
       const result = await invoke("add_transaction", {
         input: {
-          date: dateEl.value,
+          date: dateText,
           kind: document.getElementById("kind").value,
-          amount: document.getElementById("amount").value,
-          category: document.getElementById("category").value,
+          amount: amountText,
+          category: categoryText,
           note: document.getElementById("note").value,
         },
       });
@@ -252,7 +361,13 @@
         document.getElementById("note").value = "";
       }
       await refresh().catch(() => {});
-      messageEl.textContent = result.outcome === "Inserted" ? "Añadido" : "Duplicado: ya existía";
+      if (result.outcome === "Inserted") {
+        showOk("Añadido");
+      } else {
+        const cents = textToCents(amountText);
+        const amt = cents === null ? amountText.trim() + " €" : formatCents(cents);
+        showOk("Duplicado: ya existía un movimiento igual (" + amt + " · " + categoryText + " · " + dateText + ")");
+      }
     } catch (e) {
       showError(e);
     }
@@ -272,6 +387,7 @@
     savings: "Ahorro",
   };
   const SECTION_PCT = { needs: "50%", wants: "30%", savings: "20%" };
+  const CANONICAL = ["needs", "wants", "savings", "income_extra"];
   const MONTH_NAMES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
     "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
@@ -279,6 +395,7 @@
     now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
   let lastBudgetSig = null;
   let activeTab = "presupuesto";
+  let budgetDirty = false;
 
   function shiftMonth(delta) {
     let year = Number(budgetMonth.slice(0, 4));
@@ -295,54 +412,57 @@
     return MONTH_NAMES[month - 1] + " " + year;
   }
 
-  async function saveBudgetItem(section, name, amountText) {
+  async function saveBudgetItem(section, name, amountText, inputEl) {
     try {
       await invoke("upsert_budget_item", { month: budgetMonth, section, name, amount: amountText });
+      budgetDirty = false;
       await refreshBudget(true).catch(() => {});
       showOk("Guardado");
     } catch (e) {
+      if (inputEl) inputEl.setAttribute("aria-invalid", "true");
       showError(e);
-      await refreshBudget(true).catch(() => {});
     }
   }
-  async function removeBudgetItem(section, name) {
+  async function removeBudgetItem(item) {
+    const payload = { type: "item", month: budgetMonth, section: item.section, name: item.name, amount: centsToText(item.planned_cents) };
     try {
-      await invoke("delete_budget_item", { month: budgetMonth, section, name });
+      await invoke("delete_budget_item", { month: budgetMonth, section: item.section, name: item.name });
+      budgetDirty = false;
       await refreshBudget(true).catch(() => {});
-      showOk("Concepto borrado");
+      showDeleted("Borrado", payload);
     } catch (e) {
       showError(e);
     }
   }
 
-  // One editing pattern everywhere: amount input saved on change, × deletes.
   function itemRow(item) {
     const row = h("div", "rowline");
-    row.appendChild(h("span", null, item.name));
-    const planWrap = h("span", null, "plan ");
+    row.appendChild(h("span", "concept-name", item.name));
+    const planWrap = h("span", null, "Planificado ");
     const input = h("input", "amt num");
     input.type = "text";
     input.inputMode = "decimal";
+    input.placeholder = "0,00";
     input.value = centsToText(item.planned_cents);
     input.setAttribute("aria-label", "Importe planificado de " + item.name);
+    input.addEventListener("input", () => input.removeAttribute("aria-invalid"));
     input.addEventListener("change", () => {
-      saveBudgetItem(item.section, item.name, input.value);
+      saveBudgetItem(item.section, item.name, input.value, input);
     });
     planWrap.appendChild(input);
     planWrap.appendChild(document.createTextNode(" €"));
     row.appendChild(planWrap);
-    row.appendChild(h("span", "k", "real " + signedCents(item.real_cents)));
+    row.appendChild(h("span", "k", "Real " + signedCents(item.real_cents)));
     const diff = item.planned_cents - item.real_cents;
-    row.appendChild(h("span", diff < 0 ? "num neg" : "num", "dif " + signedCents(diff)));
+    row.appendChild(h("span", diff < 0 ? "num neg" : "num", "Diferencia " + signedCents(diff)));
     const del = h("button", "del", "×");
     del.type = "button";
     del.setAttribute("aria-label", "Borrar " + item.name);
-    del.addEventListener("click", () => removeBudgetItem(item.section, item.name));
+    del.addEventListener("click", () => removeBudgetItem(item));
     row.appendChild(del);
     return row;
   }
 
-  // Inline "+ concepto" row appended to a card/extra list.
   function addConceptRow(section, container) {
     if (container.querySelector(".add-row")) return;
     const row = h("div", "rowline add-row");
@@ -353,13 +473,20 @@
     const amountInput = h("input", "amt num");
     amountInput.type = "text";
     amountInput.inputMode = "decimal";
-    amountInput.placeholder = "Importe (€)";
+    amountInput.placeholder = "0,00";
+    amountInput.value = "";
     amountInput.setAttribute("aria-label", "Importe del concepto");
+    amountInput.addEventListener("input", () => amountInput.removeAttribute("aria-invalid"));
     const add = h("button", "ghost", "Añadir");
     add.type = "button";
-    add.addEventListener("click", () => {
-      saveBudgetItem(section, nameInput.value, amountInput.value);
-    });
+    const submit = () => saveBudgetItem(section, nameInput.value, amountInput.value, amountInput);
+    add.addEventListener("click", submit);
+    const onKey = (e) => {
+      if (e.key === "Enter") { e.preventDefault(); submit(); }
+      else if (e.key === "Escape") { row.remove(); }
+    };
+    nameInput.addEventListener("keydown", onKey);
+    amountInput.addEventListener("keydown", onKey);
     row.append(nameInput, amountInput, add);
     container.appendChild(row);
     nameInput.focus();
@@ -367,10 +494,31 @@
 
   function renderBudget(view) {
     document.getElementById("month-label").textContent = monthLabel();
+    document.getElementById("headline-title").textContent = monthLabel();
     const salaryInput = document.getElementById("salary-input");
     salaryInput.value = centsToText(view.salary_planned_cents);
     document.getElementById("salary-real").textContent = signedCents(view.salary_real_cents);
     document.getElementById("planned-income").textContent = formatCents(view.planned_income_cents);
+
+    // Headline verdict (F4/F5)
+    const realIncomeExtra = view.items.filter((i) => i.section === "income_extra")
+      .reduce((a, i) => a + i.real_cents, 0);
+    const realIncome = view.salary_real_cents + realIncomeExtra;
+    const realExpense = view.items.filter((i) => ["needs", "wants", "savings"].includes(i.section))
+      .reduce((a, i) => a + i.real_cents, 0);
+    const unassignedTotal = view.unassigned.reduce((a, g) => a + g.total_cents, 0);
+    const headlineEl = document.getElementById("headline-balance");
+    const subEl = document.getElementById("headline-sub");
+    if (view.planned_income_cents === 0) {
+      headlineEl.textContent = "Pon tu sueldo para activar los objetivos 50/20/30";
+      headlineEl.className = "balance num guidance";
+      subEl.textContent = "Ingresos reales " + formatCents(realIncome) + " · Gastos reales " + formatCents(realExpense) + " · Plan de ingresos " + formatCents(view.planned_income_cents) + (unassignedTotal > 0 ? " · + Sin asignar: " + formatCents(unassignedTotal) : "");
+    } else {
+      const balance = realIncome - realExpense;
+      headlineEl.textContent = signedCents(balance);
+      headlineEl.className = "balance num " + (balance < 0 ? "neg" : "pos");
+      subEl.textContent = "Ingresos reales " + formatCents(realIncome) + " · Gastos reales " + formatCents(realExpense) + " · Plan de ingresos " + formatCents(view.planned_income_cents) + (unassignedTotal > 0 ? " · + Sin asignar: " + formatCents(unassignedTotal) : "");
+    }
 
     const extrasEl = document.getElementById("income-extras");
     extrasEl.replaceChildren();
@@ -386,27 +534,35 @@
       head.style.marginBottom = "2px";
       card.appendChild(head);
       card.appendChild(h("p", "sub num", "Objetivo " + formatCents(bucket.target_cents)));
+      const over = bucket.consumed_pct > 100;
       const track = h("div", "track");
-      const fill = h("div", bucket.consumed_pct > 100 ? "fill hot" : "fill");
-      fill.style.width = Math.min(bucket.consumed_pct, 100) + "%";
+      const fill = h("div", over && bucket.section !== "savings" ? "fill hot" : "fill");
+      fill.style.width = Math.min(Math.max(bucket.consumed_pct, 0), 100) + "%";
       track.appendChild(fill);
       card.appendChild(track);
       const stats = h("div", "rows");
       const line1 = h("div", "rowline");
       line1.appendChild(h("span", "k", "% consumido"));
-      line1.appendChild(h("span", bucket.consumed_pct > 100 ? "num neg" : "num", bucket.consumed_pct + " %"));
+      const pctClass = bucket.target_cents === 0 ? "num" : (over && bucket.section !== "savings" ? "num neg" : "num");
+      line1.appendChild(h("span", pctClass, (bucket.target_cents === 0 ? "—" : bucket.consumed_pct + " %")));
       stats.appendChild(line1);
       const line2 = h("div", "rowline");
-      if (bucket.remaining_cents >= 0) {
+      if (bucket.target_cents === 0) {
+        line2.appendChild(h("span", "k", bucket.section === "savings" ? "Faltan" : "Quedan"));
+        line2.appendChild(h("span", "num", "—"));
+      } else if (bucket.remaining_cents >= 0) {
         line2.appendChild(h("span", "k", bucket.section === "savings" ? "Faltan" : "Quedan"));
         line2.appendChild(h("span", "num pos", formatCents(bucket.remaining_cents)));
+      } else if (bucket.section === "savings") {
+        line2.appendChild(h("span", "k", "Superado"));
+        line2.appendChild(h("span", "num pos", formatCents(-bucket.remaining_cents)));
       } else {
         line2.appendChild(h("span", "k", "Exceso"));
-        line2.appendChild(h("span", "num neg", formatCents(bucket.remaining_cents)));
+        line2.appendChild(h("span", "num neg", formatCents(-bucket.remaining_cents)));
       }
       stats.appendChild(line2);
-      const line3 = h("div", "rowline");
-      line3.appendChild(h("span", "k", "Plan / Real"));
+      const line3 = h("div", "rowline secondary");
+      line3.appendChild(h("span", "k", "Planificado / Real"));
       line3.appendChild(h("span", "num", formatCents(bucket.planned_cents) + " / " + formatCents(bucket.real_cents)));
       stats.appendChild(line3);
       card.appendChild(stats);
@@ -430,53 +586,106 @@
     if (view.unassigned.length === 0) {
       unassignedEl.appendChild(h("p", "note", "Nada sin asignar."));
     }
+    let assignIndex = 0;
     for (const group of view.unassigned) {
+      assignIndex += 1;
       const block = h("div", "rowline");
-      const label = h("span");
+      const label = h("span", "concept-name");
       label.appendChild(document.createTextNode(group.category + " "));
       label.appendChild(h("span", "tag", group.kind === "income" ? "Ingreso" : "Gasto"));
-      label.appendChild(document.createTextNode(" · " + group.count + " mov."));
+      label.appendChild(document.createTextNode(" · " + group.count + " movimientos"));
       block.appendChild(label);
       block.appendChild(h("span", "num", formatCents(group.total_cents)));
 
-      const coherent = group.kind === "income"
+      const coherentSections = group.kind === "income"
         ? ["income_extra"]
-        : ["needs", "wants", "savings"];
+        : CANONICAL.filter((s) => s !== "income_extra");
+      const coherent = coherentSections;
+      const existingItems = view.items.filter((i) => coherent.includes(i.section));
       const controls = h("div", "assign-row");
+
+      const radioName = "assign-path-" + assignIndex;
+      const radioExisting = h("input");
+      radioExisting.type = "radio"; radioExisting.name = radioName; radioExisting.value = "existente";
+      radioExisting.setAttribute("aria-label", "Usar concepto existente para " + group.category);
+      const radioNew = h("input");
+      radioNew.type = "radio"; radioNew.name = radioName; radioNew.value = "nuevo";
+      radioNew.setAttribute("aria-label", "Crear concepto nuevo para " + group.category);
+      const lblExisting = h("label", null, "Existente");
+      lblExisting.insertBefore(radioExisting, lblExisting.firstChild);
+      const lblNew = h("label", null, "Nuevo");
+      lblNew.insertBefore(radioNew, lblNew.firstChild);
+
       const existingSel = h("select");
+      existingSel.setAttribute("aria-label", "Concepto existente para " + group.category);
       const placeholder = h("option", null, "(concepto existente)");
       placeholder.value = "";
       existingSel.appendChild(placeholder);
-      for (const item of view.items.filter((i) => coherent.includes(i.section))) {
-        const opt = h("option", null, item.name + " — " + SECTION_LABELS[item.section]);
-        opt.value = item.section + "\u0000" + item.name;
-        existingSel.appendChild(opt);
+      for (const section of CANONICAL.filter((s) => coherent.includes(s))) {
+        const itemsInSection = existingItems.filter((i) => i.section === section);
+        if (!itemsInSection.length) continue;
+        const groupEl = document.createElement("optgroup");
+        groupEl.label = SECTION_LABELS[section];
+        for (const item of itemsInSection) {
+          const opt = h("option", null, item.name);
+          opt.value = item.section + "\u0000" + item.name;
+          groupEl.appendChild(opt);
+        }
+        existingSel.appendChild(groupEl);
       }
       const newInput = h("input", "cname");
       newInput.type = "text";
       newInput.placeholder = "o nuevo concepto";
       newInput.setAttribute("aria-label", "Nuevo concepto para " + group.category);
       const sectionSel = h("select");
+      sectionSel.setAttribute("aria-label", "Sección del nuevo concepto para " + group.category);
       for (const section of coherent) {
         const opt = h("option", null, SECTION_LABELS[section]);
         opt.value = section;
         sectionSel.appendChild(opt);
       }
+      const hint = h("span", "note", "");
+      const hasExisting = existingItems.length > 0;
+      if (!hasExisting) {
+        radioExisting.disabled = true;
+        existingSel.disabled = true;
+        hint.textContent = "Escribe el primer concepto";
+        radioNew.checked = true;
+      } else {
+        radioExisting.checked = true;
+      }
+      function syncAssignPath() {
+        const useExisting = radioExisting.checked && !radioExisting.disabled;
+        existingSel.disabled = !useExisting;
+        newInput.disabled = useExisting;
+        sectionSel.disabled = useExisting;
+        if (!hasExisting) hint.textContent = "Escribe el primer concepto";
+        else hint.textContent = "";
+      }
+      radioExisting.addEventListener("change", syncAssignPath);
+      radioNew.addEventListener("change", syncAssignPath);
+      syncAssignPath();
+
       const assignBtn = h("button", "primary", "Asignar");
       assignBtn.type = "button";
       assignBtn.addEventListener("click", async () => {
         let conceptName = "";
         let section = "";
-        if (newInput.value.trim()) {
-          conceptName = newInput.value.trim();
-          section = sectionSel.value;
-        } else if (existingSel.value) {
+        if (radioExisting.checked && !radioExisting.disabled) {
+          if (!existingSel.value) {
+            showError("Elige un concepto existente");
+            return;
+          }
           const parts = existingSel.value.split("\u0000");
           section = parts[0];
           conceptName = parts.slice(1).join("\u0000");
         } else {
-          messageEl.textContent = "Elige un concepto existente o escribe uno nuevo";
-          return;
+          conceptName = newInput.value.trim();
+          section = sectionSel.value;
+          if (!conceptName) {
+            showError("Escribe el nombre del concepto nuevo");
+            return;
+          }
         }
         try {
           const r = await invoke("assign_unassigned", {
@@ -485,45 +694,72 @@
             conceptName,
             section,
           });
+          budgetDirty = false;
           await refreshBudget(true).catch(() => {});
-          showOk("Asignado: " + r.retagged + " mov. retagueados, " + r.merged + " fusionados");
+          const total = r.retagged + r.merged;
+          showOk("Asignado: " + total + " movimientos" + (r.merged > 0 ? " · " + r.merged + " fusionados" : ""));
         } catch (e) {
           showError(e);
         }
       });
-      controls.append(existingSel, newInput, sectionSel, assignBtn);
+      controls.append(lblExisting, existingSel, lblNew, newInput, sectionSel, hint, assignBtn);
       block.appendChild(controls);
       unassignedEl.appendChild(block);
     }
   }
 
+  function updateFreshness() {
+    const el = document.getElementById("budget-freshness");
+    if (el) el.textContent = "Actualizado " + new Date().toLocaleTimeString("es-ES");
+  }
+
   async function refreshBudget(force = false) {
     const view = await invoke("get_budget", { month: budgetMonth });
+    updateFreshness();
     const signature = JSON.stringify(view);
     if (!force && signature === lastBudgetSig) return;
+    if (!force) {
+      const panel = document.getElementById("panel-presupuesto");
+      const focusedInside = panel && panel.contains(document.activeElement);
+      if (budgetDirty || focusedInside) return;
+    }
     lastBudgetSig = signature;
     renderBudget(view);
   }
 
-  document.getElementById("salary-input").addEventListener("change", async (event) => {
+  document.getElementById("panel-presupuesto").addEventListener("input", () => { budgetDirty = true; });
+
+  const salaryInputEl = document.getElementById("salary-input");
+  salaryInputEl.addEventListener("input", () => salaryInputEl.removeAttribute("aria-invalid"));
+  salaryInputEl.addEventListener("change", async (event) => {
     try {
       await invoke("set_salary", { month: budgetMonth, amount: event.target.value });
+      budgetDirty = false;
       await refreshBudget(true).catch(() => {});
       showOk("Guardado");
     } catch (e) {
+      salaryInputEl.setAttribute("aria-invalid", "true");
       showError(e);
-      await refreshBudget(true).catch(() => {});
     }
   });
 
   document.getElementById("month-prev").addEventListener("click", () => {
     shiftMonth(-1);
     lastBudgetSig = null;
+    budgetDirty = false;
     refreshBudget().catch(showError);
   });
   document.getElementById("month-next").addEventListener("click", () => {
     shiftMonth(1);
     lastBudgetSig = null;
+    budgetDirty = false;
+    refreshBudget().catch(showError);
+  });
+  document.getElementById("month-today").addEventListener("click", () => {
+    const t = new Date();
+    budgetMonth = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0");
+    lastBudgetSig = null;
+    budgetDirty = false;
     refreshBudget().catch(showError);
   });
 
@@ -531,9 +767,31 @@
     addConceptRow("income_extra", document.getElementById("income-extras"));
   });
 
-  document.getElementById("apply-actuals").addEventListener("click", async () => {
+  let applyArmed = false;
+  let applyTimer = null;
+  const applyBtn = document.getElementById("apply-actuals");
+  const applyNote = document.getElementById("apply-note");
+  const APPLY_NOTE = "Reescribe el plan de este mes con los totales reales";
+  function resetApply() {
+    applyArmed = false;
+    applyBtn.textContent = "Convertir datos reales en plan";
+    applyBtn.classList.remove("armed");
+    applyNote.textContent = APPLY_NOTE;
+    if (applyTimer) { clearTimeout(applyTimer); applyTimer = null; }
+  }
+  applyBtn.addEventListener("click", async () => {
+    if (!applyArmed) {
+      applyArmed = true;
+      applyBtn.textContent = "Pulsa otra vez para convertir";
+      applyBtn.classList.add("armed");
+      applyNote.textContent = "Esto sobrescribe el plan de este mes con los totales reales. Pulsa otra vez para confirmar.";
+      applyTimer = setTimeout(resetApply, 5000);
+      return;
+    }
+    resetApply();
     try {
       const r = await invoke("apply_actuals_to_plan", { month: budgetMonth });
+      budgetDirty = false;
       await refreshBudget(true).catch(() => {});
       showOk(
         "Plan actualizado: " + r.updated_items + " conceptos, sueldo " +
@@ -544,8 +802,15 @@
     }
   });
 
+  // Clear stale feedback on next interaction inside main (capture: before handlers set new messages).
+  document.querySelector("main").addEventListener("input", () => {
+    if (messageEl.textContent) clearMessage();
+  }, { capture: true });
+  document.querySelector("main").addEventListener("click", () => {
+    if (messageEl.textContent) clearMessage();
+  }, { capture: true });
+
   // ---------- Equivalencias ----------
-  // Loaded on tab activation and after each mutation (not polled).
   async function refreshEquivalences() {
     const eqs = await invoke("list_equivalences");
     const listEl2 = document.getElementById("equivalences-list");
@@ -555,16 +820,17 @@
     }
     for (const eq of eqs) {
       const row = h("div", "rowline");
-      row.appendChild(h("span", null,
+      row.appendChild(h("span", "concept-name",
         eq.pattern + " → " + eq.concept_name + " · " + (SECTION_LABELS[eq.section] || eq.section)));
       const del = h("button", "del", "×");
       del.type = "button";
       del.setAttribute("aria-label", "Borrar equivalencia " + eq.pattern);
       del.addEventListener("click", async () => {
+        const payload = { type: "equivalence", pattern: eq.pattern, conceptName: eq.concept_name, section: eq.section };
         try {
           await invoke("delete_equivalence", { pattern: eq.pattern, section: eq.section });
           await refreshEquivalences().catch(() => {});
-          showOk("Equivalencia borrada");
+          showDeleted("Borrado", payload);
         } catch (e) {
           showError(e);
         }
@@ -592,10 +858,14 @@
   });
 
   // ---------- Tabs ----------
-  function showTab(tab) {
+  const tabButtons = [...document.querySelectorAll("[data-tab]")];
+  function showTab(tab, focusBtn) {
     activeTab = tab;
-    for (const btn of document.querySelectorAll("[data-tab]")) {
-      btn.setAttribute("aria-selected", String(btn.dataset.tab === tab));
+    for (const btn of tabButtons) {
+      const selected = btn.dataset.tab === tab;
+      btn.setAttribute("aria-selected", String(selected));
+      btn.tabIndex = selected ? 0 : -1;
+      if (focusBtn && selected) btn.focus();
     }
     for (const section of document.querySelectorAll("main > section")) {
       section.hidden = section.id !== "panel-" + tab;
@@ -608,9 +878,21 @@
       refresh().catch(showError);
     }
   }
-  for (const btn of document.querySelectorAll("[data-tab]")) {
+  for (const btn of tabButtons) {
     btn.addEventListener("click", () => showTab(btn.dataset.tab));
   }
+  document.getElementById("tablist").addEventListener("keydown", (e) => {
+    const idx = tabButtons.findIndex((b) => b.dataset.tab === activeTab);
+    let next = null;
+    if (e.key === "ArrowRight") next = (idx + 1) % tabButtons.length;
+    else if (e.key === "ArrowLeft") next = (idx - 1 + tabButtons.length) % tabButtons.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = tabButtons.length - 1;
+    if (next !== null) {
+      e.preventDefault();
+      showTab(tabButtons[next].dataset.tab, true);
+    }
+  });
 
   // ---------- Polling: only the active tab, repaint only on change ----------
   refreshBudget().catch(showError);
