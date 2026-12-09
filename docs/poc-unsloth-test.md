@@ -8,13 +8,24 @@ ve la app. Rellenar la tabla de resultados al terminar.
 
 Servidor stdio (transporte por stdin/stdout, sin puerto ni red).
 
-Forma argv (preferida si la UI pide comando + argumentos, o un array):
+Forma de la UI actual de Unsloth (verificado 2026-12-09): el campo
+*Executable* es **un solo fichero** — si metes ahí la frase entera, Unsloth
+busca un ejecutable llamado `flatpak run --command=…` y falla con
+`[Errno 2] No such file or directory`. Pon:
+
+- *Display name*: `neifinance`
+- *Executable*: `flatpak` (si falla por PATH, usar la ruta absoluta `/usr/bin/flatpak`)
+- *Arguments* (una fila por argumento, en orden): `run` ·
+  `--command=neifinance-mcp` · `io.github.Neikon.NeiFinance`
+
+Forma argv (si la UI pide comando + argumentos, o un array):
 
 ```json
 ["flatpak", "run", "--command=neifinance-mcp", "io.github.Neikon.NeiFinance"]
 ```
 
-Forma cadena de comando (si la UI pide un solo campo de texto):
+Forma cadena de comando (solo si la UI lo ejecuta vía shell; NO es el caso
+de Unsloth, que no usa shell):
 
 ```
 flatpak run --command=neifinance-mcp io.github.Neikon.NeiFinance
