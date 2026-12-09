@@ -78,6 +78,30 @@ test("row-edit update_transaction nests fields under input (Tauri (id, input) sh
   );
 });
 
+test("inversiones tab exists between presupuesto and equivalencias", () => {
+  const iP = html.indexOf('data-tab="presupuesto"');
+  const iI = html.indexOf('data-tab="inversiones"');
+  const iE = html.indexOf('data-tab="equivalencias"');
+  assert.ok(iP >= 0 && iI > iP && iE > iI);
+  assert.match(html, /id="panel-inversiones"[^>]*role="tabpanel"/);
+});
+
+test("inversiones uses the four flat portfolio invokes", () => {
+  assert.match(html, /invoke\("list_portfolio"\)/);
+  assert.match(html, /invoke\("add_portfolio_item", \{ section, entity, concept, amount \}\)/);
+  assert.match(html, /invoke\("update_portfolio_item", \{ id, section, entity, concept, amount \}\)/);
+  assert.match(html, /invoke\("delete_portfolio_item", \{ id \}\)/);
+});
+
+test("inversiones render never paints user text as HTML", () => {
+  const render = html.slice(html.indexOf("function renderPortfolio"));
+  assert.ok(!render.includes(".innerHTML"), "portfolio render must use textContent only");
+});
+
+test("inversiones formats zero-total percentages as 0,0 %", () => {
+  assert.match(html, /"0,0 %"/);
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");

@@ -129,6 +129,7 @@
     <span class="local">Datos en tu equipo · sin cuenta</span>
     <nav role="tablist" aria-label="Vistas" id="tablist">
       <button role="tab" id="tab-presupuesto" data-tab="presupuesto" aria-selected="true" aria-controls="panel-presupuesto" tabindex="0">Presupuesto</button>
+      <button role="tab" id="tab-inversiones" data-tab="inversiones" aria-selected="false" aria-controls="panel-inversiones" tabindex="-1">Inversiones</button>
       <button role="tab" id="tab-equivalencias" data-tab="equivalencias" aria-selected="false" aria-controls="panel-equivalencias" tabindex="-1">Equivalencias</button>
       <button role="tab" id="tab-movimientos" data-tab="movimientos" aria-selected="false" aria-controls="panel-movimientos" tabindex="-1">Movimientos</button>
     </nav>
@@ -209,6 +210,40 @@
       <div id="unassigned"><p class="note">Nada sin asignar.</p></div>
     </div>
     <p class="note">Enter añade · Esc cancela · ←/→ cambian de pestaña</p>
+  </section>
+
+  <section id="panel-inversiones" role="tabpanel" aria-labelledby="tab-inversiones" hidden>
+    <div class="panel">
+      <h2>Total</h2>
+      <div class="balance num" id="portfolio-total">0,00 €</div>
+      <p class="sub num" id="portfolio-split"></p>
+    </div>
+
+    <div class="panel">
+      <h2>Ahorros / fondo de emergencia</h2>
+      <p class="sub num" id="portfolio-savings-subtotal"></p>
+      <div id="portfolio-savings-list" class="rows"></div>
+      <form id="portfolio-add-savings">
+        <label>Entidad <input id="pf-entity-savings" type="text" required></label>
+        <label>Concepto <input id="pf-concept-savings" type="text" required></label>
+        <label>Importe (€) <input id="pf-amount-savings" class="amt num" type="text" inputmode="decimal" placeholder="0,00" required></label>
+        <span class="field-error" id="pf-error-savings" hidden></span>
+        <button class="primary" type="submit">Añadir</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Cartera</h2>
+      <p class="sub num" id="portfolio-investments-subtotal"></p>
+      <div id="portfolio-investments-list" class="rows"></div>
+      <form id="portfolio-add-investments">
+        <label>Entidad <input id="pf-entity-investments" type="text" required></label>
+        <label>Concepto <input id="pf-concept-investments" type="text" required></label>
+        <label>Importe (€) <input id="pf-amount-investments" class="amt num" type="text" inputmode="decimal" placeholder="0,00" required></label>
+        <span class="field-error" id="pf-error-investments" hidden></span>
+        <button class="primary" type="submit">Añadir</button>
+      </form>
+    </div>
   </section>
 
   <section id="panel-equivalencias" role="tabpanel" aria-labelledby="tab-equivalencias" hidden>
@@ -364,6 +399,10 @@
         await invoke("upsert_budget_item", { month: payload.month, section: payload.section, name: payload.name, amount: payload.amount });
         budgetDirty = false;
         await refreshBudget(true).catch(() => {});
+      } else if (payload.type === "portfolio") {
+        await invoke("add_portfolio_item", { section: payload.section, entity: payload.entity, concept: payload.concept, amount: payload.amount });
+        lastPortfolioSig = null;
+        await refreshPortfolio(true).catch(() => {});
       } else if (payload.type === "transaction") {
         await invoke("restore_transaction", { deleted: payload.deleted });
         lastSignature = null;
@@ -1441,6 +1480,172 @@
     }
   });
 
+  // ---------- Inversiones ----------
+  const PORTFOLIO_SECTIONS = [
+    ["savings", "Ahorros / fondo de emergencia"],
+    ["investments", "Cartera"],
+  ];
+  let lastPortfolioSig = null;
+  let lastPortfolioView = null;
+
+  function portfolioPct(part, base) {
+    if (!base) return "0,0 %";
+    return (Math.round((part * 1000) / base) / 10).toFixed(1).replace(".", ",") + " %";
+  }
+
+  function editPortfolioItem(item, row) {
+    const entityIn = h("input", "edit-input"); entityIn.type = "text"; entityIn.value = item.entity;
+    entityIn.setAttribute("aria-label", "Entidad");
+    const conceptIn = h("input", "edit-input"); conceptIn.type = "text"; conceptIn.value = item.concept;
+    conceptIn.setAttribute("aria-label", "Concepto");
+    const amtIn = h("input", "amt num edit-input"); amtIn.type = "text"; amtIn.inputMode = "decimal";
+    amtIn.value = centsToText(item.amount_cents);
+    amtIn.setAttribute("aria-label", "Importe en euros");
+    const sectionSel = h("select", "edit-input");
+    sectionSel.setAttribute("aria-label", "Bloque");
+    for (const [v, lbl] of PORTFOLIO_SECTIONS) {
+      const o = h("option", null, lbl); o.value = v; if (item.section === v) o.selected = true;
+      sectionSel.appendChild(o);
+    }
+    const errSpan = h("span", "field-error"); errSpan.hidden = true;
+    const save = h("button", "primary", "Guardar"); save.type = "button";
+    const cancel = h("button", "ghost", "Cancelar"); cancel.type = "button";
+    cancel.addEventListener("click", () => lastPortfolioView && renderPortfolio(lastPortfolioView));
+    save.addEventListener("click", async () => {
+      errSpan.hidden = true;
+      const section = sectionSel.value;
+      const entity = entityIn.value;
+      const concept = conceptIn.value;
+      const amount = amtIn.value;
+      const id = item.id;
+      try {
+        await invoke("update_portfolio_item", { id, section, entity, concept, amount });
+        lastPortfolioSig = null;
+        await refreshPortfolio(true).catch(() => {});
+        showOk("Guardado");
+      } catch (e) {
+        const msg = String(e);
+        errSpan.textContent = "No se pudo guardar: " + msg;
+        errSpan.hidden = false;
+        const bad = /amount|importe/i.test(msg) ? amtIn : /entity|entidad/i.test(msg) ? entityIn
+          : /concept|section|bloque/i.test(msg) ? conceptIn : amtIn;
+        bad.setAttribute("aria-invalid", "true");
+        bad.focus();
+        showError("No se pudo guardar: " + msg);
+      }
+    });
+    for (const inp of [entityIn, conceptIn, amtIn]) {
+      inp.addEventListener("input", () => inp.removeAttribute("aria-invalid"));
+    }
+    row.replaceChildren(entityIn, conceptIn, amtIn, sectionSel, save, cancel, errSpan);
+    entityIn.focus();
+  }
+
+  async function deletePortfolioItem(item) {
+    const id = item.id;
+    try {
+      await invoke("delete_portfolio_item", { id });
+      lastPortfolioSig = null;
+      await refreshPortfolio(true).catch(() => {});
+      showDeleted(
+        "Borrado «" + item.entity + " — " + item.concept + "» (" + formatCents(item.amount_cents) + ")",
+        { type: "portfolio", section: item.section, entity: item.entity, concept: item.concept, amount: centsToText(item.amount_cents) }
+      );
+    } catch (e) {
+      showError("No se pudo borrar: " + String(e));
+    }
+  }
+
+  function renderPortfolio(view) {
+    lastPortfolioView = view;
+    document.getElementById("portfolio-total").textContent = formatCents(view.totalCents);
+    document.getElementById("portfolio-split").textContent =
+      "Ahorros / fondo de emergencia " + formatCents(view.savingsCents) + " · " + portfolioPct(view.savingsCents, view.totalCents) +
+      " — Cartera " + formatCents(view.investmentsCents) + " · " + portfolioPct(view.investmentsCents, view.totalCents);
+    const blockTotal = { savings: view.savingsCents, investments: view.investmentsCents };
+    for (const [section] of PORTFOLIO_SECTIONS) {
+      document.getElementById("portfolio-" + section + "-subtotal").textContent =
+        formatCents(blockTotal[section]) + " · " + portfolioPct(blockTotal[section], view.totalCents);
+      const list = document.getElementById("portfolio-" + section + "-list");
+      list.replaceChildren();
+      const items = view.items.filter((i) => i.section === section);
+      if (items.length === 0) {
+        list.appendChild(h("p", "note", "Nada apuntado en este bloque todavía."));
+        continue;
+      }
+      for (const item of items) {
+        const row = h("div", "rowline concept-row");
+        const head = h("div", "concept-head");
+        head.appendChild(h("span", "concept-name", item.entity + " — " + item.concept));
+        const actions = h("div", "row-actions");
+        const editBtn = h("button", "ghost", "Editar"); editBtn.type = "button";
+        editBtn.addEventListener("click", () => editPortfolioItem(item, row));
+        const delBtn = h("button", "del", "×"); delBtn.type = "button";
+        delBtn.setAttribute("aria-label", "Borrar " + item.entity + " — " + item.concept);
+        delBtn.addEventListener("click", () => deletePortfolioItem(item));
+        actions.append(editBtn, delBtn);
+        head.appendChild(actions);
+        row.appendChild(head);
+        const figs = h("div", "concept-figs");
+        figs.appendChild(h("span", "num pos", formatCents(item.amount_cents)));
+        figs.appendChild(h("span", "k", "% total " + portfolioPct(item.amount_cents, view.totalCents)));
+        figs.appendChild(h("span", "k", "% bloque " + portfolioPct(item.amount_cents, blockTotal[section])));
+        row.appendChild(figs);
+        const track = h("div", "track");
+        const fill = h("div", "fill");
+        fill.style.width = (blockTotal[section] ? Math.min((item.amount_cents * 100) / blockTotal[section], 100) : 0) + "%";
+        track.appendChild(fill);
+        row.appendChild(track);
+        list.appendChild(row);
+      }
+    }
+  }
+
+  async function refreshPortfolio(force = false) {
+    const view = await invoke("list_portfolio");
+    const signature = JSON.stringify(view);
+    if (!force && signature === lastPortfolioSig) return;
+    // Poll gate (same as Movimientos): never repaint over an in-progress row edit.
+    if (!force && document.querySelector("#panel-inversiones .edit-input")) return;
+    lastPortfolioSig = signature;
+    renderPortfolio(view);
+  }
+
+  for (const [section] of PORTFOLIO_SECTIONS) {
+    const errEl = document.getElementById("pf-error-" + section);
+    document.getElementById("portfolio-add-" + section).addEventListener("submit", async (event) => {
+      event.preventDefault();
+      errEl.hidden = true;
+      const entityEl = document.getElementById("pf-entity-" + section);
+      const conceptEl = document.getElementById("pf-concept-" + section);
+      const amountEl = document.getElementById("pf-amount-" + section);
+      const entity = entityEl.value;
+      const concept = conceptEl.value;
+      const amount = amountEl.value;
+      try {
+        await invoke("add_portfolio_item", { section, entity, concept, amount });
+        entityEl.value = "";
+        conceptEl.value = "";
+        amountEl.value = "";
+        lastPortfolioSig = null;
+        await refreshPortfolio(true).catch(() => {});
+        showOk("Añadido");
+      } catch (e) {
+        const msg = String(e);
+        errEl.textContent = "No se pudo guardar: " + msg;
+        errEl.hidden = false;
+        const bad = /amount|importe/i.test(msg) ? amountEl : /entity|entidad/i.test(msg) ? entityEl
+          : /concept/i.test(msg) ? conceptEl : amountEl;
+        bad.setAttribute("aria-invalid", "true");
+        bad.focus();
+        showError("No se pudo guardar: " + msg);
+      }
+    });
+    for (const el of ["entity", "concept", "amount"].map((k) => document.getElementById("pf-" + k + "-" + section))) {
+      el.addEventListener("input", () => { el.removeAttribute("aria-invalid"); errEl.hidden = true; });
+    }
+  }
+
   // ---------- Tabs ----------
   const tabButtons = [...document.querySelectorAll("[data-tab]")];
   function showTab(tab, focusBtn) {
@@ -1456,6 +1661,8 @@
     }
     if (tab === "presupuesto") {
       refreshBudget().catch(showError);
+    } else if (tab === "inversiones") {
+      refreshPortfolio().catch(showError);
     } else if (tab === "equivalencias") {
       refreshEquivalences().catch(showError);
     } else if (tab === "movimientos") {
@@ -1487,6 +1694,7 @@
     refreshing = true;
     try {
       if (activeTab === "presupuesto") await refreshBudget();
+      else if (activeTab === "inversiones") await refreshPortfolio();
       else if (activeTab === "equivalencias") await refreshEquivalences();
       else if (activeTab === "movimientos") await refresh();
     } catch { /* keep polling quietly */ }
