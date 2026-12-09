@@ -83,6 +83,7 @@ spacing:
   sm: "8px"
   md: "16px"
   lg: "20px"
+  xl: "24px"
 components:
   button-primary:
     backgroundColor: "{colors.sage-primary}"
@@ -207,7 +208,7 @@ Un verde y un terracota hacen todo el trabajo semántico; el resto es papel, tin
 
 ## Layout
 
-Contenedor centrado de máximo 1080px con 20px laterales; la cabecera es una barra de superficie a todo ancho con el wordmark a la izquierda y la navegación a la derecha. El contenido es una pila vertical con hueco de 20px entre paneles. Presupuesto usa una rejilla de tres tarjetas (Necesidades/Caprichos/Ahorro) que colapsa a una columna bajo 820px — único breakpoint del sistema. La ventana de escritorio por defecto es 800×600 (Tauri), así que el diseño debe respirar a ese ancho: tarjetas estrechas pero legibles, filas con wrap permitido. Ritmo de espaciado: 8px base (filas), 16–20px entre bloques, 20px de padding en tarjetas.
+Contenedor centrado de máximo 1080px con 20px laterales; la cabecera es una barra de superficie a todo ancho con el wordmark a la izquierda y la navegación a la derecha. El contenido es una pila vertical con hueco de 20px entre secciones y 24px (`xl`) entre paneles dentro de cada sección. Presupuesto usa una rejilla de tres tarjetas (Necesidades/Caprichos/Ahorro) que colapsa a una columna bajo 820px — único breakpoint del sistema. La ventana de escritorio por defecto es 800×600 (Tauri), así que el diseño debe respirar a ese ancho: tarjetas estrechas pero legibles, filas con wrap permitido. Ritmo de espaciado: 8px base (filas), 16–20px entre bloques, 24px entre paneles de una sección, 20px de padding en tarjetas.
 
 ## Elevation & Depth
 
