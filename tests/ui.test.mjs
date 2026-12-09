@@ -102,6 +102,26 @@ test("inversiones formats zero-total percentages as 0,0 %", () => {
   assert.match(html, /"0,0 %"/);
 });
 
+test("portfolio rows use camelCase amountCents (serde rename_all)", () => {
+  // PortfolioItem serializes camelCase; transactions keep snake_case elsewhere.
+  const block = html.slice(
+    html.indexOf("// ---------- Inversiones"),
+    html.indexOf("// ---------- Tabs")
+  );
+  assert.ok(block.includes("item.amountCents"), "portfolio block must read item.amountCents");
+  assert.ok(!block.includes("item.amount_cents"), "portfolio block must not read item.amount_cents");
+});
+
+test("portfolio delete asks for confirmation and has no undo", () => {
+  const block = html.slice(
+    html.indexOf("// ---------- Inversiones"),
+    html.indexOf("// ---------- Tabs")
+  );
+  assert.ok(block.includes("confirm-panel"), "portfolio delete must confirm in a confirm-panel");
+  assert.ok(!block.includes("showDeleted"), "portfolio delete must not offer undo");
+  assert.ok(!html.includes('"portfolio"'), "portfolio undo branch must be gone");
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");

@@ -399,10 +399,6 @@
         await invoke("upsert_budget_item", { month: payload.month, section: payload.section, name: payload.name, amount: payload.amount });
         budgetDirty = false;
         await refreshBudget(true).catch(() => {});
-      } else if (payload.type === "portfolio") {
-        await invoke("add_portfolio_item", { section: payload.section, entity: payload.entity, concept: payload.concept, amount: payload.amount });
-        lastPortfolioSig = null;
-        await refreshPortfolio(true).catch(() => {});
       } else if (payload.type === "transaction") {
         await invoke("restore_transaction", { deleted: payload.deleted });
         lastSignature = null;
@@ -1499,7 +1495,7 @@
     const conceptIn = h("input", "edit-input"); conceptIn.type = "text"; conceptIn.value = item.concept;
     conceptIn.setAttribute("aria-label", "Concepto");
     const amtIn = h("input", "amt num edit-input"); amtIn.type = "text"; amtIn.inputMode = "decimal";
-    amtIn.value = centsToText(item.amount_cents);
+    amtIn.value = centsToText(item.amountCents);
     amtIn.setAttribute("aria-label", "Importe en euros");
     const sectionSel = h("select", "edit-input");
     sectionSel.setAttribute("aria-label", "Bloque");
@@ -1547,13 +1543,25 @@
       await invoke("delete_portfolio_item", { id });
       lastPortfolioSig = null;
       await refreshPortfolio(true).catch(() => {});
-      showDeleted(
-        "Borrado «" + item.entity + " — " + item.concept + "» (" + formatCents(item.amount_cents) + ")",
-        { type: "portfolio", section: item.section, entity: item.entity, concept: item.concept, amount: centsToText(item.amount_cents) }
-      );
+      showOk("Borrado «" + item.entity + " — " + item.concept + "» (" + formatCents(item.amountCents) + ")");
     } catch (e) {
       showError("No se pudo borrar: " + String(e));
     }
+  }
+
+  function confirmDeletePortfolioItem(item, row) {
+    const panel = h("div", "confirm-panel portfolio-confirm");
+    const text = h("p", null, "Borrar «" + item.entity + " — " + item.concept + "» (" + formatCents(item.amountCents) + ")?");
+    text.style.margin = "0";
+    const actions = h("div", "inline-actions");
+    const confirmBtn = h("button", "primary", "Confirmar"); confirmBtn.type = "button";
+    const cancelBtn = h("button", "ghost", "Cancelar"); cancelBtn.type = "button";
+    confirmBtn.addEventListener("click", () => deletePortfolioItem(item));
+    cancelBtn.addEventListener("click", () => lastPortfolioView && renderPortfolio(lastPortfolioView));
+    actions.append(confirmBtn, cancelBtn);
+    panel.append(text, actions);
+    row.replaceChildren(panel);
+    confirmBtn.focus();
   }
 
   function renderPortfolio(view) {
@@ -1582,18 +1590,18 @@
         editBtn.addEventListener("click", () => editPortfolioItem(item, row));
         const delBtn = h("button", "del", "×"); delBtn.type = "button";
         delBtn.setAttribute("aria-label", "Borrar " + item.entity + " — " + item.concept);
-        delBtn.addEventListener("click", () => deletePortfolioItem(item));
+        delBtn.addEventListener("click", () => confirmDeletePortfolioItem(item, row));
         actions.append(editBtn, delBtn);
         head.appendChild(actions);
         row.appendChild(head);
         const figs = h("div", "concept-figs");
-        figs.appendChild(h("span", "num pos", formatCents(item.amount_cents)));
-        figs.appendChild(h("span", "k", "% total " + portfolioPct(item.amount_cents, view.totalCents)));
-        figs.appendChild(h("span", "k", "% bloque " + portfolioPct(item.amount_cents, blockTotal[section])));
+        figs.appendChild(h("span", "num pos", formatCents(item.amountCents)));
+        figs.appendChild(h("span", "k", "% total " + portfolioPct(item.amountCents, view.totalCents)));
+        figs.appendChild(h("span", "k", "% bloque " + portfolioPct(item.amountCents, blockTotal[section])));
         row.appendChild(figs);
         const track = h("div", "track");
         const fill = h("div", "fill");
-        fill.style.width = (blockTotal[section] ? Math.min((item.amount_cents * 100) / blockTotal[section], 100) : 0) + "%";
+        fill.style.width = (blockTotal[section] ? Math.min((item.amountCents * 100) / blockTotal[section], 100) : 0) + "%";
         track.appendChild(fill);
         row.appendChild(track);
         list.appendChild(row);
@@ -1606,7 +1614,7 @@
     const signature = JSON.stringify(view);
     if (!force && signature === lastPortfolioSig) return;
     // Poll gate (same as Movimientos): never repaint over an in-progress row edit.
-    if (!force && document.querySelector("#panel-inversiones .edit-input")) return;
+    if (!force && document.querySelector("#panel-inversiones .edit-input, #panel-inversiones .portfolio-confirm")) return;
     lastPortfolioSig = signature;
     renderPortfolio(view);
   }
