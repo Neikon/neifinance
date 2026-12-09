@@ -229,7 +229,7 @@
       <p class="sub num" id="portfolio-split"></p>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">Entidad es el banco o bróker (p. ej. MyInvestor); Concepto es qué es la partida (p. ej. MSCI World). Total = Ahorros + Cartera. «% del total» es la parte de cada fila sobre el Total; «% del bloque» sobre su bloque, y las barras muestran el % del bloque.</p>
+        <p class="note">Entidad es el banco o bróker (p. ej. MyInvestor); Concepto es qué es la partida (p. ej. MSCI World). Total = Ahorros + Cartera. «% del bloque» es la parte de cada fila sobre su bloque, y las barras muestran ese mismo %.</p>
       </details>
     </div>
 
@@ -1658,8 +1658,8 @@
     document.getElementById("portfolio-total").textContent = formatCents(view.totalCents);
     document.getElementById("portfolio-split").textContent = view.totalCents === 0
       ? "Sin nada apuntado todavía: añade tu primera partida en el formulario de su bloque."
-      : "Ahorros / fondo de emergencia " + formatCents(view.savingsCents) + " · " + portfolioPct(view.savingsCents, view.totalCents) +
-        " — Cartera " + formatCents(view.investmentsCents) + " · " + portfolioPct(view.investmentsCents, view.totalCents);
+      : "Ahorros / fondo de emergencia " + formatCents(view.savingsCents) +
+        " — Cartera " + formatCents(view.investmentsCents);
     setDatalist("pf-entities-list", [...new Set(view.items.map((i) => i.entity))]);
     setDatalist("pf-concepts-list", [...new Set(view.items.map((i) => i.concept))]);
     const blockTotal = { savings: view.savingsCents, investments: view.investmentsCents };
@@ -1688,7 +1688,6 @@
         const figs = h("div", "concept-figs");
         figs.appendChild(h("span", "num", formatCents(item.amountCents)));
         figs.appendChild(h("span", "k", "% del bloque " + portfolioPct(item.amountCents, blockTotal[section])));
-        figs.appendChild(h("span", "k", "% del total " + portfolioPct(item.amountCents, view.totalCents)));
         row.appendChild(figs);
         const track = h("div", "track");
         track.setAttribute("role", "progressbar");

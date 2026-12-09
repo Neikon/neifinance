@@ -134,11 +134,12 @@ try {
   const invList = page.locator("#portfolio-investments-list");
   const invText = await invList.innerText();
   check("total general 3.000,00 €", (await page.locator("#portfolio-total").innerText()).includes("3.000,00"));
-  check("split muestra Ahorros 66,7 %", (await page.locator("#portfolio-split").innerText()).includes("66,7 %")
-    && (await page.locator("#portfolio-split").innerText()).includes("2.000,00 €"));
+  const splitText = await page.locator("#portfolio-split").innerText();
+  check("split muestra importes por bloque sin % del total",
+    splitText.includes("2.000,00 €") && splitText.includes("1.000,00 €") && !splitText.includes("%"));
   check("fila MyInvestor — MSCI World visible", invText.includes("MyInvestor — MSCI World"));
   check("importe 300,00 € sin NaN", invText.includes("300,00 €") && !invText.includes("NaN"));
-  check("% del bloque 30,0 % y % del total 10,0 %", invText.includes("% del total 10,0 %") && invText.includes("% del bloque 30,0 %"));
+  check("% del bloque 30,0 % y sin % del total", invText.includes("% del bloque 30,0 %") && !invText.includes("% del total"));
   check("Indexa % del bloque 70,0 %", invText.includes("% del bloque 70,0 %"));
   const editLabel = await page.locator('#portfolio-investments-list button[aria-label="Editar MyInvestor — MSCI World"]').getAttribute("aria-label");
   check("botón Editar con aria-label por fila", !!editLabel && editLabel.includes("MyInvestor"));
