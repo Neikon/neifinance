@@ -47,7 +47,7 @@
   .primary:hover { background: var(--accent-hover); }
   .ghost { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-weight: 600; min-height: 36px; }
   .ghost:hover { background: var(--track); }
-  .del { background: none; border: 0; color: var(--expense); font-weight: 700; padding: 6px 10px; min-height: 36px; }
+  .del { background: none; border: 0; color: var(--expense); font-weight: 700; padding: 6px 10px; min-height: 36px; min-width: 36px; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   main { max-width: 1080px; margin: 0 auto; padding: 24px 20px 64px; display: grid; gap: 20px; }
   section[hidden] { display: none; }
@@ -72,7 +72,7 @@
   .neg { color: var(--expense); font-weight: 650; }
   .balance { font-size: 2.1rem; font-weight: 750; letter-spacing: -.03em; margin: 2px 0 12px; }
   .balance.guidance { font-size: 1.25rem; letter-spacing: -.02em; color: var(--ink); }
-  .track { height: 10px; background: var(--track); border-radius: 99px; overflow: hidden; margin: 10px 0; }
+  .track { height: 10px; background: var(--track); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin: 10px 0; box-sizing: content-box; }
   .fill { height: 100%; background: var(--accent); }
   .fill.hot { background: var(--expense); }
   .tag { font-size: .78rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); }
@@ -96,7 +96,7 @@
   button[type="submit"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); min-height: 36px; }
   button[type="submit"]:hover { background: var(--accent-hover); }
   ul { padding-left: 1.25rem; }
-  #message-bar { position: sticky; top: 0; z-index: 20; max-width: 1080px; margin: 12px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center; }
+  #message-bar { position: sticky; top: 0; z-index: 20; background: var(--surface); max-width: 1080px; margin: 12px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center; }
   #message { margin: 0; min-height: 1.4em; font-weight: 600; padding: 6px 12px; border-radius: 10px; flex: 1; }
   #message:empty { padding: 0; }
   #message.is-error { background: var(--err-bg); color: var(--ink); }
@@ -110,7 +110,17 @@
   .confirm-panel[hidden] { display: none; }
   .inline-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
   #bulk-bar[hidden] { display: none; }
-  .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .row-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  #portfolio-add-investments button[type="submit"] { background: var(--surface); color: var(--ink); border-color: var(--line); }
+  #panel-inversiones input::placeholder { color: var(--muted); opacity: 1; }
+  #panel-inversiones form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-top: 12px; }
+  #panel-inversiones form label { grid-column: 1 / -1; display: grid; grid-template-columns: 6.5rem 1fr auto; align-items: center; gap: 8px; margin-top: 0; }
+  #panel-inversiones form label.amt-row, .portfolio-edit label.amt-row { grid-template-columns: 6.5rem 7.5rem auto; }
+  #panel-inversiones form button[type="submit"] { grid-column: 2; justify-self: end; }
+  #panel-inversiones form .field-error { grid-column: 1 / -1; }
+  .portfolio-confirm .del-confirm { color: var(--expense); border-color: var(--expense); background: var(--surface); }
+  .portfolio-edit { display: grid; gap: 8px; margin-top: 4px; }
+  .portfolio-edit label { display: grid; grid-template-columns: 6.5rem 1fr auto; align-items: center; gap: 8px; margin-top: 0; }
   .edit-input { max-width: 100%; }
   #message-bar button { min-height: 36px; }
   .assign-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
@@ -136,7 +146,7 @@
   </div>
 </header>
 
-<div id="message-bar"><p id="message" role="status"></p><button id="undo-btn" class="ghost" type="button" hidden>Deshacer</button><button id="message-dismiss" class="del" type="button" aria-label="Cerrar aviso" hidden>×</button></div>
+<div id="message-bar"><p id="message" role="status"></p><button id="undo-btn" class="ghost" type="button" hidden>Deshacer</button><button id="message-dismiss" class="ghost" type="button" aria-label="Cerrar aviso" hidden>×</button></div>
 
 <main>
   <section id="panel-presupuesto" role="tabpanel" aria-labelledby="tab-presupuesto">
@@ -217,16 +227,19 @@
       <h2>Total</h2>
       <div class="balance num" id="portfolio-total">0,00 €</div>
       <p class="sub num" id="portfolio-split"></p>
+      <details class="help">
+        <summary>Cómo funciona</summary>
+        <p class="note">Entidad es el banco o bróker (p. ej. MyInvestor); Concepto es qué es la partida (p. ej. MSCI World). Total = Ahorros + Cartera. «% del total» es la parte de cada fila sobre el Total; «% del bloque» sobre su bloque, y las barras muestran el % del bloque.</p>
+      </details>
     </div>
 
     <div class="panel">
       <h2>Ahorros / fondo de emergencia</h2>
-      <p class="sub num" id="portfolio-savings-subtotal"></p>
       <div id="portfolio-savings-list" class="rows"></div>
       <form id="portfolio-add-savings">
-        <label>Entidad <input id="pf-entity-savings" type="text" required></label>
-        <label>Concepto <input id="pf-concept-savings" type="text" required></label>
-        <label>Importe (€) <input id="pf-amount-savings" class="amt num" type="text" inputmode="decimal" placeholder="0,00" required></label>
+        <label>Entidad<input id="pf-entity-savings" type="text" placeholder="Ej.: MyInvestor" list="pf-entities-list" aria-describedby="pf-error-savings" required></label>
+        <label>Concepto<input id="pf-concept-savings" type="text" placeholder="Ej.: MSCI World" list="pf-concepts-list" aria-describedby="pf-error-savings" required></label>
+        <label class="amt-row">Importe (€)<input id="pf-amount-savings" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-describedby="pf-error-savings" required><span>€</span></label>
         <span class="field-error" id="pf-error-savings" hidden></span>
         <button class="primary" type="submit">Añadir</button>
       </form>
@@ -234,16 +247,17 @@
 
     <div class="panel">
       <h2>Cartera</h2>
-      <p class="sub num" id="portfolio-investments-subtotal"></p>
       <div id="portfolio-investments-list" class="rows"></div>
       <form id="portfolio-add-investments">
-        <label>Entidad <input id="pf-entity-investments" type="text" required></label>
-        <label>Concepto <input id="pf-concept-investments" type="text" required></label>
-        <label>Importe (€) <input id="pf-amount-investments" class="amt num" type="text" inputmode="decimal" placeholder="0,00" required></label>
+        <label>Entidad<input id="pf-entity-investments" type="text" placeholder="Ej.: MyInvestor" list="pf-entities-list" aria-describedby="pf-error-investments" required></label>
+        <label>Concepto<input id="pf-concept-investments" type="text" placeholder="Ej.: MSCI World" list="pf-concepts-list" aria-describedby="pf-error-investments" required></label>
+        <label class="amt-row">Importe (€)<input id="pf-amount-investments" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-describedby="pf-error-investments" required><span>€</span></label>
         <span class="field-error" id="pf-error-investments" hidden></span>
         <button class="primary" type="submit">Añadir</button>
       </form>
     </div>
+    <datalist id="pf-entities-list"></datalist>
+    <datalist id="pf-concepts-list"></datalist>
   </section>
 
   <section id="panel-equivalencias" role="tabpanel" aria-labelledby="tab-equivalencias" hidden>
@@ -359,8 +373,14 @@
   function showError(e) {
     setMessage("error", String(e));
   }
+  let okTimer = null;
   function showOk(text) {
     setMessage("ok", text);
+    if (okTimer) clearTimeout(okTimer);
+    const shown = text;
+    okTimer = setTimeout(() => {
+      if (messageEl.textContent === shown) setMessage("", "");
+    }, 6000);
   }
   function showNeutral(text) {
     setMessage("neutral", text);
@@ -410,6 +430,10 @@
         }
         budgetDirty = false;
         await refreshBudget(true).catch(() => {});
+      } else if (payload.type === "portfolio") {
+        await invoke("add_portfolio_item", { section: payload.section, entity: payload.entity, concept: payload.concept, amount: payload.amount });
+        lastPortfolioSig = null;
+        await refreshPortfolio(true).catch(() => {});
       } else if (payload.rows) {
         for (const r of payload.rows) {
           await invoke("upsert_equivalence", { pattern: r.pattern, conceptName: r.conceptName, section: r.section });
@@ -1489,25 +1513,49 @@
     return (Math.round((part * 1000) / base) / 10).toFixed(1).replace(".", ",") + " %";
   }
 
+  function focusPortfolioRow(item, section) {
+    const label = "Editar " + item.entity + " — " + item.concept;
+    const btn = [...document.querySelectorAll("#panel-inversiones button")]
+      .find((b) => b.getAttribute("aria-label") === label);
+    if (btn) { btn.focus(); return; }
+    const fallback = document.getElementById("pf-entity-" + (section || item.section));
+    if (fallback) fallback.focus();
+  }
+
   function editPortfolioItem(item, row) {
+    if (document.querySelector("#panel-inversiones .edit-input, #panel-inversiones .portfolio-confirm")) {
+      showError("Termina o cancela la fila en curso");
+      return;
+    }
+    const wrapper = h("div", "portfolio-edit");
     const entityIn = h("input", "edit-input"); entityIn.type = "text"; entityIn.value = item.entity;
     entityIn.setAttribute("aria-label", "Entidad");
+    entityIn.setAttribute("list", "pf-entities-list");
+    entityIn.setAttribute("aria-describedby", "pf-edit-error");
     const conceptIn = h("input", "edit-input"); conceptIn.type = "text"; conceptIn.value = item.concept;
     conceptIn.setAttribute("aria-label", "Concepto");
+    conceptIn.setAttribute("list", "pf-concepts-list");
+    conceptIn.setAttribute("aria-describedby", "pf-edit-error");
     const amtIn = h("input", "amt num edit-input"); amtIn.type = "text"; amtIn.inputMode = "decimal";
     amtIn.value = centsToText(item.amountCents);
     amtIn.setAttribute("aria-label", "Importe en euros");
+    amtIn.setAttribute("aria-describedby", "pf-edit-error");
     const sectionSel = h("select", "edit-input");
     sectionSel.setAttribute("aria-label", "Bloque");
+    sectionSel.setAttribute("aria-describedby", "pf-edit-error");
     for (const [v, lbl] of PORTFOLIO_SECTIONS) {
       const o = h("option", null, lbl); o.value = v; if (item.section === v) o.selected = true;
       sectionSel.appendChild(o);
     }
-    const errSpan = h("span", "field-error"); errSpan.hidden = true;
+    const errSpan = h("span", "field-error"); errSpan.hidden = true; errSpan.id = "pf-edit-error";
     const save = h("button", "primary", "Guardar"); save.type = "button";
     const cancel = h("button", "ghost", "Cancelar"); cancel.type = "button";
-    cancel.addEventListener("click", () => lastPortfolioView && renderPortfolio(lastPortfolioView));
-    save.addEventListener("click", async () => {
+    const cancelEdit = () => {
+      if (lastPortfolioView) renderPortfolio(lastPortfolioView);
+      focusPortfolioRow(item);
+    };
+    cancel.addEventListener("click", cancelEdit);
+    const doSave = async () => {
       errSpan.hidden = true;
       const section = sectionSel.value;
       const entity = entityIn.value;
@@ -1519,21 +1567,48 @@
         lastPortfolioSig = null;
         await refreshPortfolio(true).catch(() => {});
         showOk("Guardado");
+        focusPortfolioRow({ entity: entity.trim(), concept: concept.trim(), section });
       } catch (e) {
         const msg = String(e);
         errSpan.textContent = "No se pudo guardar: " + msg;
         errSpan.hidden = false;
-        const bad = /amount|importe/i.test(msg) ? amtIn : /entity|entidad/i.test(msg) ? entityIn
-          : /concept|section|bloque/i.test(msg) ? conceptIn : amtIn;
+        const bad = /section|bloque/i.test(msg) ? sectionSel : /entity|entidad/i.test(msg) ? entityIn
+          : /concept/i.test(msg) ? conceptIn : /amount|importe|inválido|invalid/i.test(msg) ? amtIn : amtIn;
+        if (bad === amtIn) errSpan.textContent += " — usa formato 1.234,56";
         bad.setAttribute("aria-invalid", "true");
         bad.focus();
-        showError("No se pudo guardar: " + msg);
+      }
+    };
+    save.addEventListener("click", doSave);
+    wrapper.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); cancelEdit(); }
+      else if (e.key === "Enter" && (e.target === wrapper || e.target.tagName === "INPUT")) {
+        e.preventDefault(); doSave();
       }
     });
     for (const inp of [entityIn, conceptIn, amtIn]) {
-      inp.addEventListener("input", () => inp.removeAttribute("aria-invalid"));
+      inp.addEventListener("input", () => { inp.removeAttribute("aria-invalid"); errSpan.hidden = true; });
     }
-    row.replaceChildren(entityIn, conceptIn, amtIn, sectionSel, save, cancel, errSpan);
+    sectionSel.addEventListener("input", () => { sectionSel.removeAttribute("aria-invalid"); errSpan.hidden = true; });
+    const labelled = (text, control, suffix) => {
+      const lab = h("label", suffix ? "amt-row" : null, text + " ");
+      lab.appendChild(control);
+      if (suffix) lab.appendChild(h("span", null, suffix));
+      return lab;
+    };
+    const buttonsRow = h("div", "inline-actions");
+    buttonsRow.append(save, cancel);
+    wrapper.append(
+      h("span", "concept-name", item.entity + " — " + item.concept),
+      labelled("Entidad", entityIn),
+      labelled("Concepto", conceptIn),
+      labelled("Importe (€)", amtIn, "€"),
+      labelled("Bloque", sectionSel),
+      h("span", "note", "Cambiar de bloque mueve esta fila al otro bloque y recalcula los %."),
+      buttonsRow,
+      errSpan
+    );
+    row.replaceChildren(wrapper);
     entityIn.focus();
   }
 
@@ -1543,42 +1618,57 @@
       await invoke("delete_portfolio_item", { id });
       lastPortfolioSig = null;
       await refreshPortfolio(true).catch(() => {});
-      showOk("Borrado «" + item.entity + " — " + item.concept + "» (" + formatCents(item.amountCents) + ")");
+      const text = "Borrado «" + item.entity + " — " + item.concept + "» (" + formatCents(item.amountCents) + ")";
+      showDeleted(text, { type: "portfolio", section: item.section, entity: item.entity, concept: item.concept, amount: centsToText(item.amountCents) });
+      const fallback = document.getElementById("pf-entity-" + item.section);
+      if (fallback) fallback.focus();
     } catch (e) {
       showError("No se pudo borrar: " + String(e));
     }
   }
 
   function confirmDeletePortfolioItem(item, row) {
+    if (document.querySelector("#panel-inversiones .edit-input, #panel-inversiones .portfolio-confirm")) {
+      showError("Termina o cancela la fila en curso");
+      return;
+    }
     const panel = h("div", "confirm-panel portfolio-confirm");
     const text = h("p", null, "Borrar «" + item.entity + " — " + item.concept + "» (" + formatCents(item.amountCents) + ")?");
     text.style.margin = "0";
     const actions = h("div", "inline-actions");
-    const confirmBtn = h("button", "primary", "Confirmar"); confirmBtn.type = "button";
+    const confirmBtn = h("button", "ghost del-confirm", "Confirmar"); confirmBtn.type = "button";
     const cancelBtn = h("button", "ghost", "Cancelar"); cancelBtn.type = "button";
+    const cancelConfirm = () => {
+      if (lastPortfolioView) renderPortfolio(lastPortfolioView);
+      focusPortfolioRow(item);
+    };
     confirmBtn.addEventListener("click", () => deletePortfolioItem(item));
-    cancelBtn.addEventListener("click", () => lastPortfolioView && renderPortfolio(lastPortfolioView));
+    cancelBtn.addEventListener("click", cancelConfirm);
+    panel.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); cancelConfirm(); }
+    });
     actions.append(confirmBtn, cancelBtn);
     panel.append(text, actions);
     row.replaceChildren(panel);
-    confirmBtn.focus();
+    cancelBtn.focus();
   }
 
   function renderPortfolio(view) {
     lastPortfolioView = view;
     document.getElementById("portfolio-total").textContent = formatCents(view.totalCents);
-    document.getElementById("portfolio-split").textContent =
-      "Ahorros / fondo de emergencia " + formatCents(view.savingsCents) + " · " + portfolioPct(view.savingsCents, view.totalCents) +
-      " — Cartera " + formatCents(view.investmentsCents) + " · " + portfolioPct(view.investmentsCents, view.totalCents);
+    document.getElementById("portfolio-split").textContent = view.totalCents === 0
+      ? "Sin nada apuntado todavía: añade tu primera partida en el formulario de su bloque."
+      : "Ahorros / fondo de emergencia " + formatCents(view.savingsCents) + " · " + portfolioPct(view.savingsCents, view.totalCents) +
+        " — Cartera " + formatCents(view.investmentsCents) + " · " + portfolioPct(view.investmentsCents, view.totalCents);
+    setDatalist("pf-entities-list", [...new Set(view.items.map((i) => i.entity))]);
+    setDatalist("pf-concepts-list", [...new Set(view.items.map((i) => i.concept))]);
     const blockTotal = { savings: view.savingsCents, investments: view.investmentsCents };
     for (const [section] of PORTFOLIO_SECTIONS) {
-      document.getElementById("portfolio-" + section + "-subtotal").textContent =
-        formatCents(blockTotal[section]) + " · " + portfolioPct(blockTotal[section], view.totalCents);
       const list = document.getElementById("portfolio-" + section + "-list");
       list.replaceChildren();
       const items = view.items.filter((i) => i.section === section);
       if (items.length === 0) {
-        list.appendChild(h("p", "note", "Nada apuntado en este bloque todavía."));
+        list.appendChild(h("p", "note", "Nada apuntado en este bloque todavía — usa el formulario de este bloque."));
         continue;
       }
       for (const item of items) {
@@ -1587,6 +1677,7 @@
         head.appendChild(h("span", "concept-name", item.entity + " — " + item.concept));
         const actions = h("div", "row-actions");
         const editBtn = h("button", "ghost", "Editar"); editBtn.type = "button";
+        editBtn.setAttribute("aria-label", "Editar " + item.entity + " — " + item.concept);
         editBtn.addEventListener("click", () => editPortfolioItem(item, row));
         const delBtn = h("button", "del", "×"); delBtn.type = "button";
         delBtn.setAttribute("aria-label", "Borrar " + item.entity + " — " + item.concept);
@@ -1595,11 +1686,16 @@
         head.appendChild(actions);
         row.appendChild(head);
         const figs = h("div", "concept-figs");
-        figs.appendChild(h("span", "num pos", formatCents(item.amountCents)));
-        figs.appendChild(h("span", "k", "% total " + portfolioPct(item.amountCents, view.totalCents)));
-        figs.appendChild(h("span", "k", "% bloque " + portfolioPct(item.amountCents, blockTotal[section])));
+        figs.appendChild(h("span", "num", formatCents(item.amountCents)));
+        figs.appendChild(h("span", "k", "% del bloque " + portfolioPct(item.amountCents, blockTotal[section])));
+        figs.appendChild(h("span", "k", "% del total " + portfolioPct(item.amountCents, view.totalCents)));
         row.appendChild(figs);
         const track = h("div", "track");
+        track.setAttribute("role", "progressbar");
+        track.setAttribute("aria-valuemin", "0");
+        track.setAttribute("aria-valuemax", "100");
+        track.setAttribute("aria-valuenow", blockTotal[section] ? (Math.round((item.amountCents * 1000) / blockTotal[section]) / 10).toFixed(1) : "0.0");
+        track.setAttribute("aria-label", "% del bloque");
         const fill = h("div", "fill");
         fill.style.width = (blockTotal[section] ? Math.min((item.amountCents * 100) / blockTotal[section], 100) : 0) + "%";
         track.appendChild(fill);
@@ -1610,13 +1706,19 @@
   }
 
   async function refreshPortfolio(force = false) {
-    const view = await invoke("list_portfolio");
-    const signature = JSON.stringify(view);
-    if (!force && signature === lastPortfolioSig) return;
-    // Poll gate (same as Movimientos): never repaint over an in-progress row edit.
-    if (!force && document.querySelector("#panel-inversiones .edit-input, #panel-inversiones .portfolio-confirm")) return;
-    lastPortfolioSig = signature;
-    renderPortfolio(view);
+    const panelEl = document.getElementById("panel-inversiones");
+    panelEl.setAttribute("aria-busy", "true");
+    try {
+      const view = await invoke("list_portfolio");
+      const signature = JSON.stringify(view);
+      if (!force && signature === lastPortfolioSig) return;
+      // Poll gate (same as Movimientos): never repaint over an in-progress row edit.
+      if (!force && document.querySelector("#panel-inversiones .edit-input, #panel-inversiones .portfolio-confirm")) return;
+      lastPortfolioSig = signature;
+      renderPortfolio(view);
+    } finally {
+      panelEl.removeAttribute("aria-busy");
+    }
   }
 
   for (const [section] of PORTFOLIO_SECTIONS) {
@@ -1637,16 +1739,17 @@
         amountEl.value = "";
         lastPortfolioSig = null;
         await refreshPortfolio(true).catch(() => {});
-        showOk("Añadido");
+        showOk("Añadido «" + entity + " — " + concept + "» (" + amount + ") en " + (section === "savings" ? "Ahorros" : "Cartera"));
+        entityEl.focus();
       } catch (e) {
         const msg = String(e);
         errEl.textContent = "No se pudo guardar: " + msg;
         errEl.hidden = false;
-        const bad = /amount|importe/i.test(msg) ? amountEl : /entity|entidad/i.test(msg) ? entityEl
-          : /concept/i.test(msg) ? conceptEl : amountEl;
+        const bad = /section|bloque/i.test(msg) ? amountEl : /entity|entidad/i.test(msg) ? entityEl
+          : /concept/i.test(msg) ? conceptEl : /amount|importe|inválido|invalid/i.test(msg) ? amountEl : amountEl;
+        if (bad === amountEl) errEl.textContent += " — usa formato 1.234,56";
         bad.setAttribute("aria-invalid", "true");
         bad.focus();
-        showError("No se pudo guardar: " + msg);
       }
     });
     for (const el of ["entity", "concept", "amount"].map((k) => document.getElementById("pf-" + k + "-" + section))) {

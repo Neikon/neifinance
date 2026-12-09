@@ -53,8 +53,8 @@ test("round-2 fix ids: bulk bar, headline cta, apply confirm, filters, help", ()
   for (const cmd of ["update_transaction", "delete_transaction", "restore_transaction"]) {
     assert.ok(html.includes(`"${cmd}"`), `missing invoke "${cmd}"`);
   }
-  // Help expanders in all three panels; panels carry no tabindex stops.
-  assert.equal((html.match(/<details class="help">/g) || []).length, 3);
+  // Help expanders in all four panels; panels carry no tabindex stops.
+  assert.equal((html.match(/<details class="help">/g) || []).length, 4);
   assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-presupuesto" tabindex'));
   assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-equivalencias" tabindex'));
   assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-movimientos" tabindex'));
@@ -112,14 +112,23 @@ test("portfolio rows use camelCase amountCents (serde rename_all)", () => {
   assert.ok(!block.includes("item.amount_cents"), "portfolio block must not read item.amount_cents");
 });
 
-test("portfolio delete asks for confirmation and has no undo", () => {
+test("portfolio delete asks for confirmation and offers undo", () => {
   const block = html.slice(
     html.indexOf("// ---------- Inversiones"),
     html.indexOf("// ---------- Tabs")
   );
   assert.ok(block.includes("confirm-panel"), "portfolio delete must confirm in a confirm-panel");
-  assert.ok(!block.includes("showDeleted"), "portfolio delete must not offer undo");
-  assert.ok(!html.includes('"portfolio"'), "portfolio undo branch must be gone");
+  assert.ok(block.includes("showDeleted"), "portfolio delete must offer undo");
+  assert.ok(html.includes('"portfolio"'), "portfolio undo branch must exist");
+});
+
+test("inversiones critique hooks: progressbar, labelled edit, datalists, empty guidance", () => {
+  assert.match(html, /setAttribute\("role",\s*"progressbar"\)/);
+  assert.ok(html.includes('setAttribute("aria-label", "Editar '), "edit buttons need per-row aria-label");
+  assert.ok(html.includes('id="pf-entities-list"'));
+  assert.ok(html.includes('id="pf-concepts-list"'));
+  assert.ok(html.includes("Nada apuntado en este bloque todavía — usa el formulario de este bloque."));
+  assert.ok(!html.includes("portfolio-savings-subtotal") && !html.includes("portfolio-investments-subtotal"));
 });
 
 test("formatCents formats cents as es-ES euros text", () => {

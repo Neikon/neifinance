@@ -134,11 +134,15 @@ try {
   const invList = page.locator("#portfolio-investments-list");
   const invText = await invList.innerText();
   check("total general 3.000,00 €", (await page.locator("#portfolio-total").innerText()).includes("3.000,00"));
-  check("savings subtotal muestra 66,7 %", (await page.locator("#portfolio-savings-subtotal").innerText()).includes("66,7 %"));
+  check("split muestra Ahorros 66,7 %", (await page.locator("#portfolio-split").innerText()).includes("66,7 %")
+    && (await page.locator("#portfolio-split").innerText()).includes("2.000,00 €"));
   check("fila MyInvestor — MSCI World visible", invText.includes("MyInvestor — MSCI World"));
   check("importe 300,00 € sin NaN", invText.includes("300,00 €") && !invText.includes("NaN"));
-  check("% total 10,0 % y % bloque 30,0 %", invText.includes("% total 10,0 %") && invText.includes("% bloque 30,0 %"));
-  check("Indexa % bloque 70,0 %", invText.includes("% bloque 70,0 %"));
+  check("% del bloque 30,0 % y % del total 10,0 %", invText.includes("% del total 10,0 %") && invText.includes("% del bloque 30,0 %"));
+  check("Indexa % del bloque 70,0 %", invText.includes("% del bloque 70,0 %"));
+  const editLabel = await page.locator('#portfolio-investments-list button[aria-label="Editar MyInvestor — MSCI World"]').getAttribute("aria-label");
+  check("botón Editar con aria-label por fila", !!editLabel && editLabel.includes("MyInvestor"));
+  check("help Cómo funciona en el panel", (await page.locator("#panel-inversiones details.help summary").innerText()).includes("Cómo funciona"));
 
   // 2) Add flow in Cartera updates the total.
   await page.fill("#pf-entity-investments", "Trade Republic");
@@ -149,10 +153,12 @@ try {
     document.getElementById("portfolio-total")?.textContent.includes("3.500,00"));
   check("alta en Cartera suma al total (3.500,00 €)",
     (await invList.innerText()).includes("Trade Republic — Monetario"));
+  check("eco de alta en #message",
+    (await page.locator("#message").innerText()).includes("Añadido «Trade Republic"));
 
   // 3) Inline edit moves the item to Ahorros with a new amount.
   const row = page.locator(".concept-row", { hasText: "Trade Republic — Monetario" });
-  await row.getByRole("button", { name: "Editar" }).click();
+  await row.getByRole("button", { name: "Editar Trade Republic — Monetario" }).click();
   await page.locator('[aria-label="Importe en euros"]').fill("250,00");
   await page.locator('select[aria-label="Bloque"]').selectOption("savings");
   // After Editar, the row's text is replaced by inputs, so re-locate by role.
@@ -161,8 +167,8 @@ try {
     document.querySelector("#portfolio-savings-list")?.textContent.includes("Trade Republic"));
   check("edición mueve la fila a Ahorros",
     (await page.locator("#portfolio-savings-list").innerText()).includes("Trade Republic — Monetario"));
-  check("subtotal Ahorros 2.250,00 € tras mover",
-    (await page.locator("#portfolio-savings-subtotal").innerText()).includes("2.250,00 €"));
+  check("split Ahorros 2.250,00 € tras mover",
+    (await page.locator("#portfolio-split").innerText()).includes("2.250,00 €"));
 
   // 4) Delete requires confirmation; Cancel keeps the row, Confirm removes it.
   const savRow = page.locator("#portfolio-savings-list .concept-row", { hasText: "Trade Republic — Monetario" });
@@ -170,10 +176,22 @@ try {
   await page.waitForSelector(".portfolio-confirm");
   check("panel de confirmación visible antes de borrar",
     (await page.locator(".portfolio-confirm").innerText()).includes("Borrar «Trade Republic — Monetario»"));
+  const focusedOnOpen = await page.evaluate(() => document.activeElement?.textContent || "");
+  check("al abrir confirmación el foco va a Cancelar", focusedOnOpen.includes("Cancelar"));
   await page.locator(".portfolio-confirm").getByRole("button", { name: "Cancelar" }).click();
   await page.waitForFunction(() =>
     document.querySelector("#portfolio-savings-list")?.textContent.includes("Trade Republic"));
   check("Cancelar conserva la fila",
+    (await page.locator("#portfolio-savings-list").innerText()).includes("Trade Republic — Monetario"));
+  // Esc cancels the confirm too.
+  await page.locator("#portfolio-savings-list .concept-row", { hasText: "Trade Republic" })
+    .locator("button.del").click();
+  await page.waitForSelector(".portfolio-confirm");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() =>
+    !document.querySelector(".portfolio-confirm") &&
+    document.querySelector("#portfolio-savings-list")?.textContent.includes("Trade Republic"));
+  check("Esc cancela la confirmación y conserva la fila",
     (await page.locator("#portfolio-savings-list").innerText()).includes("Trade Republic — Monetario"));
   await page.locator("#portfolio-savings-list .concept-row", { hasText: "Trade Republic" })
     .locator("button.del").click();
@@ -209,7 +227,7 @@ try {
   check(`modo oscuro: fondo del panel oscuro (${darkBg})`, luminance < 60);
   const darkText = await dark.locator("#portfolio-investments-list").innerText();
   check("modo oscuro: mismas filas y % (sin NaN)",
-    darkText.includes("MyInvestor — MSCI World") && darkText.includes("% bloque 30,0 %") && !darkText.includes("NaN"));
+    darkText.includes("MyInvestor — MSCI World") && darkText.includes("% del bloque 30,0 %") && !darkText.includes("NaN"));
   await dark.locator("#panel-inversiones").screenshot({ path: path.join(root, "e2e-inversiones-dark.png") });
   console.log("screenshot: e2e-inversiones-dark.png");
 } finally {
