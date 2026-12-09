@@ -81,7 +81,7 @@ components:
     backgroundColor: "transparent"
     textColor: "{colors.terracotta-expense}"
     rounded: "{rounded.sm}"
-    padding: "2px 8px"
+    padding: "6px 10px"
   card-panel:
     backgroundColor: "{colors.paper-surface}"
     textColor: "{colors.ink}"
@@ -151,7 +151,7 @@ Un verde y un terracota hacen todo el trabajo semántico; el resto es papel, tin
 - **Apagado** (`{colors.muted}` / `{colors.muted-dark}`): etiquetas, metadatos y texto secundario.
 - **Línea** (`{colors.line}` / `{colors.line-dark}`): bordes de tarjeta, separadores de fila, bordes de input.
 - **Vía** (`{colors.track}` / `{colors.track-dark}`): fondo de las barras de progreso. Ojo: en oscuro debe ganar siempre sobre la regla base (bug histórico F3 de la crítica 2026-12-09).
-- **Selección y foco**: selección de texto (`{colors.selection}` / `{colors.selection-dark}`) y anillo de foco (`{colors.focus-ring}`), visible en ambos temas.
+- **Selección y foco**: selección de texto (`{colors.selection}` / `{colors.selection-dark}`) y anillo de foco en ambos temas — claro `{colors.focus-ring-light}` (`#0d7a4d`) y oscuro `{colors.focus-ring}` (`#7cc7a5`), vía la variable CSS `--focus-ring`.
 
 ### Named Rules
 
@@ -202,7 +202,7 @@ Radio generoso y constante: 14px en tarjetas, 10px en botones y navegación, 8px
 - **Primary:** fondo salvia, texto blanco (tinta oscura en modo oscuro), padding 10px 18px. Es el botón «Convertir datos reales en plan» y el submit del formulario de movimientos. Debe ser escaso: una sola acción primaria visible por pantalla.
 - **Hover / Focus:** el primario oscurece al pasar el ratón (`{components.button-primary-hover}`, salvia más oscuro en claro y más vivo en oscuro); el fantasma se tiñe con la vía. El foco visible es un anillo exterior de 3px en `{colors.focus-ring}` (oscuro) / `{colors.focus-ring-light}` (claro) con 2px de desplazamiento, en todo elemento interactivo.
 - **Ghost:** superficie con borde de línea, para navegación de mes (+ concepto) y acciones secundarias.
-- **Delete (×):** sin fondo ni borde, glifo en terracota, peso 700; el blanco actual (~24px) es pequeño — objetivo de accesibilidad abierto.
+- **Delete (×):** sin fondo ni borde, glifo en terracota, peso 700, padding 6px 10px y altura mínima de 32px como objetivo táctil accesible.
 
 ### Chips
 
@@ -224,8 +224,8 @@ La vía en píldora (10px) con relleno salvia dentro del objetivo y terracota en
 ### Inputs / Fields
 
 - **Style:** fondo de superficie, borde de línea, radio pequeño (8px), padding 0,35rem 0,5rem. Los importes (`.amt`) van a 7,5rem, alineados a la derecha, tabulares.
-- **Focus:** el mismo anillo exterior de 3px del sistema; sin glow.
-- **Error:** el error se comunica con el mensaje de estado global, no tiñendo el campo (a mejorar: `aria-invalid` + valor preservado, finding F18).
+- **Focus:** el mismo anillo exterior de 3px del sistema (`--focus-ring`: `#0d7a4d` en claro, `#7cc7a5` en oscuro); sin glow.
+- **Error:** el error se comunica con el mensaje de estado global y el campo que falló lleva `aria-invalid="true"`; el valor tecleado se conserva (sin repintar el panel) y el marcado se limpia al volver a escribir en ese campo.
 
 ### Navigation
 

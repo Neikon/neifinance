@@ -85,7 +85,7 @@
       "refersTo": "button-primary",
       "description": "La única acción primaria visible por pantalla (p. ej. «Convertir datos reales en plan»).",
       "html": "<button class=\"ds-btn-primary\">Convertir datos reales en plan</button>",
-      "css": ".ds-btn-primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; font-family: inherit; cursor: pointer; } .ds-btn-primary:hover { background: #0a6540; } .ds-btn-primary:focus-visible { outline: 3px solid #0d7a4d; outline-offset: 2px; }"
+      "css": ".ds-btn-primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; font-family: inherit; cursor: pointer; } .ds-btn-primary:hover { background: #0a6540; } .ds-btn-primary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }"
     },
     {
       "name": "Ghost Button",
@@ -93,7 +93,7 @@
       "refersTo": "button-ghost",
       "description": "Acción secundaria con borde: navegación de mes y «+ concepto».",
       "html": "<button class=\"ds-btn-ghost\">+ concepto</button>",
-      "css": ".ds-btn-ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-weight: 600; font-family: inherit; cursor: pointer; } .ds-btn-ghost:focus-visible { outline: 3px solid #7cc7a5; outline-offset: 2px; }"
+      "css": ".ds-btn-ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-weight: 600; font-family: inherit; cursor: pointer; } .ds-btn-ghost:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }"
     },
     {
       "name": "Delete Button",
@@ -101,7 +101,7 @@
       "refersTo": "button-delete",
       "description": "Borrado de concepto o equivalencia: glifo × en terracota, sin fondo ni borde.",
       "html": "<button class=\"ds-btn-delete\" aria-label=\"Borrar\">×</button>",
-      "css": ".ds-btn-delete { background: none; border: 0; color: var(--expense); font-weight: 700; padding: 2px 8px; font-family: inherit; cursor: pointer; } .ds-btn-delete:focus-visible { outline: 3px solid #7cc7a5; outline-offset: 2px; }"
+      "css": ".ds-btn-delete { background: none; border: 0; color: var(--expense); font-weight: 700; padding: 6px 10px; min-height: 32px; font-family: inherit; cursor: pointer; } .ds-btn-delete:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }"
     },
     {
       "name": "Panel Card",
@@ -117,7 +117,7 @@
       "refersTo": "input-text",
       "description": "Importe editable en euros como texto: alineado a la derecha y tabular.",
       "html": "<input class=\"ds-input-amt\" value=\"1.500,00\" aria-label=\"Importe\">",
-      "css": ".ds-input-amt { width: 7.5rem; text-align: right; font-variant-numeric: tabular-nums; font-family: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.35rem 0.5rem; } .ds-input-amt:focus-visible { outline: 3px solid #7cc7a5; outline-offset: 2px; }"
+      "css": ".ds-input-amt { width: 7.5rem; text-align: right; font-variant-numeric: tabular-nums; font-family: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.35rem 0.5rem; } .ds-input-amt:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }"
     },
     {
       "name": "Navigation Tab (active)",
@@ -125,7 +125,7 @@
       "refersTo": "nav-tab-active",
       "description": "Pestaña activa del menú principal: pastilla suave sobre la cabecera.",
       "html": "<button class=\"ds-nav-tab is-active\">Presupuesto</button> <button class=\"ds-nav-tab\">Equivalencias</button>",
-      "css": ".ds-nav-tab { background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; color: var(--muted); font-weight: 600; font-family: inherit; cursor: pointer; } .ds-nav-tab.is-active { background: var(--nav-selected, #e3efe6); color: var(--ink); border-color: var(--line); } .ds-nav-tab:focus-visible { outline: 3px solid #7cc7a5; outline-offset: 2px; }"
+      "css": ".ds-nav-tab { background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; color: var(--muted); font-weight: 600; font-family: inherit; cursor: pointer; } .ds-nav-tab.is-active { background: var(--nav-selected, #e3efe6); color: var(--ink); border-color: var(--line); } .ds-nav-tab:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }"
     },
     {
       "name": "Progress Bar",

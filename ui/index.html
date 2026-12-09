@@ -265,6 +265,11 @@
         await invoke("upsert_budget_item", { month: payload.month, section: payload.section, name: payload.name, amount: payload.amount });
         budgetDirty = false;
         await refreshBudget(true).catch(() => {});
+      } else if (payload.rows) {
+        for (const r of payload.rows) {
+          await invoke("upsert_equivalence", { pattern: r.pattern, conceptName: r.conceptName, section: r.section });
+        }
+        await refreshEquivalences().catch(() => {});
       } else {
         await invoke("upsert_equivalence", { pattern: payload.pattern, conceptName: payload.conceptName, section: payload.section });
         await refreshEquivalences().catch(() => {});
@@ -483,7 +488,7 @@
     add.addEventListener("click", submit);
     const onKey = (e) => {
       if (e.key === "Enter") { e.preventDefault(); submit(); }
-      else if (e.key === "Escape") { row.remove(); }
+      else if (e.key === "Escape") { row.remove(); budgetDirty = false; }
     };
     nameInput.addEventListener("keydown", onKey);
     amountInput.addEventListener("keydown", onKey);
@@ -510,7 +515,7 @@
     const headlineEl = document.getElementById("headline-balance");
     const subEl = document.getElementById("headline-sub");
     if (view.planned_income_cents === 0) {
-      headlineEl.textContent = "Pon tu sueldo para activar los objetivos 50/20/30";
+      headlineEl.textContent = "Pon tu sueldo para activar los objetivos 50/30/20";
       headlineEl.className = "balance num guidance";
       subEl.textContent = "Ingresos reales " + formatCents(realIncome) + " · Gastos reales " + formatCents(realExpense) + " · Plan de ingresos " + formatCents(view.planned_income_cents) + (unassignedTotal > 0 ? " · + Sin asignar: " + formatCents(unassignedTotal) : "");
     } else {
@@ -715,19 +720,26 @@
 
   async function refreshBudget(force = false) {
     const view = await invoke("get_budget", { month: budgetMonth });
-    updateFreshness();
     const signature = JSON.stringify(view);
     if (!force && signature === lastBudgetSig) return;
     if (!force) {
       const panel = document.getElementById("panel-presupuesto");
-      const focusedInside = panel && panel.contains(document.activeElement);
-      if (budgetDirty || focusedInside) return;
+      if (panel && !panel.contains(document.activeElement)) budgetDirty = false;
+      const ae = document.activeElement;
+      const focusedInField = panel && ae && panel.contains(ae) &&
+        (ae.tagName === "INPUT" || ae.tagName === "SELECT" || ae.tagName === "TEXTAREA");
+      if (budgetDirty || focusedInField) return;
     }
     lastBudgetSig = signature;
     renderBudget(view);
+    updateFreshness();
   }
 
-  document.getElementById("panel-presupuesto").addEventListener("input", () => { budgetDirty = true; });
+  const presupuestoPanel = document.getElementById("panel-presupuesto");
+  presupuestoPanel.addEventListener("input", () => { budgetDirty = true; });
+  presupuestoPanel.addEventListener("focusout", (e) => {
+    if (!e.relatedTarget || !presupuestoPanel.contains(e.relatedTarget)) budgetDirty = false;
+  });
 
   const salaryInputEl = document.getElementById("salary-input");
   salaryInputEl.addEventListener("input", () => salaryInputEl.removeAttribute("aria-invalid"));
@@ -826,8 +838,13 @@
       del.type = "button";
       del.setAttribute("aria-label", "Borrar equivalencia " + eq.pattern);
       del.addEventListener("click", async () => {
-        const payload = { type: "equivalence", pattern: eq.pattern, conceptName: eq.concept_name, section: eq.section };
         try {
+          const all = await invoke("list_equivalences");
+          const norm = (s) => s.trim().toLowerCase();
+          const rows = all
+            .filter((r) => r.section === eq.section && norm(r.pattern) === norm(eq.pattern))
+            .map((r) => ({ pattern: r.pattern, conceptName: r.concept_name, section: r.section }));
+          const payload = { type: "equivalence", rows: rows.length ? rows : [{ pattern: eq.pattern, conceptName: eq.concept_name, section: eq.section }] };
           await invoke("delete_equivalence", { pattern: eq.pattern, section: eq.section });
           await refreshEquivalences().catch(() => {});
           showDeleted("Borrado", payload);
