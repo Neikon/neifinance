@@ -4,6 +4,8 @@ description: Libreta de cuentas personal sobria — presupuesto mensual 50/20/30
 colors:
   sage-primary: "#0d7a4d"
   sage-primary-dark: "#35b57c"
+  sage-primary-hover: "#0a6540"
+  sage-primary-hover-dark: "#2a9c6a"
   on-primary: "#ffffff"
   on-primary-dark: "#08130d"
   terracotta-expense: "#b13a24"
@@ -24,6 +26,7 @@ colors:
   selection: "#bfe3d2"
   selection-dark: "#1d5c3e"
   focus-ring: "#7cc7a5"
+  focus-ring-light: "#0d7a4d"
   nav-selected: "#e3efe6"
   nav-selected-dark: "#223129"
 typography:
@@ -61,6 +64,11 @@ spacing:
 components:
   button-primary:
     backgroundColor: "{colors.sage-primary}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.md}"
+    padding: "10px 18px"
+  button-primary-hover:
+    backgroundColor: "{colors.sage-primary-hover}"
     textColor: "{colors.on-primary}"
     rounded: "{rounded.md}"
     padding: "10px 18px"
@@ -192,7 +200,7 @@ Radio generoso y constante: 14px en tarjetas, 10px en botones y navegación, 8px
 
 - **Shape:** radio medio (10px), sin sombra, texto heredado con peso 600–700.
 - **Primary:** fondo salvia, texto blanco (tinta oscura en modo oscuro), padding 10px 18px. Es el botón «Convertir datos reales en plan» y el submit del formulario de movimientos. Debe ser escaso: una sola acción primaria visible por pantalla.
-- **Hover / Focus:** sin estados hover definidos hoy (deuda menor de la crítica); el foco visible es un anillo exterior de 3px en `{colors.focus-ring}` con 2px de desplazamiento, en todo elemento interactivo.
+- **Hover / Focus:** el primario oscurece al pasar el ratón (`{components.button-primary-hover}`, salvia más oscuro en claro y más vivo en oscuro); el fantasma se tiñe con la vía. El foco visible es un anillo exterior de 3px en `{colors.focus-ring}` (oscuro) / `{colors.focus-ring-light}` (claro) con 2px de desplazamiento, en todo elemento interactivo.
 - **Ghost:** superficie con borde de línea, para navegación de mes (+ concepto) y acciones secundarias.
 - **Delete (×):** sin fondo ni borde, glifo en terracota, peso 700; el blanco actual (~24px) es pequeño — objetivo de accesibilidad abierto.
 

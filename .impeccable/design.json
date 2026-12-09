@@ -85,7 +85,7 @@
       "refersTo": "button-primary",
       "description": "La única acción primaria visible por pantalla (p. ej. «Convertir datos reales en plan»).",
       "html": "<button class=\"ds-btn-primary\">Convertir datos reales en plan</button>",
-      "css": ".ds-btn-primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; font-family: inherit; cursor: pointer; } .ds-btn-primary:focus-visible { outline: 3px solid #7cc7a5; outline-offset: 2px; }"
+      "css": ".ds-btn-primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; font-family: inherit; cursor: pointer; } .ds-btn-primary:hover { background: #0a6540; } .ds-btn-primary:focus-visible { outline: 3px solid #0d7a4d; outline-offset: 2px; }"
     },
     {
       "name": "Ghost Button",
