@@ -1,0 +1,116 @@
+# PoC: prueba con Unsloth (y acta de resultados)
+
+Guión para ejecutar a mano la prueba de extremo a extremo: Unsloth (cliente
+MCP) → servidor `neifinance-mcp` dentro del sandbox Flatpak → misma DB que
+ve la app. Rellenar la tabla de resultados al terminar.
+
+## 1. Configuración del servidor MCP en Unsloth
+
+Servidor stdio (transporte por stdin/stdout, sin puerto ni red).
+
+Forma argv (preferida si la UI pide comando + argumentos, o un array):
+
+```json
+["flatpak", "run", "--command=neifinance-mcp", "io.github.Neikon.NeiFinance"]
+```
+
+Forma cadena de comando (si la UI pide un solo campo de texto):
+
+```
+flatpak run --command=neifinance-mcp io.github.Neikon.NeiFinance
+```
+
+Fallback de depuración (binario directo en el host, sin sandbox):
+
+```
+target/release/neifinance-mcp
+```
+
+> ⚠️ Con el fallback la DB es la del host, **no** la del sandbox: la app
+> no verá esos movimientos salvo que `NEIFINANCE_DB` apunte al fichero
+> del sandbox
+> (`~/.var/app/io.github.Neikon.NeiFinance/data/neifinance/neifinance.db`).
+> Usar solo para diagnosticar si el fallo es del servidor o del sandbox.
+
+Si Unsloth pide nombre para el servidor, usar `neifinance`.
+
+## 2. Comprobaciones previas (2 min)
+
+1. La app está instalada como Flatpak de usuario:
+
+   ```bash
+   flatpak list --app | grep -i neifinance
+   ```
+
+2. Abrir la app una vez y dejarla abierta para observar el paso 2:
+
+   ```bash
+   flatpak run io.github.Neikon.NeiFinance
+   ```
+
+3. Saludad del servidor en crudo (opcional; hacerla solo si Unsloth no
+   conecta). El smoke exige una DB del sandbox vacía, así que primero
+   apartar la actual y restaurarla después:
+
+   ```bash
+   mv ~/.var/app/io.github.Neikon.NeiFinance/data/neifinance/neifinance.db \
+      ~/.var/app/io.github.Neikon.NeiFinance/data/neifinance/neifinance.db.bak
+   NEIFINANCE_MCP_CMD='flatpak run --command=neifinance-mcp io.github.Neikon.NeiFinance' \
+   NEIFINANCE_MCP_USE_DEFAULT_DB=1 bash scripts/mcp-smoke.sh
+   # Esperado: SMOKE OK. Restaurar la DB original al terminar:
+   mv ~/.var/app/io.github.Neikon.NeiFinance/data/neifinance/neifinance.db.bak \
+      ~/.var/app/io.github.Neikon.NeiFinance/data/neifinance/neifinance.db
+   ```
+
+   Si omites el apartado, el smoke puede fallar por conteos de dedupe
+   (la DB ya contiene una fila de prueba previa), no por el servidor.
+
+## 3. Prompts de prueba (en orden)
+
+1. «Usa la herramienta `ping` y dime qué responde.»
+   Esperado: responde `pong`.
+2. «Añade un gasto de 12,50 € en Comida hoy, nota Supermercado.»
+   Esperado: la app muestra el movimiento al pulsar *Actualizar*.
+3. «¿Cuánto he gastado en total? Usa `get_summary`.»
+   Esperado: `1250` céntimos = 12,50 €.
+
+## 4. Resultados
+
+| Paso | Esperado | Resultado (OK/FALLO) | Qué respondió/observaste |
+| --- | --- | --- | --- |
+| Conexión al servidor MCP | Unsloth descubre las 4 herramientas | | |
+| 1. `ping` | `pong` | | |
+| 2. Alta de gasto 12,50 € | Movimiento visible tras *Actualizar* | | |
+| 3. `get_summary` | 1250 céntimos = 12,50 € | | |
+
+Veredicto: ☐ PoC OK · ☐ Falla el servidor · ☐ Falla Flatpak ·
+☐ Falla cliente/modelo (Unsloth)
+
+## 5. Clasificar un fallo
+
+- **Servidor MCP**: reproducir sin Unsloth con el smoke del paso 2.3
+  (mismo comando, con la DB apartada). Si el smoke pasa, el servidor
+  está bien y el fallo está en otra capa.
+- **Flatpak/sandbox**: comprobar la DB del sandbox directamente:
+
+  ```bash
+  sqlite3 ~/.var/app/io.github.Neikon.NeiFinance/data/neifinance/neifinance.db \
+    'SELECT date, kind, amount_cents, category, note, source FROM transactions;'
+  ```
+
+  Debe aparecer la fila de Supermercado con `amount_cents = 1250`. Si
+  está en la DB pero no en la app, cerrar y reabrir la app / pulsar
+  *Actualizar*; si ni siquiera está en la DB, el servidor no escribió
+  en el sandbox (revisar qué comando/DB usó Unsloth).
+- **Cliente/modelo (Unsloth)**: herramientas no descubiertas, o
+  descubiertas pero el modelo nunca las invoca (responde de memoria).
+  Antes de tocar código, probar OpenCode como cliente MCP con el mismo
+  comando y los mismos prompts; si funciona ahí, el problema es de
+  Unsloth/modelo, no de NeiFinance.
+
+## 6. Reglas de la casa
+
+- No borrar datos de prueba más allá del apartado/restauración del
+  paso 2.3.
+- No commitear la DB del sandbox ni ningún fichero de
+  `~/.var/app/io.github.Neikon.NeiFinance/`.
