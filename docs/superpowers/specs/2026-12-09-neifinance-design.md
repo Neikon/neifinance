@@ -1,5 +1,9 @@
 # NeiFinance — Diseño (spec)
 
+> **Superada por decisión Tauri 2026-12-09:** ver plan PoC
+> `.superpowers/sdd/2026-12-09-neifinance-poc-tauri-mcp/` — la dirección
+> vigente es Tauri + MCP sobre SQLite, no la web estática descrita abajo.
+
 > Estado: **pendiente de aprobación del mockup** ([`mockup.html`](/home/neikon/Proyectos/neifinance/mockup.html)).
 > Nada de esto es código de la app todavía.
 
