@@ -16,6 +16,23 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   máquina del autor; el bundle es `neifinance.flatpak` (gitignorado, se
   regenera con `packaging/build-flatpak.sh`).
 
+## Memoria del proyecto (codebase-memory)
+
+El repo está indexado en codebase-memory (proyecto
+`var-home-neikon-Proyectos-neifinance`) y el índice persiste **en el repo**:
+`.codebase-memory/graph.db.zst` (commiteado; no borrar). Ahí viven el grafo
+del código y 6 ADR (solo-Tauri, MCP stdio, SQLite+céntimos+huella,
+devcontainer Podman, UI sin rastro web, alcance PoC/subagentes).
+
+- Antes de explorar estructura o responder «por qué»: `index_status` +
+  `manage_adr(mode="outline")`; para símbolos, `search_graph`/`trace_path`.
+- Tras cambios estructurales relevantes: re-indexar con persistencia
+  (`index_repository` con `persistence: true`) y commitear el `.zst`
+  actualizado en el mismo commit.
+- Este `AGENTS.md` sigue siendo la fuente portable de reglas; el ADR es el
+  registro de decisiones ligado al grafo. Si difieren, gana el código y se
+  corrigen ambos.
+
 ## Qué es / arquitectura
 
 **Solo Tauri + Flatpak + MCP. No hay versión web** (decisión del autor,
