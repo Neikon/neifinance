@@ -17,6 +17,11 @@ el código, gana el código — y corrige este fichero en el mismo commit.
 - La app Flatpak `io.github.Neikon.NeiFinance` está instalada (`--user`) en la
   máquina del autor; el bundle es `neifinance.flatpak` (gitignorado, se
   regenera con `packaging/build-flatpak.sh`).
+- **Presupuesto implementado en la rama `presupuesto` (pendiente de merge):**
+  pestañas Presupuesto/Equivalencias/Movimientos, plan mensual con copia al
+  escribir un mes nuevo, objetivos 50/30/20, equivalencias y «Sin asignar»
+  asignable; 14 herramientas MCP (ver contrato abajo). Verificado en vivo
+  contra el Flatpak instalado (captura y limpieza de marcadores, 2026-12-09).
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -108,6 +113,16 @@ Transporte stdio. Comando vía Flatpak:
 | `add_transaction` | `{date: "YYYY-MM-DD", kind: "income\|expense", amount: "12,50", category, note?}` | JSON `{"id": "...", "inserted": true\|false}` (`false` = duplicado por huella) |
 | `list_transactions` | `{limit?=20}` | JSON array de movimientos |
 | `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` |
+| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents), `buckets[]` 50/30/20 (target/consumed_pct/remaining_cents), `unassigned[]` |
+| `set_salary` | `{month, amount}` | `{"ok":true}` |
+| `upsert_budget_item` | `{month, section: "income_extra\|needs\|wants\|savings", name, amount}` | `{"ok":true}` |
+| `delete_budget_item` | `{month, section, name}` | `{"ok":true}` |
+| `apply_actuals_to_plan` | `{month}` | `{"ok":true, "updated_items": N, "salary_updated": bool, "unassigned_groups": N}` |
+| `list_equivalences` | — | JSON array de equivalencias (pattern/concept_name/section) |
+| `upsert_equivalence` | `{pattern, concept_name, section}` | `{"ok":true}` |
+| `delete_equivalence` | `{pattern, section}` | `{"ok":true}` |
+| `list_unassigned` | `{month?}` (defecto: mes actual) | JSON array de grupos sin asignar del mes |
+| `assign_unassigned` | `{month, from_category, concept_name, section}` | `{"ok":true, "retagged": N, "merged": N, "created_item": bool}` (solo ese mes; crea concepto y equivalencia) |
 
 API pública de core (consumir tal cual, no renombrar):
 `parse_amount_to_cents(&str)`, `db_path()`, `open_db(&Path)`,
@@ -146,7 +161,7 @@ Notas de entorno:
 - `scripts/in-dev.sh` usa `podman run --userns=keep-id` con
   `CARGO_HOME=/work/.cargo-home` sobre el workspace montado. La imagen
   (`neifinance-dev`, 3 GB) se construye una vez: `podman build -t neifinance-dev .devcontainer`.
-- `scripts/mcp-smoke.sh` asserta de verdad (4 herramientas exactas, `pong`
+- `scripts/mcp-smoke.sh` asserta de verdad (14 herramientas exactas, `pong`
   ligado a su respuesta, mismo id en dedupe, importes inválidos sin escribir).
   Si lo tocas, mantén las aserciones ligadas a los `id` de respuesta.
 - rmcp despacha peticiones en sesión en concurrencia: respuestas pueden
@@ -175,8 +190,8 @@ categoría vacía y año `0000` rechazados, validación antes de abrir la DB
 de miles (`1.234,56`), tipos serde en core sin espejos en Tauri, schemas
 generados fuera de git, CSP mínima, icono en `scalable/apps/`, imagen
 pinneada por digest, artefactos web movidos a `docs/history/`. Tests:
-8 en core + contrato MCP (`crates/neifinance-mcp/tests/contract.rs`) +
-`node --test tests/` para la UI.
+27 en core (incl. presupuesto/equivalencias) + contrato MCP
+(`crates/neifinance-mcp/tests/contract.rs`) + `node --test tests/` para la UI.
 
 Lo que queda, asumido:
 

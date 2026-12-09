@@ -135,3 +135,22 @@ Veredicto: ☑ PoC OK (aceptada por el autor, 2026-12-09) · ☐ Falla el servid
   paso 2.3.
 - No commitear la DB del sandbox ni ningún fichero de
   `~/.var/app/io.github.Neikon.NeiFinance/`.
+
+## 7. Flujo presupuesto (desde la rama `presupuesto`)
+
+El servidor MCP expone 14 herramientas: las 4 de la PoC (`ping`,
+`add_transaction`, `list_transactions`, `get_summary`) más `get_budget`,
+`set_salary`, `upsert_budget_item`, `delete_budget_item`,
+`apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
+`delete_equivalence`, `list_unassigned` y `assign_unassigned`.
+
+Flujo típico con un extracto: el agente da de alta los movimientos con
+`add_transaction` (la categoría = texto del extracto, p. ej. `SEGCAIXA`);
+`list_unassigned`/`get_budget` muestran lo que no casa con ningún concepto
+del plan; `assign_unassigned(month, from_category, concept_name, section)`
+re-etiqueta esos movimientos **solo en ese mes**, crea el concepto en el plan
+si falta (cantidad inicial = total real asignado) y guarda la equivalencia
+texto→concepto para la próxima vez. `upsert_equivalence` mantiene esa tabla
+a mano si hace falta, y `apply_actuals_to_plan(month)` fija cada cantidad
+planificada a su total real del mes (botón «Convertir datos reales en
+plan» en la pestaña Presupuesto).

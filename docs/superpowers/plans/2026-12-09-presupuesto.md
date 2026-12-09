@@ -49,10 +49,10 @@
   - `pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>` — valida formato `YYYY-MM` (mes 01–12); resuelve plan efectivo sin escribir; match real por `normalize(category)` + kind coherente con la sección; objetivo = `planned_income * pct / 100` entero; `consumed_pct = real*100/target` (0 si target 0); `remaining = target - real`.
   - `pub fn current_month(conn: &Connection) -> Result<String, String>` (`strftime('%Y-%m','now')`).
 
-- [ ] **Step 1: Tests que fallan** — (a) vista vacía: todo a 0, buckets con target 0, y `budget_months`/`budget_items` siguen vacías tras leer; (b) copia: mes 2026-12 con sueldo 180000 e item needs/Alquiler 75000 → vista 2027-01 muestra lo mismo sin crear fila de 2027-01; (c) match real: txs income «Sueldo» 180000, expense «Alquiler» 75000, expense «Comida» sin concepto → items/servicios: sueldo real 180000, Alquiler real 75000, Comida en unassigned; (d) objetivos: ingresos plan 225000 → targets 112500/67500/45000, % y remaining correctos; (e) kind incoherente (income con categoría «Alquiler») cae en Sin asignar, no en el concepto.
-- [ ] **Step 2: Run → FAIL.** `./scripts/in-dev.sh 'cargo test -p neifinance-core'`
-- [ ] **Step 3: Implementar** esquema + `budget_view` + `current_month` (matching en Rust sobre las filas del mes; los totales reales salen de `transactions`).
-- [ ] **Step 4: Run → PASS.** Commit: `feat(presupuesto): core budget schema and pure budget view`
+- [x] **Step 1: Tests que fallan** — (a) vista vacía: todo a 0, buckets con target 0, y `budget_months`/`budget_items` siguen vacías tras leer; (b) copia: mes 2026-12 con sueldo 180000 e item needs/Alquiler 75000 → vista 2027-01 muestra lo mismo sin crear fila de 2027-01; (c) match real: txs income «Sueldo» 180000, expense «Alquiler» 75000, expense «Comida» sin concepto → items/servicios: sueldo real 180000, Alquiler real 75000, Comida en unassigned; (d) objetivos: ingresos plan 225000 → targets 112500/67500/45000, % y remaining correctos; (e) kind incoherente (income con categoría «Alquiler») cae en Sin asignar, no en el concepto.
+- [x] **Step 2: Run → FAIL.** `./scripts/in-dev.sh 'cargo test -p neifinance-core'`
+- [x] **Step 3: Implementar** esquema + `budget_view` + `current_month` (matching en Rust sobre las filas del mes; los totales reales salen de `transactions`).
+- [x] **Step 4: Run → PASS.** Commit: `feat(presupuesto): core budget schema and pure budget view`
 
 ### Task 2: Core — mutaciones de presupuesto y equivalencias
 
@@ -73,9 +73,9 @@
   - `pub struct AssignSummary { retagged: usize, merged: usize, created_item: bool }`
     `pub fn assign_unassigned(conn, month, from_category, concept_name, section) -> Result<AssignSummary, String>` — ámbito solo `month`; actualiza `category` de los movimientos de ese mes con esa categoría+kind coherente, recalcula `id`/`fingerprint` (con sonda legada vía `existing_id`), colisión → borra la reetiquetada y cuenta `merged`; crea item en el plan del mes si falta (planned = total real asignado); guarda equivalencia patrón=`from_category` (texto tal cual) → concepto/sección, idempotente.
 
-- [ ] **Step 1: Tests que fallan** — set_salary/upsert/delete persisten y `ensure_month` copia del anterior solo al escribir; upsert rechaza nombre duplicado entre secciones y nombre `sueldo`; apply_actuals fija planned=real y salary, y no inventa items en mes vacío; equivalencias upsert/delete idempotentes y patrón vacío rechazado; assign: retag solo del mes dado (otro mes intacto), huella recalculada (reimportar lo mismo deduplica), colisión fusiona sin perder el total, item creado con planned=real, equivalencia guardada.
-- [ ] **Step 2: Run → FAIL.** **Step 3: Implementar.** **Step 4: Run → PASS.**
-- [ ] **Step 5: Commit:** `feat(presupuesto): core budget mutations, equivalences, assign and apply-actuals`
+- [x] **Step 1: Tests que fallan** — set_salary/upsert/delete persisten y `ensure_month` copia del anterior solo al escribir; upsert rechaza nombre duplicado entre secciones y nombre `sueldo`; apply_actuals fija planned=real y salary, y no inventa items en mes vacío; equivalencias upsert/delete idempotentes y patrón vacío rechazado; assign: retag solo del mes dado (otro mes intacto), huella recalculada (reimportar lo mismo deduplica), colisión fusiona sin perder el total, item creado con planned=real, equivalencia guardada.
+- [x] **Step 2: Run → FAIL.** **Step 3: Implementar.** **Step 4: Run → PASS.**
+- [x] **Step 5: Commit:** `feat(presupuesto): core budget mutations, equivalences, assign and apply-actuals`
 
 ### Task 3: MCP — herramientas de presupuesto (14 en total)
 
@@ -88,9 +88,9 @@
 - Consumes: Tasks 1–2 (core tal cual).
 - Produces herramientas (nombres exactos): `get_budget{month?}`, `set_salary{month, amount}`, `upsert_budget_item{month, section, name, amount}`, `delete_budget_item{month, section, name}`, `apply_actuals_to_plan{month}`, `list_equivalences{}`, `upsert_equivalence{pattern, concept_name, section}`, `delete_equivalence{pattern, section}`, `list_unassigned{month?}`, `assign_unassigned{month, from_category, concept_name, section}`. Mes por defecto: `current_month` del core. Errores como hasta ahora: `isError` + texto, nada escrito si la validación falla (pre-validar con core).
 
-- [ ] **Step 1: Extender el test de contrato** — lista exacta de 14 herramientas (como conjunto); escenario: set_salary 1800 `2026-12`, upsert needs Alquiler 750, add_transaction expense Alquiler, get_budget refleja plan/real/objetivos, add_transaction con categoría SEGCAIXA → list_unassigned lo muestra → assign_unassigned crea item+equivalencia → get_budget ya lo cuenta en Necesidades; apply_actuals_to_plan fija planned a real.
-- [ ] **Step 2: Run → FAIL.** **Step 3: Implementar las 10 herramientas y actualizar el conteo del smoke a 14.** **Step 4: Run → PASS** (`cargo test -p neifinance-mcp` + `bash scripts/mcp-smoke.sh` OK).
-- [ ] **Step 5: Commit:** `feat(presupuesto): MCP budget and equivalence tools`
+- [x] **Step 1: Extender el test de contrato** — lista exacta de 14 herramientas (como conjunto); escenario: set_salary 1800 `2026-12`, upsert needs Alquiler 750, add_transaction expense Alquiler, get_budget refleja plan/real/objetivos, add_transaction con categoría SEGCAIXA → list_unassigned lo muestra → assign_unassigned crea item+equivalencia → get_budget ya lo cuenta en Necesidades; apply_actuals_to_plan fija planned a real.
+- [x] **Step 2: Run → FAIL.** **Step 3: Implementar las 10 herramientas y actualizar el conteo del smoke a 14.** **Step 4: Run → PASS** (`cargo test -p neifinance-mcp` + `bash scripts/mcp-smoke.sh` OK).
+- [x] **Step 5: Commit:** `feat(presupuesto): MCP budget and equivalence tools`
 
 ### Task 4: Tauri + UI — shell por pestañas y pantalla Presupuesto (layout B)
 
@@ -108,9 +108,9 @@
   - Panel «Sin asignar» bajo las tarjetas: grupos categoría/kind/total/count con acción Asignar (selector de concepto existente o nuevo nombre + sección) que llama a `assign_unassigned`.
   - Polling 2 s + foco solo con la pestaña Presupuesto activa, repintando solo si cambia la firma de la vista.
 
-- [ ] **Step 1: Test de contrato HTML/JS mínimo** — extender `tests/ui.test.mjs` con: existen los ids de la shell (`tab-presupuesto`, `tab-equivalencias`, `tab-movimientos`) y el handler de presupuesto referencia `get_budget`/`apply_actuals_to_plan` (presencia literal, sin ejecutar DOM).
-- [ ] **Step 2: Run → FAIL** (node). **Step 3: Implementar comandos + UI.** **Step 4:** `cargo build` en contenedor OK + `node --test tests/` PASS.
-- [ ] **Step 5: Commit:** `feat(presupuesto): tauri commands and budget tab UI (layout B)`
+- [x] **Step 1: Test de contrato HTML/JS mínimo** — extender `tests/ui.test.mjs` con: existen los ids de la shell (`tab-presupuesto`, `tab-equivalencias`, `tab-movimientos`) y el handler de presupuesto referencia `get_budget`/`apply_actuals_to_plan` (presencia literal, sin ejecutar DOM).
+- [x] **Step 2: Run → FAIL** (node). **Step 3: Implementar comandos + UI.** **Step 4:** `cargo build` en contenedor OK + `node --test tests/` PASS.
+- [x] **Step 5: Commit:** `feat(presupuesto): tauri commands and budget tab UI (layout B)`
 
 ### Task 5: UI — pestaña Equivalencias + cierre de la shell
 
@@ -121,8 +121,8 @@
 - Consumes: Task 4 (shell, comandos `list/upsert/delete_equivalence`).
 - Produces: pestaña Equivalencias con tabla (patrón → concepto · sección), alta inline (texto del extracto, concepto, sección) y borrado; nota «el agente mantiene esta tabla vía MCP; los cambios se aplican al asignar/importar». Movimientos conserva comportamiento actual (lista, alta, polling).
 
-- [ ] **Step 1: Test node** — ids de equivalencias presentes en el HTML. **Step 2: Run → FAIL.** **Step 3: Implementar.** **Step 4: PASS** (node + build contenedor).
-- [ ] **Step 5: Commit:** `feat(presupuesto): equivalences tab UI`
+- [x] **Step 1: Test node** — ids de equivalencias presentes en el HTML. **Step 2: Run → FAIL.** **Step 3: Implementar.** **Step 4: PASS** (node + build contenedor).
+- [x] **Step 5: Commit:** `feat(presupuesto): equivalences tab UI`
 
 ### Task 6: Verificación en vivo, Flatpak, docs y subida
 
@@ -130,10 +130,10 @@
 - Modify: `AGENTS.md` (contrato MCP ampliado, comandos), `docs/poc-unsloth-test.md` (nota del nuevo flujo de presupuesto), este plan (marcar casillas).
 - Re-generar: `neifinance.flatpak` (gitignorado), `.codebase-memory/graph.db.zst` (re-indexar con persistencia).
 
-- [ ] **Step 1:** Suite completa: `./scripts/in-dev.sh 'cargo test --workspace'` + `node --test tests/` + `bash scripts/mcp-smoke.sh` (el smoke sigue pasando con 14 herramientas: si asserta lista exacta de 4, actualizarlo a conjunto esperado nuevo).
-- [ ] **Step 2:** `cargo build --release` en contenedor → `./packaging/build-flatpak.sh` → `flatpak install --user --reinstall`.
-- [ ] **Step 3: Verificación en vivo con limpieza:** lanzar la app con `timeout`, alta manual por MCP de un par de movimientos + equivalencia, captura con `spectacle` comprobando tarjetas B, Sin asignar vacío tras asignar, `apply_actuals_to_plan` por botón; **cerrar la app por PID y comprobar con `pgrep` que no queda ninguna ventana**; borrar filas de prueba de la DB del sandbox.
-- [ ] **Step 4:** Re-indexar codebase-memory con persistencia; commit(s) docs/artefacto; `git push` de la rama `presupuesto` y PR contra `poc-tauri-mcp`.
+- [x] **Step 1:** Suite completa: `./scripts/in-dev.sh 'cargo test --workspace'` + `node --test tests/` + `bash scripts/mcp-smoke.sh` (el smoke sigue pasando con 14 herramientas: si asserta lista exacta de 4, actualizarlo a conjunto esperado nuevo).
+- [x] **Step 2:** `cargo build --release` en contenedor → `./packaging/build-flatpak.sh` → `flatpak install --user --reinstall`.
+- [x] **Step 3: Verificación en vivo con limpieza:** lanzar la app con `timeout`, alta manual por MCP de un par de movimientos + equivalencia, captura con `spectacle` comprobando tarjetas B, Sin asignar vacío tras asignar, `apply_actuals_to_plan` por botón; **cerrar la app por PID y comprobar con `pgrep` que no queda ninguna ventana**; borrar filas de prueba de la DB del sandbox.
+- [ ] **Step 4:** Re-indexar codebase-memory con persistencia; commit(s) docs/artefacto; `git push` de la rama `presupuesto` y PR contra `poc-tauri-mcp`. (Lo ejecuta el controlador tras Task 6.)
 
 ## Self-review (spec ↔ plan)
 
