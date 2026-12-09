@@ -1,6 +1,6 @@
 //! NeiFinance core: SQLite storage, euro-text -> cents, fingerprint dedupe.
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
@@ -25,7 +25,7 @@ pub enum AddOutcome {
     Duplicate(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tx {
     pub id: String,
     pub date: String,
@@ -34,6 +34,14 @@ pub struct Tx {
     pub category: String,
     pub note: String,
     pub source: String,
+}
+
+/// A deleted transaction plus its original `created_at`, so undo can
+/// re-insert the exact row (id, source and creation time preserved).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct DeletedTx {
+    pub tx: Tx,
+    pub created_at: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -141,6 +149,23 @@ pub fn open_db(path: &Path) -> Result<Connection, String> {
              note TEXT NOT NULL DEFAULT '', \
              source TEXT NOT NULL, \
              created_at TEXT NOT NULL)",
+    )
+    .map_err(|e| e.to_string())?;
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS budget_months(\
+             month TEXT PRIMARY KEY, \
+             salary_cents INTEGER NOT NULL DEFAULT 0); \
+         CREATE TABLE IF NOT EXISTS budget_items(\
+             id TEXT PRIMARY KEY, \
+             month TEXT NOT NULL, \
+             section TEXT NOT NULL, \
+             name TEXT NOT NULL, \
+             planned_cents INTEGER NOT NULL CHECK(planned_cents>0)); \
+         CREATE TABLE IF NOT EXISTS equivalences(\
+             id TEXT PRIMARY KEY, \
+             pattern TEXT NOT NULL, \
+             concept_name TEXT NOT NULL, \
+             section TEXT NOT NULL)",
     )
     .map_err(|e| e.to_string())?;
     Ok(conn)
@@ -263,6 +288,128 @@ pub fn add_transaction(conn: &Connection, tx: &NewTx, source: &str) -> Result<Ad
     }
 }
 
+/// Replaces the transaction `id` with `tx` (validated first). The id is the
+/// fingerprint, so it changes with the content; `created_at` and `source`
+/// are preserved. Fails with no write when the new fingerprint collides
+/// with a different existing row (current or legacy fingerprint).
+pub fn update_transaction(conn: &Connection, id: &str, tx: &NewTx) -> Result<Tx, String> {
+    let amount_cents = validate_new_tx(tx)?;
+    if id.trim().is_empty() {
+        return Err("transaction id must not be empty".into());
+    }
+    let new_id = fingerprint(&tx.date, &tx.kind, amount_cents, &tx.category, &tx.note);
+    let write = begin_write_tx(conn)?;
+    let source: String = write
+        .query_row("SELECT source FROM transactions WHERE id = ?1", params![id], |r| r.get(0))
+        .optional()
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("transaction not found: {id}"))?;
+    if new_id != id {
+        if let Some(existing) = existing_id(&write, &new_id)? {
+            if existing != id {
+                return Err("the updated transaction would duplicate an existing one".into());
+            }
+        }
+        let legacy = legacy_fingerprint(&tx.date, &tx.kind, amount_cents, &tx.category, &tx.note);
+        if legacy != new_id {
+            if let Some(existing) = existing_id(&write, &legacy)? {
+                if existing != id {
+                    return Err("the updated transaction would duplicate an existing one".into());
+                }
+            }
+        }
+    }
+    write
+        .execute(
+            "UPDATE transactions SET id = ?1, fingerprint = ?1, date = ?2, type = ?3, \
+             amount_cents = ?4, category = ?5, note = ?6 WHERE id = ?7",
+            params![new_id, tx.date, tx.kind, amount_cents, tx.category, tx.note, id],
+        )
+        .map_err(|e| e.to_string())?;
+    write.commit().map_err(|e| e.to_string())?;
+    Ok(Tx {
+        id: new_id,
+        date: tx.date.clone(),
+        kind: tx.kind.clone(),
+        amount_cents,
+        category: tx.category.clone(),
+        note: tx.note.clone(),
+        source,
+    })
+}
+
+/// Deletes the transaction `id` and returns it (with `created_at`) so the
+/// caller can restore it exactly via `restore_transaction`.
+pub fn delete_transaction(conn: &Connection, id: &str) -> Result<DeletedTx, String> {
+    if id.trim().is_empty() {
+        return Err("transaction id must not be empty".into());
+    }
+    let write = begin_write_tx(conn)?;
+    let row: Option<(String, String, String, i64, String, String, String, String)> = write
+        .query_row(
+            "SELECT id, date, type, amount_cents, category, note, source, created_at \
+             FROM transactions WHERE id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    let (tid, date, kind, amount_cents, category, note, source, created_at) =
+        row.ok_or_else(|| format!("transaction not found: {id}"))?;
+    write
+        .execute("DELETE FROM transactions WHERE id = ?1", params![tid])
+        .map_err(|e| e.to_string())?;
+    write.commit().map_err(|e| e.to_string())?;
+    Ok(DeletedTx {
+        tx: Tx { id: tid, date, kind, amount_cents, category, note, source },
+        created_at,
+    })
+}
+
+/// Re-inserts a previously deleted transaction with its original id,
+/// fingerprint, `created_at` and `source`. Fails when that transaction
+/// already exists (already restored, or a colliding row is present).
+pub fn restore_transaction(conn: &Connection, deleted: &DeletedTx) -> Result<(), String> {
+    let tx = &deleted.tx;
+    if tx.id.trim().is_empty() {
+        return Err("transaction id must not be empty".into());
+    }
+    if deleted.created_at.trim().is_empty() {
+        return Err("created_at must not be empty".into());
+    }
+    validate_date(&tx.date)?;
+    if tx.kind != "income" && tx.kind != "expense" {
+        return Err(format!("invalid kind (expected income|expense): {}", tx.kind));
+    }
+    if tx.category.trim().is_empty() {
+        return Err("category must not be empty".into());
+    }
+    if tx.amount_cents <= 0 {
+        return Err("amount_cents must be positive".into());
+    }
+    if tx.source.trim().is_empty() {
+        return Err("source must not be empty".into());
+    }
+    // The id IS the fingerprint: a forged payload whose id does not match
+    // its recomputed fingerprint is rejected before anything is written.
+    let recomputed = fingerprint(&tx.date, &tx.kind, tx.amount_cents, &tx.category, &tx.note);
+    if recomputed != tx.id {
+        return Err("transaction id does not match its fingerprint".into());
+    }
+    let write = begin_write_tx(conn)?;
+    if existing_id(&write, &recomputed)?.is_some() {
+        return Err("transaction already exists (already restored?)".into());
+    }
+    write
+        .execute(
+            "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at) \
+             VALUES (?1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![tx.id, tx.date, tx.kind, tx.amount_cents, tx.category, tx.note, tx.source, deleted.created_at],
+        )
+        .map_err(|e| e.to_string())?;
+    write.commit().map_err(|e| e.to_string())
+}
+
 pub fn list_transactions(conn: &Connection, limit: i64) -> Result<Vec<Tx>, String> {
     let limit = limit.clamp(0, 1000);
     let mut stmt = conn
@@ -308,6 +455,729 @@ pub fn summary(conn: &Connection) -> Result<Summary, String> {
         },
     )
     .map_err(|e| e.to_string())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct BudgetItemView {
+    pub section: String,
+    pub name: String,
+    pub planned_cents: i64,
+    pub real_cents: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct BucketView {
+    pub section: String,
+    pub target_cents: i64,
+    pub planned_cents: i64,
+    pub real_cents: i64,
+    pub consumed_pct: i64,
+    pub remaining_cents: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct UnassignedGroup {
+    pub category: String,
+    pub kind: String,
+    pub total_cents: i64,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct BudgetView {
+    pub month: String,
+    pub salary_planned_cents: i64,
+    pub salary_real_cents: i64,
+    pub planned_income_cents: i64,
+    pub items: Vec<BudgetItemView>,
+    pub buckets: Vec<BucketView>,
+    pub unassigned: Vec<UnassignedGroup>,
+}
+
+/// Reusable pre-validation (e.g. before opening the DB): YYYY-MM, month 01-12.
+pub fn validate_budget_month(month: &str) -> Result<(), String> {
+    let b = month.as_bytes();
+    let digits = |r: std::ops::Range<usize>| {
+        b.get(r).is_some_and(|d| d.iter().all(|c| c.is_ascii_digit()))
+    };
+    if b.len() != 7 || b[4] != b'-' || !digits(0..4) || !digits(5..7) {
+        return Err(format!("invalid month (expected YYYY-MM): {month}"));
+    }
+    let year: i64 = month[0..4].parse().map_err(|_| format!("invalid month: {month}"))?;
+    let mon: u32 = month[5..7].parse().map_err(|_| format!("invalid month: {month}"))?;
+    if year == 0 || !(1..=12).contains(&mon) {
+        return Err(format!("invalid month: {month}"));
+    }
+    Ok(())
+}
+
+pub fn current_month(conn: &Connection) -> Result<String, String> {
+    conn.query_row("SELECT strftime('%Y-%m','now')", [], |r| r.get(0))
+        .map_err(|e| e.to_string())
+}
+
+/// Pure read: resolves the effective plan for `month` in memory (copying the
+/// nearest stored month < `month` when the month itself has no row) and never
+/// writes. Real totals match by normalized category + section-coherent kind.
+pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String> {
+    validate_budget_month(month)?;
+
+    // Effective plan month: the month itself, else nearest stored month before it.
+    let effective: Option<(String, i64)> = conn
+        .query_row(
+            "SELECT month, salary_cents FROM budget_months WHERE month = ?1",
+            params![month],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    let (salary_planned_cents, plan_month) = match effective {
+        Some((m, s)) => (s, Some(m)),
+        None => conn
+            .query_row(
+                "SELECT month, salary_cents FROM budget_months WHERE month < ?1 \
+                 ORDER BY month DESC LIMIT 1",
+                params![month],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?
+            .map(|(m, s)| (s, Some(m)))
+            .unwrap_or((0, None)),
+    };
+
+    let mut items: Vec<BudgetItemView> = Vec::new();
+    if let Some(plan_month) = &plan_month {
+        let mut stmt = conn
+            .prepare(
+                "SELECT section, name, planned_cents FROM budget_items \
+                 WHERE month = ?1 ORDER BY rowid ASC",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![plan_month], |r| {
+                Ok(BudgetItemView {
+                    section: r.get(0)?,
+                    name: r.get(1)?,
+                    planned_cents: r.get(2)?,
+                    real_cents: 0,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            items.push(row.map_err(|e| e.to_string())?);
+        }
+    }
+
+    let planned_income_cents: i64 = items
+        .iter()
+        .filter(|i| i.section == "income_extra")
+        .fold(salary_planned_cents, |acc, i| acc.saturating_add(i.planned_cents));
+
+    let coherent_kind = |section: &str| match section {
+        "income_extra" => Some("income"),
+        "needs" | "wants" | "savings" => Some("expense"),
+        _ => None,
+    };
+
+    let mut salary_real_cents: i64 = 0;
+    let mut unassigned: Vec<UnassignedGroup> = Vec::new();
+    let mut stmt = conn
+        .prepare(
+            "SELECT type, amount_cents, category FROM transactions \
+             WHERE substr(date, 1, 7) = ?1 ORDER BY date ASC, created_at ASC, rowid ASC",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![month], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
+        })
+        .map_err(|e| e.to_string())?;
+    for row in rows {
+        let (kind, amount_cents, category) = row.map_err(|e| e.to_string())?;
+        let norm = normalize(&category);
+        if kind == "income" && norm == "sueldo" {
+            salary_real_cents = salary_real_cents.saturating_add(amount_cents);
+            continue;
+        }
+        match items
+            .iter_mut()
+            .find(|i| normalize(&i.name) == norm && coherent_kind(&i.section) == Some(kind.as_str()))
+        {
+            Some(item) => item.real_cents = item.real_cents.saturating_add(amount_cents),
+            None => match unassigned
+                .iter_mut()
+                .find(|g| normalize(&g.category) == norm && g.kind == kind)
+            {
+                Some(g) => {
+                    g.total_cents = g.total_cents.saturating_add(amount_cents);
+                    g.count += 1;
+                }
+                None => unassigned.push(UnassignedGroup {
+                    category,
+                    kind,
+                    total_cents: amount_cents,
+                    count: 1,
+                }),
+            },
+        }
+    }
+
+    let buckets = [("needs", 50i128), ("wants", 30i128), ("savings", 20i128)]
+        .iter()
+        .map(|(section, pct)| {
+            let target_cents = (planned_income_cents as i128 * pct / 100) as i64;
+            let planned_cents: i64 = items
+                .iter()
+                .filter(|i| i.section == *section)
+                .fold(0i64, |acc, i| acc.saturating_add(i.planned_cents));
+            let real_cents: i64 = items
+                .iter()
+                .filter(|i| i.section == *section)
+                .fold(0i64, |acc, i| acc.saturating_add(i.real_cents));
+            let consumed_pct: i64 = if target_cents == 0 {
+                0
+            } else {
+                i64::try_from(real_cents as i128 * 100 / target_cents as i128)
+                    .unwrap_or(i64::MAX)
+            };
+            BucketView {
+                section: section.to_string(),
+                target_cents,
+                planned_cents,
+                real_cents,
+                consumed_pct,
+                remaining_cents: target_cents.saturating_sub(real_cents),
+            }
+        })
+        .collect();
+
+    Ok(BudgetView {
+        month: month.to_string(),
+        salary_planned_cents,
+        salary_real_cents,
+        planned_income_cents,
+        items,
+        buckets,
+        unassigned,
+    })
+}
+
+fn fnv1a_hex(payload: &str) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in payload.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{hash:016x}")
+}
+
+fn budget_item_id(month: &str, section: &str, name: &str) -> String {
+    fnv1a_hex(&format!("{month}|{section}|{}", normalize(name)))
+}
+
+fn equivalence_id(pattern: &str, section: &str, concept_name: &str) -> String {
+    fnv1a_hex(&format!(
+        "{}|{section}|{}",
+        normalize(pattern),
+        normalize(concept_name)
+    ))
+}
+
+/// Reusable pre-validation (e.g. before opening the DB): the 4 budget sections.
+pub fn validate_budget_section(section: &str) -> Result<(), String> {
+    match section {
+        "income_extra" | "needs" | "wants" | "savings" => Ok(()),
+        _ => Err(format!("invalid section: {section}")),
+    }
+}
+
+fn section_kind(section: &str) -> Option<&'static str> {
+    match section {
+        "income_extra" => Some("income"),
+        "needs" | "wants" | "savings" => Some("expense"),
+        _ => None,
+    }
+}
+
+/// Month whose plan applies to `month`: itself when stored, else nearest prior.
+fn plan_source_month(conn: &Connection, month: &str) -> Result<Option<String>, String> {
+    conn.query_row(
+        "SELECT month FROM budget_months WHERE month <= ?1 ORDER BY month DESC LIMIT 1",
+        params![month],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(|e| e.to_string())
+}
+
+fn effective_plan_items(conn: &Connection, month: &str) -> Result<Vec<(String, String)>, String> {
+    let Some(source) = plan_source_month(conn, month)? else {
+        return Ok(Vec::new());
+    };
+    let mut stmt = conn
+        .prepare("SELECT section, name FROM budget_items WHERE month = ?1 ORDER BY rowid ASC")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![source], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+/// Rejects a concept name already owned by another section in the effective
+/// plan of `month` (checked before any write, so a failure persists nothing).
+fn check_concept_free(
+    conn: &Connection,
+    month: &str,
+    section: &str,
+    name: &str,
+) -> Result<(), String> {
+    let norm = normalize(name);
+    for (other_section, other_name) in effective_plan_items(conn, month)? {
+        if other_section != section && normalize(&other_name) == norm {
+            return Err(format!(
+                "concept '{name}' already exists in section '{other_section}' for {month}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Persists `month` if absent, copying salary and items from the nearest
+/// stored prior month (or an empty plan). Mutations call this before writing;
+/// reads never do. The caller must already hold the write transaction: this
+/// helper never begins one itself (rusqlite cannot nest transactions).
+fn ensure_month_conn(conn: &Connection, month: &str) -> Result<(), String> {
+    validate_budget_month(month)?;
+    if plan_source_month(conn, month)?.as_deref() == Some(month) {
+        return Ok(());
+    }
+    let prior: Option<(String, i64)> = conn
+        .query_row(
+            "SELECT month, salary_cents FROM budget_months WHERE month < ?1 \
+             ORDER BY month DESC LIMIT 1",
+            params![month],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    let (salary, prior_items): (i64, Vec<(String, String, i64)>) = match &prior {
+        Some((src, salary)) => {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT section, name, planned_cents FROM budget_items \
+                     WHERE month = ?1 ORDER BY rowid ASC",
+                )
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map(params![src], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .map_err(|e| e.to_string())?;
+            let mut items = Vec::new();
+            for row in rows {
+                items.push(row.map_err(|e| e.to_string())?);
+            }
+            (*salary, items)
+        }
+        None => (0, Vec::new()),
+    };
+    conn.execute(
+        "INSERT INTO budget_months (month, salary_cents) VALUES (?1, ?2)",
+        params![month, salary],
+    )
+    .map_err(|e| e.to_string())?;
+    for (section, name, planned) in prior_items {
+        conn.execute(
+            "INSERT INTO budget_items (id, month, section, name, planned_cents) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![budget_item_id(month, &section, &name), month, section, name, planned],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Reusable pre-validation (e.g. before opening the DB): same amount rules as
+/// the writes themselves; `allow_zero` also accepts exact zero ("0", "0,00").
+pub fn validate_budget_amount(amount: &str, allow_zero: bool) -> Result<(), String> {
+    if allow_zero {
+        parse_salary_cents(amount).map(|_| ())
+    } else {
+        parse_amount_to_cents(amount).map(|_| ())
+    }
+}
+
+fn parse_salary_cents(s: &str) -> Result<i64, String> {
+    match parse_amount_to_cents(s) {
+        Ok(v) => Ok(v),
+        Err(e) => {
+            // Exact zero text ("0", "0,00") is a valid salary; every other
+            // parse rule is unchanged.
+            let t = s.trim().replace(',', ".");
+            let mut parts = t.split('.');
+            let int_part = parts.next().unwrap_or("");
+            let frac_part = parts.next();
+            let zero_frac = match frac_part {
+                None => true,
+                Some(f) => !f.is_empty() && f.len() <= 2 && f.bytes().all(|b| b == b'0'),
+            };
+            if parts.next().is_none()
+                && !int_part.is_empty()
+                && int_part.bytes().all(|b| b == b'0')
+                && zero_frac
+            {
+                Ok(0)
+            } else {
+                Err(e)
+            }
+        }
+    }
+}
+
+/// BEGIN IMMEDIATE on a `&Connection`: serializes probe+write against other
+/// writers up front. Dropping the transaction without commit rolls back, so
+/// every `?` failure below leaves the DB untouched.
+fn begin_write_tx(conn: &Connection) -> Result<Transaction<'_>, String> {
+    Transaction::new_unchecked(conn, TransactionBehavior::Immediate).map_err(|e| e.to_string())
+}
+
+pub fn set_salary(conn: &Connection, month: &str, amount_text: &str) -> Result<(), String> {
+    validate_budget_month(month)?;
+    let cents = parse_salary_cents(amount_text)?;
+    let tx = begin_write_tx(conn)?;
+    ensure_month_conn(&tx, month)?;
+    tx.execute(
+        "UPDATE budget_months SET salary_cents = ?1 WHERE month = ?2",
+        params![cents, month],
+    )
+    .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())
+}
+
+pub fn upsert_budget_item(
+    conn: &Connection,
+    month: &str,
+    section: &str,
+    name: &str,
+    amount_text: &str,
+) -> Result<(), String> {
+    validate_budget_month(month)?;
+    validate_budget_section(section)?;
+    if name.trim().is_empty() {
+        return Err("concept name must not be empty".into());
+    }
+    if normalize(name) == "sueldo" {
+        return Err("concept name must not be 'sueldo'".into());
+    }
+    let cents = parse_amount_to_cents(amount_text)?;
+    let tx = begin_write_tx(conn)?;
+    check_concept_free(&tx, month, section, name)?;
+    ensure_month_conn(&tx, month)?;
+    tx.execute(
+        "INSERT INTO budget_items (id, month, section, name, planned_cents) \
+         VALUES (?1, ?2, ?3, ?4, ?5) \
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, planned_cents = excluded.planned_cents",
+        params![budget_item_id(month, section, name), month, section, name, cents],
+    )
+    .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())
+}
+
+pub fn delete_budget_item(
+    conn: &Connection,
+    month: &str,
+    section: &str,
+    name: &str,
+) -> Result<(), String> {
+    validate_budget_month(month)?;
+    validate_budget_section(section)?;
+    if name.trim().is_empty() {
+        return Err("concept name must not be empty".into());
+    }
+    let tx = begin_write_tx(conn)?;
+    ensure_month_conn(&tx, month)?;
+    let mut stmt = tx
+        .prepare("SELECT id, name FROM budget_items WHERE month = ?1 AND section = ?2")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![month, section], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })
+        .map_err(|e| e.to_string())?;
+    let mut victim = None;
+    for row in rows {
+        let (id, item_name) = row.map_err(|e| e.to_string())?;
+        if normalize(&item_name) == normalize(name) {
+            victim = Some(id);
+            break;
+        }
+    }
+    drop(stmt);
+    if let Some(id) = victim {
+        tx.execute("DELETE FROM budget_items WHERE id = ?1", params![id])
+            .map_err(|e| e.to_string())?;
+    }
+    tx.commit().map_err(|e| e.to_string())
+}
+
+/// Result of `apply_actuals_to_plan`: `updated_items` counts only items
+/// whose planned amount actually changed (planned != real).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ApplySummary {
+    pub updated_items: usize,
+    pub salary_updated: bool,
+    pub unassigned_groups: usize,
+}
+
+pub fn apply_actuals_to_plan(conn: &Connection, month: &str) -> Result<ApplySummary, String> {
+    validate_budget_month(month)?;
+    let tx = begin_write_tx(conn)?;
+    ensure_month_conn(&tx, month)?;
+    let view = budget_view(&tx, month)?;
+    let mut updated_items = 0usize;
+    for item in &view.items {
+        if item.real_cents > 0 && item.real_cents != item.planned_cents {
+            tx.execute(
+                "UPDATE budget_items SET planned_cents = ?1 \
+                 WHERE month = ?2 AND section = ?3 AND name = ?4",
+                params![item.real_cents, month, item.section, item.name],
+            )
+            .map_err(|e| e.to_string())?;
+            updated_items += 1;
+        }
+    }
+    let salary_updated = view.salary_real_cents > 0;
+    if salary_updated {
+        tx.execute(
+            "UPDATE budget_months SET salary_cents = ?1 WHERE month = ?2",
+            params![view.salary_real_cents, month],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    let summary = ApplySummary {
+        updated_items,
+        salary_updated,
+        unassigned_groups: view.unassigned.len(),
+    };
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(summary)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Equivalence {
+    pub id: String,
+    pub pattern: String,
+    pub concept_name: String,
+    pub section: String,
+}
+
+pub fn list_equivalences(conn: &Connection) -> Result<Vec<Equivalence>, String> {
+    let mut stmt = conn
+        .prepare("SELECT id, pattern, concept_name, section FROM equivalences ORDER BY rowid ASC")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(Equivalence {
+                id: r.get(0)?,
+                pattern: r.get(1)?,
+                concept_name: r.get(2)?,
+                section: r.get(3)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+fn save_equivalence(
+    conn: &Connection,
+    pattern: &str,
+    concept_name: &str,
+    section: &str,
+) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO equivalences (id, pattern, concept_name, section) \
+         VALUES (?1, ?2, ?3, ?4) ON CONFLICT(id) DO NOTHING",
+        params![equivalence_id(pattern, section, concept_name), pattern, concept_name, section],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn upsert_equivalence(
+    conn: &Connection,
+    pattern: &str,
+    concept_name: &str,
+    section: &str,
+) -> Result<(), String> {
+    validate_budget_section(section)?;
+    if pattern.trim().is_empty() {
+        return Err("equivalence pattern must not be empty".into());
+    }
+    if concept_name.trim().is_empty() {
+        return Err("concept name must not be empty".into());
+    }
+    if normalize(concept_name) == "sueldo" {
+        return Err("concept name must not be 'sueldo'".into());
+    }
+    save_equivalence(conn, pattern, concept_name, section)
+}
+
+pub fn delete_equivalence(conn: &Connection, pattern: &str, section: &str) -> Result<(), String> {
+    validate_budget_section(section)?;
+    if pattern.trim().is_empty() {
+        return Err("equivalence pattern must not be empty".into());
+    }
+    let tx = begin_write_tx(conn)?;
+    for eq in list_equivalences(&tx)? {
+        if eq.section == section && normalize(&eq.pattern) == normalize(pattern) {
+            tx.execute("DELETE FROM equivalences WHERE id = ?1", params![eq.id])
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    tx.commit().map_err(|e| e.to_string())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct AssignSummary {
+    pub retagged: usize,
+    pub merged: usize,
+    pub created_item: bool,
+}
+
+pub fn assign_unassigned(
+    conn: &Connection,
+    month: &str,
+    from_category: &str,
+    concept_name: &str,
+    section: &str,
+) -> Result<AssignSummary, String> {
+    validate_budget_month(month)?;
+    validate_budget_section(section)?;
+    if from_category.trim().is_empty() {
+        return Err("from_category must not be empty".into());
+    }
+    if concept_name.trim().is_empty() {
+        return Err("concept name must not be empty".into());
+    }
+    if normalize(concept_name) == "sueldo" {
+        return Err("concept name must not be 'sueldo'".into());
+    }
+    // Salary income is reserved: retagging it away would destroy salary_real.
+    // (Expense-kind "Sueldo" groups are legitimate unassigned and stay assignable.)
+    if section_kind(section) == Some("income") && normalize(from_category) == "sueldo" {
+        return Err("cannot assign salary income ('sueldo') to a concept".into());
+    }
+    let tx = begin_write_tx(conn)?;
+    // Probe before writing: another section owning this concept in the
+    // effective plan of `month` aborts with nothing persisted.
+    check_concept_free(&tx, month, section, concept_name)?;
+    ensure_month_conn(&tx, month)?;
+    let kind = section_kind(section)
+        .ok_or_else(|| format!("invalid section: {section}"))?;
+    let from_norm = normalize(from_category);
+
+    let mut stmt = tx
+        .prepare(
+            "SELECT id, date, type, amount_cents, category, note FROM transactions \
+             WHERE substr(date, 1, 7) = ?1 ORDER BY date ASC, created_at ASC, rowid ASC",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![month], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, i64>(3)?,
+                r.get::<_, String>(4)?,
+                r.get::<_, String>(5)?,
+            ))
+        })
+        .map_err(|e| e.to_string())?;
+    let mut candidates = Vec::new();
+    for row in rows {
+        let row = row.map_err(|e| e.to_string())?;
+        if row.2 == kind && normalize(&row.4) == from_norm {
+            candidates.push(row);
+        }
+    }
+    // Sum before collision handling: on a merge the surviving row already
+    // carries that amount, so the new item's planned total still matches
+    // the real total after assignment.
+    let total_cents: i64 = candidates
+        .iter()
+        .fold(0i64, |acc, r| acc.saturating_add(r.3));
+
+    let item_exists = effective_plan_items(&tx, month)?
+        .iter()
+        .any(|(s, n)| s == section && normalize(n) == normalize(concept_name));
+
+    let mut retagged = 0usize;
+    let mut merged = 0usize;
+    for (id, date, tx_kind, amount_cents, _category, note) in &candidates {
+        let new_fp = fingerprint(date, tx_kind, *amount_cents, concept_name, note);
+        let mut collision = false;
+        if let Some(existing) = existing_id(&tx, &new_fp)? {
+            if existing != *id {
+                collision = true;
+            }
+        }
+        if !collision {
+            let legacy = legacy_fingerprint(date, tx_kind, *amount_cents, concept_name, note);
+            if legacy != new_fp {
+                if let Some(existing) = existing_id(&tx, &legacy)? {
+                    if existing != *id {
+                        collision = true;
+                    }
+                }
+            }
+        }
+        if collision {
+            tx.execute("DELETE FROM transactions WHERE id = ?1", params![id])
+                .map_err(|e| e.to_string())?;
+            merged += 1;
+        } else {
+            tx.execute(
+                "UPDATE transactions SET id = ?1, fingerprint = ?1, category = ?2 WHERE id = ?3",
+                params![new_fp, concept_name, id],
+            )
+            .map_err(|e| e.to_string())?;
+            retagged += 1;
+        }
+    }
+
+    drop(stmt);
+    let mut created_item = false;
+    if !item_exists && total_cents > 0 {
+        tx.execute(
+            "INSERT INTO budget_items (id, month, section, name, planned_cents) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                budget_item_id(month, section, concept_name),
+                month,
+                section,
+                concept_name,
+                total_cents
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        created_item = true;
+    }
+    save_equivalence(&tx, from_category, concept_name, section)?;
+    let summary = AssignSummary {
+        retagged,
+        merged,
+        created_item,
+    };
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(summary)
 }
 
 #[cfg(test)]
@@ -578,5 +1448,581 @@ mod tests {
         let listed = list_transactions(&c, 10).unwrap();
         assert_eq!(listed[0].category, "InsertedFirstDatedLater");
         assert_eq!(listed[1].category, "InsertedSecondDatedEarlier");
+    }
+
+    fn tx(date: &str, kind: &str, amount: &str, category: &str) -> NewTx {
+        NewTx {
+            date: date.into(),
+            kind: kind.into(),
+            amount: amount.into(),
+            category: category.into(),
+            note: String::new(),
+        }
+    }
+
+    fn seed_month(c: &Connection, month: &str, salary_cents: i64) {
+        c.execute(
+            "INSERT INTO budget_months (month, salary_cents) VALUES (?1, ?2)",
+            params![month, salary_cents],
+        )
+        .unwrap();
+    }
+
+    fn seed_item(
+        c: &Connection,
+        id: &str,
+        month: &str,
+        section: &str,
+        name: &str,
+        planned_cents: i64,
+    ) {
+        c.execute(
+            "INSERT INTO budget_items (id, month, section, name, planned_cents) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![id, month, section, name, planned_cents],
+        )
+        .unwrap();
+    }
+
+    fn budget_count(c: &Connection, table: &str, month: Option<&str>) -> i64 {
+        match month {
+            Some(m) => c
+                .query_row(
+                    &format!("SELECT COUNT(*) FROM {table} WHERE month = ?1"),
+                    params![m],
+                    |r| r.get(0),
+                )
+                .unwrap(),
+            None => c
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+                .unwrap(),
+        }
+    }
+
+    #[test]
+    fn budget_view_empty_is_zero_and_reads_do_not_write() {
+        let c = open_db_in_memory();
+        let v = budget_view(&c, "2027-01").unwrap();
+        assert_eq!(v.month, "2027-01");
+        assert_eq!(v.salary_planned_cents, 0);
+        assert_eq!(v.salary_real_cents, 0);
+        assert_eq!(v.planned_income_cents, 0);
+        assert!(v.items.is_empty());
+        assert!(v.unassigned.is_empty());
+        assert_eq!(v.buckets.len(), 3);
+        for b in &v.buckets {
+            assert_eq!(
+                (b.target_cents, b.planned_cents, b.real_cents, b.consumed_pct, b.remaining_cents),
+                (0, 0, 0, 0, 0),
+                "{}",
+                b.section
+            );
+        }
+        // Reading never persists a month/item.
+        assert_eq!(budget_count(&c, "budget_months", None), 0);
+        assert_eq!(budget_count(&c, "budget_items", None), 0);
+        // Bad month formats are rejected.
+        for bad in ["2027-13", "2027-00", "2027-1", "0000-01", "27-01"] {
+            assert!(budget_view(&c, bad).is_err(), "{bad}");
+        }
+        let now = current_month(&c).unwrap();
+        assert_eq!(now.len(), 7);
+        let expected: String = c
+            .query_row("SELECT strftime('%Y-%m','now')", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(now, expected);
+    }
+
+    #[test]
+    fn budget_view_copies_previous_month_without_persisting() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 180000);
+        seed_item(&c, "i1", "2026-12", "needs", "Alquiler", 75000);
+        let v = budget_view(&c, "2027-01").unwrap();
+        assert_eq!(v.salary_planned_cents, 180000);
+        assert_eq!(v.planned_income_cents, 180000);
+        assert_eq!(v.items.len(), 1);
+        assert_eq!(v.items[0].section, "needs");
+        assert_eq!(v.items[0].name, "Alquiler");
+        assert_eq!(v.items[0].planned_cents, 75000);
+        // The copy is in-memory only: no 2027-01 row was created.
+        assert_eq!(budget_count(&c, "budget_months", Some("2027-01")), 0);
+        assert_eq!(budget_count(&c, "budget_months", None), 1);
+        assert_eq!(budget_count(&c, "budget_items", Some("2027-01")), 0);
+    }
+
+    #[test]
+    fn budget_view_matches_real_by_normalized_category() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 180000);
+        seed_item(&c, "i1", "2026-12", "needs", "Alquiler", 75000);
+        add_transaction(&c, &tx("2026-12-01", "income", "1800", "Sueldo"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-02", "expense", "750", "  ALQUILER "), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-03", "expense", "10", "Comida"), "agent").unwrap();
+        // A transaction from another month must not leak into the view.
+        add_transaction(&c, &tx("2026-11-30", "expense", "99", "Comida"), "agent").unwrap();
+
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.salary_real_cents, 180000);
+        let alquiler = v.items.iter().find(|i| i.name == "Alquiler").unwrap();
+        assert_eq!(alquiler.real_cents, 75000);
+        assert_eq!(v.unassigned.len(), 1);
+        assert_eq!(v.unassigned[0].category, "Comida");
+        assert_eq!(v.unassigned[0].kind, "expense");
+        assert_eq!(v.unassigned[0].total_cents, 1000);
+        assert_eq!(v.unassigned[0].count, 1);
+    }
+
+    #[test]
+    fn budget_view_bucket_targets_pct_and_remaining() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 200000);
+        seed_item(&c, "e1", "2026-12", "income_extra", "Extras", 25000);
+        seed_item(&c, "i1", "2026-12", "needs", "Alquiler", 75000);
+        add_transaction(&c, &tx("2026-12-02", "expense", "562,50", "Alquiler"), "agent").unwrap();
+
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.planned_income_cents, 225000);
+        let bucket = |s: &str| v.buckets.iter().find(|b| b.section == s).unwrap();
+        let needs = bucket("needs");
+        assert_eq!(needs.target_cents, 112500);
+        assert_eq!(needs.planned_cents, 75000);
+        assert_eq!(needs.real_cents, 56250);
+        assert_eq!(needs.consumed_pct, 50);
+        assert_eq!(needs.remaining_cents, 56250);
+        let wants = bucket("wants");
+        assert_eq!(wants.target_cents, 67500);
+        assert_eq!(wants.consumed_pct, 0);
+        assert_eq!(wants.remaining_cents, 67500);
+        let savings = bucket("savings");
+        assert_eq!(savings.target_cents, 45000);
+        assert_eq!(savings.remaining_cents, 45000);
+    }
+
+    #[test]
+    fn budget_view_incoherent_kind_falls_to_unassigned() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 180000);
+        seed_item(&c, "i1", "2026-12", "needs", "Alquiler", 75000);
+        // Income named like an expense concept: not the concept, not salary.
+        add_transaction(&c, &tx("2026-12-02", "income", "750", "Alquiler"), "agent").unwrap();
+        // Expense named "Sueldo": salary real requires income kind.
+        add_transaction(&c, &tx("2026-12-03", "expense", "1800", "Sueldo"), "agent").unwrap();
+
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.salary_real_cents, 0);
+        assert_eq!(v.items[0].real_cents, 0);
+        assert_eq!(v.unassigned.len(), 2);
+        let income_group = v
+            .unassigned
+            .iter()
+            .find(|g| g.kind == "income" && g.category == "Alquiler")
+            .unwrap();
+        assert_eq!((income_group.total_cents, income_group.count), (75000, 1));
+        let sueldo_group = v
+            .unassigned
+            .iter()
+            .find(|g| g.kind == "expense" && g.category == "Sueldo")
+            .unwrap();
+        assert_eq!((sueldo_group.total_cents, sueldo_group.count), (180000, 1));
+    }
+
+    #[test]
+    fn unassigned_merges_case_variants_but_separates_kind() {
+        let c = open_db_in_memory();
+        add_transaction(&c, &tx("2026-12-01", "expense", "10", "Comida"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-02", "expense", "5", "  COMIDA "), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-03", "income", "7", "comida"), "agent").unwrap();
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.unassigned.len(), 2);
+        let expense = v.unassigned.iter().find(|g| g.kind == "expense").unwrap();
+        assert_eq!(expense.category, "Comida");
+        assert_eq!((expense.total_cents, expense.count), (1500, 2));
+        let income = v.unassigned.iter().find(|g| g.kind == "income").unwrap();
+        assert_eq!((income.total_cents, income.count), (700, 1));
+    }
+
+    #[test]
+    fn income_extra_real_matches_by_normalized_name() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 180000);
+        seed_item(&c, "e1", "2026-12", "income_extra", "Bonus", 20000);
+        add_transaction(&c, &tx("2026-12-05", "income", "150", "  BONUS "), "agent").unwrap();
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.items[0].real_cents, 15000);
+        assert!(v.unassigned.is_empty());
+    }
+
+    #[test]
+    fn ensure_copies_nearest_of_several_prior_months() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-10", 100000);
+        seed_item(&c, "a", "2026-10", "needs", "Alquiler", 60000);
+        seed_month(&c, "2026-12", 200000);
+        seed_item(&c, "b", "2026-12", "needs", "Alquiler", 80000);
+        seed_item(&c, "c", "2026-12", "wants", "Ocio", 10000);
+        let v = budget_view(&c, "2027-01").unwrap();
+        assert_eq!(v.salary_planned_cents, 200000);
+        assert_eq!(v.items.len(), 2);
+        // Writing materializes the copy from 2026-12 (nearest), not 2026-10.
+        set_salary(&c, "2027-01", "2100").unwrap();
+        let v = budget_view(&c, "2027-01").unwrap();
+        assert_eq!(v.salary_planned_cents, 210000);
+        let alquiler = v.items.iter().find(|i| i.name == "Alquiler").unwrap();
+        assert_eq!(alquiler.planned_cents, 80000);
+        assert_eq!(budget_count(&c, "budget_items", Some("2027-01")), 2);
+        assert_eq!(budget_count(&c, "budget_months", Some("2026-11")), 0);
+    }
+
+    #[test]
+    fn set_salary_upsert_delete_persist_and_copy_only_on_write() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 180000);
+        seed_item(&c, "i1", "2026-12", "needs", "Alquiler", 75000);
+        // Merely viewing January persists nothing.
+        let _ = budget_view(&c, "2027-01").unwrap();
+        assert_eq!(budget_count(&c, "budget_months", Some("2027-01")), 0);
+        // Salary accepts zero (unlike expense amounts).
+        set_salary(&c, "2026-12", "0,00").unwrap();
+        assert_eq!(budget_view(&c, "2026-12").unwrap().salary_planned_cents, 0);
+        set_salary(&c, "2027-01", "1900").unwrap();
+        assert_eq!(budget_count(&c, "budget_months", Some("2027-01")), 1);
+        let v = budget_view(&c, "2027-01").unwrap();
+        assert_eq!(v.salary_planned_cents, 190000);
+        assert_eq!(v.items.len(), 1);
+        assert_eq!(v.items[0].name, "Alquiler");
+        // Upsert: new item, then same normalized name updates in place.
+        upsert_budget_item(&c, "2027-01", "needs", "Comida", "300").unwrap();
+        upsert_budget_item(&c, "2027-01", "needs", "  COMIDA ", "350,50").unwrap();
+        let v = budget_view(&c, "2027-01").unwrap();
+        let comida: Vec<_> = v.items.iter().filter(|i| normalize(&i.name) == "comida").collect();
+        assert_eq!(comida.len(), 1);
+        assert_eq!(comida[0].planned_cents, 35050);
+        // Delete affects only that month.
+        delete_budget_item(&c, "2027-01", "needs", "comida").unwrap();
+        assert_eq!(budget_view(&c, "2027-01").unwrap().items.len(), 1);
+        assert_eq!(budget_view(&c, "2026-12").unwrap().items.len(), 1);
+        delete_budget_item(&c, "2027-01", "needs", "comida").unwrap();
+    }
+
+    #[test]
+    fn upsert_and_set_salary_reject_bad_input_without_writing() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 180000);
+        seed_item(&c, "i1", "2026-12", "needs", "Alquiler", 75000);
+        // Cross-section duplicate in the stored month.
+        assert!(upsert_budget_item(&c, "2026-12", "wants", " ALQUILER ", "10").is_err());
+        // Cross-section duplicate against the copied plan: nothing persisted.
+        assert!(upsert_budget_item(&c, "2027-01", "wants", "alquiler", "10").is_err());
+        assert_eq!(budget_count(&c, "budget_months", Some("2027-01")), 0);
+        for (section, name, amount) in [
+            ("needs", "Sueldo", "10"),
+            ("fun", "X", "10"),
+            ("needs", "   ", "10"),
+            ("needs", "X", "0"),
+            ("needs", "X", "abc"),
+        ] {
+            assert!(
+                upsert_budget_item(&c, "2026-12", section, name, amount).is_err(),
+                "{section} {name} {amount}"
+            );
+        }
+        assert_eq!(budget_count(&c, "budget_items", Some("2026-12")), 1);
+        for bad in ["-5", "1.234", "", "abc"] {
+            assert!(set_salary(&c, "2027-02", bad).is_err(), "{bad}");
+        }
+        assert_eq!(budget_count(&c, "budget_months", Some("2027-02")), 0);
+        assert!(set_salary(&c, "2027-13", "10").is_err());
+    }
+
+    #[test]
+    fn apply_actuals_fixes_plan_and_salary_invents_nothing_on_empty() {
+        let c = open_db_in_memory();
+        set_salary(&c, "2026-12", "1800").unwrap();
+        upsert_budget_item(&c, "2026-12", "needs", "Alquiler", "700").unwrap();
+        upsert_budget_item(&c, "2026-12", "wants", "Ocio", "100").unwrap();
+        add_transaction(&c, &tx("2026-12-01", "income", "1750", "Sueldo"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-02", "expense", "750", "Alquiler"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-03", "expense", "5", "Cafe"), "agent").unwrap();
+        let s = apply_actuals_to_plan(&c, "2026-12").unwrap();
+        assert_eq!(s.updated_items, 1);
+        assert!(s.salary_updated);
+        assert_eq!(s.unassigned_groups, 1);
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.salary_planned_cents, 175000);
+        let planned = |n: &str| v.items.iter().find(|i| i.name == n).unwrap().planned_cents;
+        assert_eq!(planned("Alquiler"), 75000);
+        assert_eq!(planned("Ocio"), 10000);
+        assert_eq!(v.items.len(), 2);
+        // Second apply: planned already equals real, so nothing counts.
+        let s2 = apply_actuals_to_plan(&c, "2026-12").unwrap();
+        assert_eq!(s2.updated_items, 0);
+
+        // Empty plan: no items invented, unassigned untouched.
+        let c = open_db_in_memory();
+        add_transaction(&c, &tx("2026-12-03", "expense", "5", "Cafe"), "agent").unwrap();
+        let s = apply_actuals_to_plan(&c, "2026-12").unwrap();
+        assert_eq!((s.updated_items, s.salary_updated, s.unassigned_groups), (0, false, 1));
+        assert!(budget_view(&c, "2026-12").unwrap().items.is_empty());
+    }
+
+    #[test]
+    fn equivalences_upsert_delete_idempotent_and_reject_empty_pattern() {
+        let c = open_db_in_memory();
+        upsert_equivalence(&c, "SEGCAIXA", "Seguro casa", "needs").unwrap();
+        upsert_equivalence(&c, " segcaixa ", "Seguro casa", "needs").unwrap();
+        let list = list_equivalences(&c).unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].pattern, "SEGCAIXA");
+        assert_eq!(list[0].concept_name, "Seguro casa");
+        assert_eq!(list[0].section, "needs");
+        assert_eq!(
+            list[0].id,
+            equivalence_id_for_test("SEGCAIXA", "needs", "Seguro casa")
+        );
+        upsert_equivalence(&c, "SEGCAIXA", "Seguro casa", "wants").unwrap();
+        assert_eq!(list_equivalences(&c).unwrap().len(), 2);
+        assert!(upsert_equivalence(&c, "   ", "X", "needs").is_err());
+        assert!(upsert_equivalence(&c, "X", "Y", "fun").is_err());
+        assert!(upsert_equivalence(&c, "X", "Sueldo", "needs").is_err());
+        delete_equivalence(&c, "segcaixa", "needs").unwrap();
+        let list = list_equivalences(&c).unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].section, "wants");
+        delete_equivalence(&c, "segcaixa", "needs").unwrap();
+        assert_eq!(list_equivalences(&c).unwrap().len(), 1);
+    }
+
+    fn equivalence_id_for_test(pattern: &str, section: &str, concept: &str) -> String {
+        // fnv1a64 of normalize(pattern)|section|normalize(concept)
+        let payload = format!("{}|{section}|{}", normalize(pattern), normalize(concept));
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for byte in payload.as_bytes() {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        format!("{hash:016x}")
+    }
+
+    #[test]
+    fn assign_retags_only_month_recalculates_fingerprint_and_creates_item() {
+        let c = open_db_in_memory();
+        set_salary(&c, "2026-12", "1800").unwrap();
+        add_transaction(&c, &tx("2026-12-05", "expense", "100", "SEGCAIXA"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-06", "expense", "50", "segcaixa"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-11-05", "expense", "77", "SEGCAIXA"), "agent").unwrap();
+        let s = assign_unassigned(&c, "2026-12", "SEGCAIXA", "Seguro casa", "needs").unwrap();
+        assert_eq!((s.retagged, s.merged, s.created_item), (2, 0, true));
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.items.len(), 1);
+        assert_eq!((v.items[0].planned_cents, v.items[0].real_cents), (15000, 15000));
+        assert!(v.unassigned.is_empty());
+        // Other month untouched.
+        let nov = budget_view(&c, "2026-11").unwrap();
+        assert_eq!(nov.unassigned.len(), 1);
+        assert_eq!(nov.unassigned[0].total_cents, 7700);
+        // Reimporting the retagged movement dedupes on the new fingerprint.
+        assert!(matches!(
+            add_transaction(&c, &tx("2026-12-05", "expense", "100", "Seguro casa"), "agent").unwrap(),
+            AddOutcome::Duplicate(_)
+        ));
+        // Equivalence saved idempotently; second assign is a no-op.
+        assert_eq!(list_equivalences(&c).unwrap().len(), 1);
+        let s = assign_unassigned(&c, "2026-12", "SEGCAIXA", "Seguro casa", "needs").unwrap();
+        assert_eq!((s.retagged, s.merged, s.created_item), (0, 0, false));
+        assert_eq!(list_equivalences(&c).unwrap().len(), 1);
+        assert_eq!(budget_view(&c, "2026-12").unwrap().items[0].planned_cents, 15000);
+    }
+
+    #[test]
+    fn assign_collision_merges_without_losing_total() {
+        let c = open_db_in_memory();
+        set_salary(&c, "2026-12", "1800").unwrap();
+        let noted = |category: &str, amount: &str, date: &str| NewTx {
+            date: date.into(),
+            kind: "expense".into(),
+            amount: amount.into(),
+            category: category.into(),
+            note: "poliza".into(),
+        };
+        // Same date/amount/note: after retag the SEGCAIXA row collides with this one.
+        add_transaction(&c, &noted("Seguro casa", "750", "2026-12-05"), "agent").unwrap();
+        add_transaction(&c, &noted("SEGCAIXA", "750", "2026-12-05"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-06", "expense", "10", "SEGCAIXA"), "agent").unwrap();
+        let s = assign_unassigned(&c, "2026-12", "SEGCAIXA", "Seguro casa", "needs").unwrap();
+        assert_eq!((s.retagged, s.merged, s.created_item), (1, 1, true));
+        assert_eq!(summary(&c).unwrap().count, 2);
+        assert_eq!(summary(&c).unwrap().expense_cents, 76000);
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.items[0].planned_cents, 76000);
+        assert_eq!(v.items[0].real_cents, 76000);
+    }
+
+    #[test]
+    fn assign_respects_kind_and_rejects_cross_section_and_sueldo() {
+        let c = open_db_in_memory();
+        set_salary(&c, "2026-12", "1800").unwrap();
+        upsert_budget_item(&c, "2026-12", "needs", "Seguro casa", "100").unwrap();
+        add_transaction(&c, &tx("2026-12-05", "expense", "9", "XCAT"), "agent").unwrap();
+        // Another section already owns the concept name: error, nothing written.
+        assert!(assign_unassigned(&c, "2026-12", "XCAT", "Seguro casa", "wants").is_err());
+        assert!(assign_unassigned(&c, "2026-12", "XCAT", "sueldo", "needs").is_err());
+        assert!(assign_unassigned(&c, "2026-12", "XCAT", "Y", "fun").is_err());
+        assert!(list_equivalences(&c).unwrap().is_empty());
+        let listed = list_transactions(&c, 10).unwrap();
+        assert_eq!(listed[0].category, "XCAT");
+        assert_eq!(budget_view(&c, "2026-12").unwrap().items.len(), 1);
+        // Kind coherence: only the income movement retags into income_extra.
+        add_transaction(&c, &tx("2026-12-07", "income", "20", "BONUSX"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-08", "expense", "30", "BONUSX"), "agent").unwrap();
+        let s = assign_unassigned(&c, "2026-12", "BONUSX", "Bonus", "income_extra").unwrap();
+        assert_eq!((s.retagged, s.merged, s.created_item), (1, 0, true));
+        let v = budget_view(&c, "2026-12").unwrap();
+        let bonus = v.items.iter().find(|i| i.name == "Bonus").unwrap();
+        assert_eq!((bonus.planned_cents, bonus.real_cents), (2000, 2000));
+        assert!(v.unassigned.iter().any(|g| g.kind == "expense" && g.category == "BONUSX"));
+    }
+
+    #[test]
+    fn assign_rejects_sueldo_income_but_expense_sueldo_stays_assignable() {
+        let c = open_db_in_memory();
+        set_salary(&c, "2026-12", "1800").unwrap();
+        add_transaction(&c, &tx("2026-12-01", "income", "1800", "Sueldo"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-02", "expense", "50", "Sueldo"), "agent").unwrap();
+        // Reserved salary income must not be retagged into an extra concept.
+        assert!(assign_unassigned(&c, "2026-12", "Sueldo", "Bonus", "income_extra").is_err());
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.salary_real_cents, 180000);
+        assert!(v.items.is_empty());
+        assert!(list_equivalences(&c).unwrap().is_empty());
+        let listed = list_transactions(&c, 10).unwrap();
+        assert_eq!(listed.len(), 2);
+        assert!(listed.iter().all(|t| t.category == "Sueldo"));
+        // Expense-kind "Sueldo" is a legitimate unassigned group: assignable.
+        let s = assign_unassigned(&c, "2026-12", "Sueldo", "Imprevistos", "needs").unwrap();
+        assert_eq!((s.retagged, s.merged, s.created_item), (1, 0, true));
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.salary_real_cents, 180000);
+        let item = v.items.iter().find(|i| i.name == "Imprevistos").unwrap();
+        assert_eq!((item.planned_cents, item.real_cents), (5000, 5000));
+        assert!(v.unassigned.is_empty());
+    }
+
+    #[test]
+    fn budget_mutations_two_connections_interleaved_no_partial_state() {
+        let path = std::env::temp_dir().join(format!(
+            "neifinance-core-test-two-conn-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let c1 = open_db(&path).unwrap();
+        set_salary(&c1, "2026-12", "1800").unwrap();
+        upsert_budget_item(&c1, "2026-12", "needs", "Alquiler", "700").unwrap();
+        add_transaction(&c1, &tx("2026-12-01", "income", "1750", "Sueldo"), "agent").unwrap();
+        add_transaction(&c1, &tx("2026-12-02", "expense", "750", "Alquiler"), "agent").unwrap();
+        add_transaction(&c1, &tx("2026-12-05", "expense", "100", "SEGCAIXA"), "agent").unwrap();
+        add_transaction(&c1, &tx("2026-12-06", "expense", "50", "SEGCAIXA"), "agent").unwrap();
+
+        let c2 = open_db(&path).unwrap();
+        // Interleave writers on both connections (BEGIN IMMEDIATE + busy_timeout
+        // serialize them): whichever order wins, the final state is the same
+        // and no assign is ever half-applied.
+        let worker = std::thread::spawn(move || {
+            apply_actuals_to_plan(&c2, "2026-12").unwrap();
+            upsert_budget_item(&c2, "2026-12", "needs", "Comida", "300").unwrap();
+            c2
+        });
+        let s = assign_unassigned(&c1, "2026-12", "SEGCAIXA", "Seguro casa", "needs").unwrap();
+        assert_eq!((s.retagged, s.merged), (2, 0));
+        let c2 = worker.join().unwrap();
+        // A later apply on the other connection converges the plan either way.
+        apply_actuals_to_plan(&c2, "2026-12").unwrap();
+
+        let v = budget_view(&c1, "2026-12").unwrap();
+        assert_eq!(v.salary_planned_cents, 175000);
+        assert_eq!(v.salary_real_cents, 175000);
+        let planned = |n: &str| v.items.iter().find(|i| i.name == n).unwrap().planned_cents;
+        let real = |n: &str| v.items.iter().find(|i| i.name == n).unwrap().real_cents;
+        assert_eq!((planned("Alquiler"), real("Alquiler")), (75000, 75000));
+        assert_eq!((planned("Seguro casa"), real("Seguro casa")), (15000, 15000));
+        assert_eq!(planned("Comida"), 30000);
+        assert!(v.unassigned.is_empty());
+        let listed = list_transactions(&c1, 10).unwrap();
+        assert_eq!(listed.len(), 4);
+        assert!(listed.iter().all(|t| normalize(&t.category) != "segcaixa"));
+        assert_eq!(list_equivalences(&c1).unwrap().len(), 1);
+        drop(c1);
+        drop(c2);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn update_transaction_recomputes_fingerprint_and_rejects_collision() {
+        let c = open_db_in_memory();
+        let a = tx("2026-12-09", "expense", "12,50", "Comida");
+        let AddOutcome::Inserted(id_a) = add_transaction(&c, &a, "manual").unwrap() else {
+            panic!("insert a");
+        };
+        let b = tx("2026-12-09", "expense", "3", "Cafe");
+        let AddOutcome::Inserted(id_b) = add_transaction(&c, &b, "agent").unwrap() else {
+            panic!("insert b");
+        };
+        // Update a -> different content: new id, source/created_at preserved.
+        let upd = NewTx { amount: "20".into(), note: "Super".into(), ..a.clone() };
+        let updated = update_transaction(&c, &id_a, &upd).unwrap();
+        assert_ne!(updated.id, id_a);
+        assert_eq!(updated.amount_cents, 2000);
+        assert_eq!(updated.source, "manual");
+        // Re-adding the updated content dedupes against the new fingerprint.
+        assert!(matches!(
+            add_transaction(&c, &upd, "agent").unwrap(),
+            AddOutcome::Duplicate(id) if id == updated.id
+        ));
+        assert_eq!(summary(&c).unwrap().count, 2);
+        // Updating b onto a's new content collides with a different row: no write.
+        assert!(update_transaction(&c, &id_b, &upd).is_err());
+        let listed = list_transactions(&c, 10).unwrap();
+        assert_eq!(listed.len(), 2);
+        assert!(listed.iter().any(|t| t.id == id_b && t.amount_cents == 300));
+        // Unknown id and invalid content fail too.
+        assert!(update_transaction(&c, "nope", &upd).is_err());
+        let bad = NewTx { amount: "abc".into(), ..a.clone() };
+        assert!(update_transaction(&c, &updated.id, &bad).is_err());
+    }
+
+    #[test]
+    fn delete_then_restore_transaction_roundtrip() {
+        let c = open_db_in_memory();
+        let a = tx("2026-12-09", "expense", "12,50", "Comida");
+        let AddOutcome::Inserted(id) = add_transaction(&c, &a, "agent").unwrap() else {
+            panic!("insert");
+        };
+        let deleted = delete_transaction(&c, &id).unwrap();
+        assert_eq!(deleted.tx.id, id);
+        assert_eq!(deleted.tx.amount_cents, 1250);
+        assert_eq!(deleted.tx.source, "agent");
+        assert!(!deleted.created_at.is_empty());
+        assert_eq!(summary(&c).unwrap().count, 0);
+        assert!(delete_transaction(&c, &id).is_err());
+
+        // Forged restore: id is not the payload's fingerprint -> Err, no write.
+        let mut forged = deleted.clone();
+        forged.tx.id = "ffffffffffffffff".into();
+        assert!(restore_transaction(&c, &forged).is_err());
+        assert_eq!(summary(&c).unwrap().count, 0);
+
+        restore_transaction(&c, &deleted).unwrap();
+        assert_eq!(summary(&c).unwrap().count, 1);
+        let created: String = c
+            .query_row("SELECT created_at FROM transactions WHERE id = ?1", params![id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(created, deleted.created_at);
+        // Second restore errors; the updated content dedupes against it.
+        assert!(restore_transaction(&c, &deleted).is_err());
+        assert!(matches!(
+            add_transaction(&c, &a, "manual").unwrap(),
+            AddOutcome::Duplicate(existing) if existing == id
+        ));
+        assert_eq!(summary(&c).unwrap().count, 1);
     }
 }
