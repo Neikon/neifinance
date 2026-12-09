@@ -2,12 +2,19 @@
 # Smoke test for the neifinance-mcp stdio server: raw JSON-RPC in, grep out.
 # Expects the binary already built (host has no cargo):
 #   ./scripts/in-dev.sh 'cargo build -p neifinance-mcp'
-# Override the binary with NEIFINANCE_MCP_BIN.
+# Override the binary with NEIFINANCE_MCP_BIN, or the whole command with
+# NEIFINANCE_MCP_CMD (word-split, e.g. for the Flatpak sandbox:
+#   NEIFINANCE_MCP_CMD='flatpak run --command=neifinance-mcp io.github.Neikon.NeiFinance'
+#   NEIFINANCE_MCP_USE_DEFAULT_DB=1   # leave NEIFINANCE_DB unset -> sandbox DB;
+#                                     # otherwise a temp DB is used as before.
+# NOTE: with the default (sandbox) DB the count==1 assertions require a
+# fresh/empty DB; wipe ~/.var/app/<app-id>/data/neifinance before re-running.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 BIN="${NEIFINANCE_MCP_BIN:-$PWD/target/debug/neifinance-mcp}"
-if [ ! -x "$BIN" ]; then
+MCP_CMD="${NEIFINANCE_MCP_CMD:-$BIN}"
+if [ -z "${NEIFINANCE_MCP_CMD:-}" ] && [ ! -x "$BIN" ]; then
   echo "FAIL: binary not found at $BIN (build it first: ./scripts/in-dev.sh 'cargo build -p neifinance-mcp')" >&2
   exit 1
 fi
@@ -23,7 +30,17 @@ BAD='{"date":"2026-12-09","kind":"expense","amount":"abc","category":"Comida"}'
 # requests concurrently within one session (responses can arrive out of
 # order), so a single piped session cannot prove add-before-summary order.
 # Phase A inserts; phase B (started only after A exits) dedupes/reads.
-NEIFINANCE_DB="$TMP/t.db" "$BIN" <<EOF >"$OUT"
+run_mcp() {
+  # Word-splitting of $MCP_CMD is intentional (see header).
+  if [ -n "${NEIFINANCE_MCP_USE_DEFAULT_DB:-}" ]; then
+    # shellcheck disable=SC2086
+    env -u NEIFINANCE_DB $MCP_CMD
+  else
+    # shellcheck disable=SC2086
+    env NEIFINANCE_DB="$TMP/t.db" $MCP_CMD
+  fi
+}
+run_mcp <<EOF >"$OUT"
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"smoke","version":"0.1.0"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
@@ -31,7 +48,7 @@ NEIFINANCE_DB="$TMP/t.db" "$BIN" <<EOF >"$OUT"
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"add_transaction","arguments":$ADD}}
 EOF
 
-NEIFINANCE_DB="$TMP/t.db" "$BIN" <<EOF >>"$OUT"
+run_mcp <<EOF >>"$OUT"
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"smoke","version":"0.1.0"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"add_transaction","arguments":$ADD}}

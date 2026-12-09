@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NeiFinance
+Comment=Personal finance tracker (PoC)
+Exec=neifinance
+Icon=io.github.Neikon.NeiFinance
+Categories=Office;Finance;
+Terminal=false

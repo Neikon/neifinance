@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.Neikon.NeiFinance</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>NeiFinance</name>
+  <summary>Personal finance tracker (PoC)</summary>
+  <description>
+    <p>Track income and expenses locally, with an MCP server sharing the same SQLite database.</p>
+  </description>
+  <launchable type="desktop-id">io.github.Neikon.NeiFinance.desktop</launchable>
+  <provides>
+    <binary>neifinance</binary>
+    <binary>neifinance-mcp</binary>
+  </provides>
+</component>

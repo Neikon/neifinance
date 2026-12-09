@@ -2,4 +2,5 @@
 /target/
 /*.flatpak
 /build-app/
+/repo/
 /.superpowers/
