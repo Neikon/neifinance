@@ -40,6 +40,29 @@ test("critique fix ids: headline, movements table, hoy and undo", () => {
   assert.ok(html.includes('id="list"'), "missing movements tbody #list");
 });
 
+test("round-2 fix ids: bulk bar, headline cta, apply confirm, filters, help", () => {
+  for (const id of [
+    "bulk-bar", "bulk-picker", "bulk-apply", "bulk-new-name", "bulk-new-section",
+    "headline-salary-cta", "apply-confirm", "apply-confirm-text", "apply-confirm-btn",
+    "apply-cancel-btn", "objectives-note", "tx-month-filter", "tx-search",
+    "load-more", "category-list", "eq-pattern-list", "eq-concept-list",
+    "equivalence-error", "equivalence-dup-warning", "add-error", "message-dismiss",
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  for (const cmd of ["update_transaction", "delete_transaction", "restore_transaction"]) {
+    assert.ok(html.includes(`"${cmd}"`), `missing invoke "${cmd}"`);
+  }
+  // Help expanders in all three panels; panels carry no tabindex stops.
+  assert.equal((html.match(/<details class="help">/g) || []).length, 3);
+  assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-presupuesto" tabindex'));
+  assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-equivalencias" tabindex'));
+  assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-movimientos" tabindex'));
+  assert.ok(!html.includes("<h1>"));
+  // Bridge headline vocabulary.
+  assert.ok(html.includes("Ahorrado ") && html.includes("sin asignar este mes"));
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");
