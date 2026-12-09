@@ -113,7 +113,7 @@ Transporte stdio. Comando vía Flatpak:
 | `add_transaction` | `{date: "YYYY-MM-DD", kind: "income\|expense", amount: "12,50", category, note?}` | JSON `{"id": "...", "inserted": true\|false}` (`false` = duplicado por huella) |
 | `list_transactions` | `{limit?=20}` | JSON array de movimientos |
 | `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` |
-| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents), `buckets[]` 50/30/20 (target/consumed_pct/remaining_cents), `unassigned[]` |
+| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents), `buckets[]` 50/30/20 (section/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents), `unassigned[]` (category/kind/total_cents/count) |
 | `set_salary` | `{month, amount}` | `{"ok":true}` |
 | `upsert_budget_item` | `{month, section: "income_extra\|needs\|wants\|savings", name, amount}` | `{"ok":true}` |
 | `delete_budget_item` | `{month, section, name}` | `{"ok":true}` |
@@ -127,7 +127,13 @@ Transporte stdio. Comando vía Flatpak:
 API pública de core (consumir tal cual, no renombrar):
 `parse_amount_to_cents(&str)`, `db_path()`, `open_db(&Path)`,
 `add_transaction(&Connection, &NewTx, source) -> AddOutcome::{Inserted,Duplicate}`,
-`list_transactions(&Connection, limit)`, `summary(&Connection)`.
+`list_transactions(&Connection, limit)`, `summary(&Connection)`,
+`validate_new_tx(&NewTx)`, `validate_budget_month/section/amount(...)`,
+`budget_view(&Connection, month)`, `current_month(&Connection)`,
+`set_salary`, `upsert_budget_item`, `delete_budget_item`,
+`apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
+`delete_equivalence`, `assign_unassigned` (firmas completas en
+`crates/neifinance-core/src/lib.rs`).
 Ojo: en DB la columna es `type`; `kind` es solo el nombre en Rust/JSON.
 
 ## Comandos

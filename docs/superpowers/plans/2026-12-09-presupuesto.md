@@ -132,7 +132,7 @@
 
 - [x] **Step 1:** Suite completa: `./scripts/in-dev.sh 'cargo test --workspace'` + `node --test tests/` + `bash scripts/mcp-smoke.sh` (el smoke sigue pasando con 14 herramientas: si asserta lista exacta de 4, actualizarlo a conjunto esperado nuevo).
 - [x] **Step 2:** `cargo build --release` en contenedor → `./packaging/build-flatpak.sh` → `flatpak install --user --reinstall`.
-- [x] **Step 3: Verificación en vivo con limpieza:** lanzar la app con `timeout`, alta manual por MCP de un par de movimientos + equivalencia, captura con `spectacle` comprobando tarjetas B, Sin asignar vacío tras asignar, `apply_actuals_to_plan` por botón; **cerrar la app por PID y comprobar con `pgrep` que no queda ninguna ventana**; borrar filas de prueba de la DB del sandbox.
+- [x] **Step 3: Verificación en vivo con limpieza:** lanzar la app con `timeout`, alta manual por MCP de un par de movimientos + equivalencia, captura con `spectacle` comprobando tarjetas B, Sin asignar vacío tras asignar, `apply_actuals_to_plan` por botón; **cerrar la app por PID y comprobar con `pgrep` que no queda ninguna ventana**; borrar filas de prueba de la DB del sandbox. *(Desviaciones anotadas por el revisor de Task 6: «Sin asignar» no quedó vacío —las 3 filas preexistentes del autor, correctamente intactas— y el botón se ejercitó vía MCP, no por clic en UI.)*
 - [ ] **Step 4:** Re-indexar codebase-memory con persistencia; commit(s) docs/artefacto; `git push` de la rama `presupuesto` y PR contra `poc-tauri-mcp`. (Lo ejecuta el controlador tras Task 6.)
 
 ## Self-review (spec ↔ plan)
