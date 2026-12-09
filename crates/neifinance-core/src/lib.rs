@@ -901,13 +901,14 @@ pub fn delete_equivalence(conn: &Connection, pattern: &str, section: &str) -> Re
     if pattern.trim().is_empty() {
         return Err("equivalence pattern must not be empty".into());
     }
-    for eq in list_equivalences(conn)? {
+    let tx = begin_write_tx(conn)?;
+    for eq in list_equivalences(&tx)? {
         if eq.section == section && normalize(&eq.pattern) == normalize(pattern) {
-            conn.execute("DELETE FROM equivalences WHERE id = ?1", params![eq.id])
+            tx.execute("DELETE FROM equivalences WHERE id = ?1", params![eq.id])
                 .map_err(|e| e.to_string())?;
         }
     }
-    Ok(())
+    tx.commit().map_err(|e| e.to_string())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]

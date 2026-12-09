@@ -47,6 +47,14 @@ fn require_concept_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn require_not_salary_income(section: &str, from_category: &str) -> Result<(), String> {
+    // Mirror core assign_unassigned: income sections are income_extra.
+    if section == "income_extra" && from_category.trim().eq_ignore_ascii_case("sueldo") {
+        return Err("cannot assign salary income ('sueldo') to a concept".to_string());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn get_budget(month: String) -> Result<BudgetView, String> {
     validate_budget_month(&month)?;
@@ -134,6 +142,7 @@ fn assign_unassigned(
     validate_budget_section(&section)?;
     require_non_empty(&from_category, "from_category must not be empty")?;
     require_concept_name(&concept_name)?;
+    require_not_salary_income(&section, &from_category)?;
     let conn = open_db(&db_path())?;
     core_assign(&conn, &month, &from_category, &concept_name, &section)
 }

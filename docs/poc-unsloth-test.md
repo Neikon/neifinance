@@ -151,6 +151,7 @@ del plan; `assign_unassigned(month, from_category, concept_name, section)`
 re-etiqueta esos movimientos **solo en ese mes**, crea el concepto en el plan
 si falta (cantidad inicial = total real asignado) y guarda la equivalencia
 texto→concepto para la próxima vez. `upsert_equivalence` mantiene esa tabla
-a mano si hace falta, y `apply_actuals_to_plan(month)` fija cada cantidad
-planificada a su total real del mes (botón «Convertir datos reales en
-plan» en la pestaña Presupuesto).
+a mano si hace falta, y `apply_actuals_to_plan(month)` fija la cantidad
+planificada solo de los conceptos con real > 0 a su total real del mes
+(y el sueldo previsto solo si el sueldo real es > 0; botón «Convertir
+datos reales en plan» en la pestaña Presupuesto).

@@ -260,6 +260,11 @@ fn mcp_wire_contract() {
     assert_eq!(bad["result"]["isError"], true);
     assert!(!fresh.exists(), "invalid assign_unassigned created the DB file");
 
+    let bad = mcp.call(5, "assign_unassigned", serde_json::json!({
+        "month": "2026-12", "from_category": "  SUELDO ", "concept_name": "Extra", "section": "income_extra"}));
+    assert_eq!(bad["result"]["isError"], true);
+    assert!(!fresh.exists(), "sueldo-income assign_unassigned created the DB file");
+
     mcp.child.kill().ok();
     let _ = std::fs::remove_file(&fresh);
 }

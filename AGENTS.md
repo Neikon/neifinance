@@ -113,12 +113,12 @@ Transporte stdio. Comando vía Flatpak:
 | `add_transaction` | `{date: "YYYY-MM-DD", kind: "income\|expense", amount: "12,50", category, note?}` | JSON `{"id": "...", "inserted": true\|false}` (`false` = duplicado por huella) |
 | `list_transactions` | `{limit?=20}` | JSON array de movimientos |
 | `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` |
-| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents), `buckets[]` 50/30/20 (section/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents), `unassigned[]` (category/kind/total_cents/count) |
+| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents), `buckets[]` 50/30/20 (section/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents), `unassigned[]` (category/kind/total_cents/count) |
 | `set_salary` | `{month, amount}` | `{"ok":true}` |
 | `upsert_budget_item` | `{month, section: "income_extra\|needs\|wants\|savings", name, amount}` | `{"ok":true}` |
 | `delete_budget_item` | `{month, section, name}` | `{"ok":true}` |
 | `apply_actuals_to_plan` | `{month}` | `{"ok":true, "updated_items": N, "salary_updated": bool, "unassigned_groups": N}` |
-| `list_equivalences` | — | JSON array de equivalencias (pattern/concept_name/section) |
+| `list_equivalences` | — | JSON array de equivalencias (id/pattern/concept_name/section) |
 | `upsert_equivalence` | `{pattern, concept_name, section}` | `{"ok":true}` |
 | `delete_equivalence` | `{pattern, section}` | `{"ok":true}` |
 | `list_unassigned` | `{month?}` (defecto: mes actual) | JSON array de grupos sin asignar del mes |

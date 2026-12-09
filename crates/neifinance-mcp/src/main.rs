@@ -110,6 +110,14 @@ fn require_concept_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn require_not_salary_income(section: &str, from_category: &str) -> Result<(), String> {
+    // Mirror core assign_unassigned: income sections are income_extra.
+    if section == "income_extra" && from_category.trim().eq_ignore_ascii_case("sueldo") {
+        return Err("cannot assign salary income ('sueldo') to a concept".to_string());
+    }
+    Ok(())
+}
+
 /// A core failure becomes a tool-level error (isError + legible text): the
 /// tool ran, the request was well-formed, and nothing was written.
 fn text_or_error(result: Result<String, String>) -> Result<CallToolResult, McpError> {
@@ -288,6 +296,7 @@ impl NeiFinance {
             validate_budget_section(&p.section)?;
             require_non_empty(&p.from_category, "from_category must not be empty")?;
             require_concept_name(&p.concept_name)?;
+            require_not_salary_income(&p.section, &p.from_category)?;
             let conn = open_db(&db_path())?;
             ok_with(&core_assign(&conn, &p.month, &p.from_category, &p.concept_name, &p.section)?)
         })())
