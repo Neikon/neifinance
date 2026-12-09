@@ -143,6 +143,23 @@ pub fn open_db(path: &Path) -> Result<Connection, String> {
              created_at TEXT NOT NULL)",
     )
     .map_err(|e| e.to_string())?;
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS budget_months(\
+             month TEXT PRIMARY KEY, \
+             salary_cents INTEGER NOT NULL DEFAULT 0); \
+         CREATE TABLE IF NOT EXISTS budget_items(\
+             id TEXT PRIMARY KEY, \
+             month TEXT NOT NULL, \
+             section TEXT NOT NULL, \
+             name TEXT NOT NULL, \
+             planned_cents INTEGER NOT NULL CHECK(planned_cents>0)); \
+         CREATE TABLE IF NOT EXISTS equivalences(\
+             id TEXT PRIMARY KEY, \
+             pattern TEXT NOT NULL, \
+             concept_name TEXT NOT NULL, \
+             section TEXT NOT NULL)",
+    )
+    .map_err(|e| e.to_string())?;
     Ok(conn)
 }
 
@@ -308,6 +325,210 @@ pub fn summary(conn: &Connection) -> Result<Summary, String> {
         },
     )
     .map_err(|e| e.to_string())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct BudgetItemView {
+    pub section: String,
+    pub name: String,
+    pub planned_cents: i64,
+    pub real_cents: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct BucketView {
+    pub section: String,
+    pub target_cents: i64,
+    pub planned_cents: i64,
+    pub real_cents: i64,
+    pub consumed_pct: i64,
+    pub remaining_cents: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct UnassignedGroup {
+    pub category: String,
+    pub kind: String,
+    pub total_cents: i64,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct BudgetView {
+    pub month: String,
+    pub salary_planned_cents: i64,
+    pub salary_real_cents: i64,
+    pub planned_income_cents: i64,
+    pub items: Vec<BudgetItemView>,
+    pub buckets: Vec<BucketView>,
+    pub unassigned: Vec<UnassignedGroup>,
+}
+
+fn validate_month(month: &str) -> Result<(), String> {
+    let b = month.as_bytes();
+    let digits = |r: std::ops::Range<usize>| {
+        b.get(r).is_some_and(|d| d.iter().all(|c| c.is_ascii_digit()))
+    };
+    if b.len() != 7 || b[4] != b'-' || !digits(0..4) || !digits(5..7) {
+        return Err(format!("invalid month (expected YYYY-MM): {month}"));
+    }
+    let year: i64 = month[0..4].parse().map_err(|_| format!("invalid month: {month}"))?;
+    let mon: u32 = month[5..7].parse().map_err(|_| format!("invalid month: {month}"))?;
+    if year == 0 || !(1..=12).contains(&mon) {
+        return Err(format!("invalid month: {month}"));
+    }
+    Ok(())
+}
+
+pub fn current_month(conn: &Connection) -> Result<String, String> {
+    conn.query_row("SELECT strftime('%Y-%m','now')", [], |r| r.get(0))
+        .map_err(|e| e.to_string())
+}
+
+/// Pure read: resolves the effective plan for `month` in memory (copying the
+/// nearest stored month < `month` when the month itself has no row) and never
+/// writes. Real totals match by normalized category + section-coherent kind.
+pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String> {
+    validate_month(month)?;
+
+    // Effective plan month: the month itself, else nearest stored month before it.
+    let effective: Option<(String, i64)> = conn
+        .query_row(
+            "SELECT month, salary_cents FROM budget_months WHERE month = ?1",
+            params![month],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    let (salary_planned_cents, plan_month) = match effective {
+        Some((m, s)) => (s, Some(m)),
+        None => conn
+            .query_row(
+                "SELECT month, salary_cents FROM budget_months WHERE month < ?1 \
+                 ORDER BY month DESC LIMIT 1",
+                params![month],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?
+            .map(|(m, s)| (s, Some(m)))
+            .unwrap_or((0, None)),
+    };
+
+    let mut items: Vec<BudgetItemView> = Vec::new();
+    if let Some(plan_month) = &plan_month {
+        let mut stmt = conn
+            .prepare(
+                "SELECT section, name, planned_cents FROM budget_items \
+                 WHERE month = ?1 ORDER BY rowid ASC",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![plan_month], |r| {
+                Ok(BudgetItemView {
+                    section: r.get(0)?,
+                    name: r.get(1)?,
+                    planned_cents: r.get(2)?,
+                    real_cents: 0,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            items.push(row.map_err(|e| e.to_string())?);
+        }
+    }
+
+    let planned_income_cents: i64 = items
+        .iter()
+        .filter(|i| i.section == "income_extra")
+        .fold(salary_planned_cents, |acc, i| acc.saturating_add(i.planned_cents));
+
+    let coherent_kind = |section: &str| match section {
+        "income_extra" => Some("income"),
+        "needs" | "wants" | "savings" => Some("expense"),
+        _ => None,
+    };
+
+    let mut salary_real_cents: i64 = 0;
+    let mut unassigned: Vec<UnassignedGroup> = Vec::new();
+    let mut stmt = conn
+        .prepare(
+            "SELECT type, amount_cents, category FROM transactions \
+             WHERE substr(date, 1, 7) = ?1 ORDER BY date ASC, created_at ASC, rowid ASC",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![month], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
+        })
+        .map_err(|e| e.to_string())?;
+    for row in rows {
+        let (kind, amount_cents, category) = row.map_err(|e| e.to_string())?;
+        let norm = normalize(&category);
+        if kind == "income" && norm == "sueldo" {
+            salary_real_cents = salary_real_cents.saturating_add(amount_cents);
+            continue;
+        }
+        match items
+            .iter_mut()
+            .find(|i| normalize(&i.name) == norm && coherent_kind(&i.section) == Some(kind.as_str()))
+        {
+            Some(item) => item.real_cents = item.real_cents.saturating_add(amount_cents),
+            None => match unassigned
+                .iter_mut()
+                .find(|g| normalize(&g.category) == norm && g.kind == kind)
+            {
+                Some(g) => {
+                    g.total_cents = g.total_cents.saturating_add(amount_cents);
+                    g.count += 1;
+                }
+                None => unassigned.push(UnassignedGroup {
+                    category,
+                    kind,
+                    total_cents: amount_cents,
+                    count: 1,
+                }),
+            },
+        }
+    }
+
+    let buckets = [("needs", 50i128), ("wants", 30i128), ("savings", 20i128)]
+        .iter()
+        .map(|(section, pct)| {
+            let target_cents = (planned_income_cents as i128 * pct / 100) as i64;
+            let planned_cents: i64 = items
+                .iter()
+                .filter(|i| i.section == *section)
+                .fold(0i64, |acc, i| acc.saturating_add(i.planned_cents));
+            let real_cents: i64 = items
+                .iter()
+                .filter(|i| i.section == *section)
+                .fold(0i64, |acc, i| acc.saturating_add(i.real_cents));
+            let consumed_pct: i64 = if target_cents == 0 {
+                0
+            } else {
+                (real_cents as i128 * 100 / target_cents as i128) as i64
+            };
+            BucketView {
+                section: section.to_string(),
+                target_cents,
+                planned_cents,
+                real_cents,
+                consumed_pct,
+                remaining_cents: target_cents.saturating_sub(real_cents),
+            }
+        })
+        .collect();
+
+    Ok(BudgetView {
+        month: month.to_string(),
+        salary_planned_cents,
+        salary_real_cents,
+        planned_income_cents,
+        items,
+        buckets,
+        unassigned,
+    })
 }
 
 #[cfg(test)]
@@ -578,5 +799,182 @@ mod tests {
         let listed = list_transactions(&c, 10).unwrap();
         assert_eq!(listed[0].category, "InsertedFirstDatedLater");
         assert_eq!(listed[1].category, "InsertedSecondDatedEarlier");
+    }
+
+    fn tx(date: &str, kind: &str, amount: &str, category: &str) -> NewTx {
+        NewTx {
+            date: date.into(),
+            kind: kind.into(),
+            amount: amount.into(),
+            category: category.into(),
+            note: String::new(),
+        }
+    }
+
+    fn seed_month(c: &Connection, month: &str, salary_cents: i64) {
+        c.execute(
+            "INSERT INTO budget_months (month, salary_cents) VALUES (?1, ?2)",
+            params![month, salary_cents],
+        )
+        .unwrap();
+    }
+
+    fn seed_item(
+        c: &Connection,
+        id: &str,
+        month: &str,
+        section: &str,
+        name: &str,
+        planned_cents: i64,
+    ) {
+        c.execute(
+            "INSERT INTO budget_items (id, month, section, name, planned_cents) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![id, month, section, name, planned_cents],
+        )
+        .unwrap();
+    }
+
+    fn budget_count(c: &Connection, table: &str, month: Option<&str>) -> i64 {
+        match month {
+            Some(m) => c
+                .query_row(
+                    &format!("SELECT COUNT(*) FROM {table} WHERE month = ?1"),
+                    params![m],
+                    |r| r.get(0),
+                )
+                .unwrap(),
+            None => c
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+                .unwrap(),
+        }
+    }
+
+    #[test]
+    fn budget_view_empty_is_zero_and_reads_do_not_write() {
+        let c = open_db_in_memory();
+        let v = budget_view(&c, "2027-01").unwrap();
+        assert_eq!(v.month, "2027-01");
+        assert_eq!(v.salary_planned_cents, 0);
+        assert_eq!(v.salary_real_cents, 0);
+        assert_eq!(v.planned_income_cents, 0);
+        assert!(v.items.is_empty());
+        assert!(v.unassigned.is_empty());
+        assert_eq!(v.buckets.len(), 3);
+        for b in &v.buckets {
+            assert_eq!(
+                (b.target_cents, b.planned_cents, b.real_cents, b.consumed_pct, b.remaining_cents),
+                (0, 0, 0, 0, 0),
+                "{}",
+                b.section
+            );
+        }
+        // Reading never persists a month/item.
+        assert_eq!(budget_count(&c, "budget_months", None), 0);
+        assert_eq!(budget_count(&c, "budget_items", None), 0);
+        // Bad month formats are rejected.
+        for bad in ["2027-13", "2027-00", "2027-1", "0000-01", "27-01"] {
+            assert!(budget_view(&c, bad).is_err(), "{bad}");
+        }
+        let now = current_month(&c).unwrap();
+        assert_eq!(now.len(), 7);
+        let expected: String = c
+            .query_row("SELECT strftime('%Y-%m','now')", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(now, expected);
+    }
+
+    #[test]
+    fn budget_view_copies_previous_month_without_persisting() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 180000);
+        seed_item(&c, "i1", "2026-12", "needs", "Alquiler", 75000);
+        let v = budget_view(&c, "2027-01").unwrap();
+        assert_eq!(v.salary_planned_cents, 180000);
+        assert_eq!(v.planned_income_cents, 180000);
+        assert_eq!(v.items.len(), 1);
+        assert_eq!(v.items[0].section, "needs");
+        assert_eq!(v.items[0].name, "Alquiler");
+        assert_eq!(v.items[0].planned_cents, 75000);
+        // The copy is in-memory only: no 2027-01 row was created.
+        assert_eq!(budget_count(&c, "budget_months", Some("2027-01")), 0);
+        assert_eq!(budget_count(&c, "budget_months", None), 1);
+        assert_eq!(budget_count(&c, "budget_items", Some("2027-01")), 0);
+    }
+
+    #[test]
+    fn budget_view_matches_real_by_normalized_category() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 180000);
+        seed_item(&c, "i1", "2026-12", "needs", "Alquiler", 75000);
+        add_transaction(&c, &tx("2026-12-01", "income", "1800", "Sueldo"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-02", "expense", "750", "  ALQUILER "), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-03", "expense", "10", "Comida"), "agent").unwrap();
+        // A transaction from another month must not leak into the view.
+        add_transaction(&c, &tx("2026-11-30", "expense", "99", "Comida"), "agent").unwrap();
+
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.salary_real_cents, 180000);
+        let alquiler = v.items.iter().find(|i| i.name == "Alquiler").unwrap();
+        assert_eq!(alquiler.real_cents, 75000);
+        assert_eq!(v.unassigned.len(), 1);
+        assert_eq!(v.unassigned[0].category, "Comida");
+        assert_eq!(v.unassigned[0].kind, "expense");
+        assert_eq!(v.unassigned[0].total_cents, 1000);
+        assert_eq!(v.unassigned[0].count, 1);
+    }
+
+    #[test]
+    fn budget_view_bucket_targets_pct_and_remaining() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 200000);
+        seed_item(&c, "e1", "2026-12", "income_extra", "Extras", 25000);
+        seed_item(&c, "i1", "2026-12", "needs", "Alquiler", 75000);
+        add_transaction(&c, &tx("2026-12-02", "expense", "562,50", "Alquiler"), "agent").unwrap();
+
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.planned_income_cents, 225000);
+        let bucket = |s: &str| v.buckets.iter().find(|b| b.section == s).unwrap();
+        let needs = bucket("needs");
+        assert_eq!(needs.target_cents, 112500);
+        assert_eq!(needs.planned_cents, 75000);
+        assert_eq!(needs.real_cents, 56250);
+        assert_eq!(needs.consumed_pct, 50);
+        assert_eq!(needs.remaining_cents, 56250);
+        let wants = bucket("wants");
+        assert_eq!(wants.target_cents, 67500);
+        assert_eq!(wants.consumed_pct, 0);
+        assert_eq!(wants.remaining_cents, 67500);
+        let savings = bucket("savings");
+        assert_eq!(savings.target_cents, 45000);
+        assert_eq!(savings.remaining_cents, 45000);
+    }
+
+    #[test]
+    fn budget_view_incoherent_kind_falls_to_unassigned() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 180000);
+        seed_item(&c, "i1", "2026-12", "needs", "Alquiler", 75000);
+        // Income named like an expense concept: not the concept, not salary.
+        add_transaction(&c, &tx("2026-12-02", "income", "750", "Alquiler"), "agent").unwrap();
+        // Expense named "Sueldo": salary real requires income kind.
+        add_transaction(&c, &tx("2026-12-03", "expense", "1800", "Sueldo"), "agent").unwrap();
+
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.salary_real_cents, 0);
+        assert_eq!(v.items[0].real_cents, 0);
+        assert_eq!(v.unassigned.len(), 2);
+        let income_group = v
+            .unassigned
+            .iter()
+            .find(|g| g.kind == "income" && g.category == "Alquiler")
+            .unwrap();
+        assert_eq!((income_group.total_cents, income_group.count), (75000, 1));
+        let sueldo_group = v
+            .unassigned
+            .iter()
+            .find(|g| g.kind == "expense" && g.category == "Sueldo")
+            .unwrap();
+        assert_eq!((sueldo_group.total_cents, sueldo_group.count), (180000, 1));
     }
 }
