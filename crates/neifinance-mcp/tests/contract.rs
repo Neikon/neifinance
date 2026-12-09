@@ -199,10 +199,11 @@ fn mcp_wire_contract() {
     assert_eq!(bucket(&v, "needs")["real_cents"], 80000);
     assert!(v["unassigned"].as_array().unwrap().iter().all(|g| g["category"] != "SEGCAIXA"));
 
-    // apply_actuals_to_plan fixes planned to real (Alquiler 750 -> 700).
+    // apply_actuals_to_plan fixes planned to real (Alquiler 750 -> 700);
+    // Seguro casa already equals its real total, so it is not counted.
     let applied = ok(&mcp.call(19, "apply_actuals_to_plan", serde_json::json!({"month": "2026-12"})));
     assert_eq!(applied, serde_json::json!({
-        "ok": true, "updated_items": 2, "salary_updated": false, "unassigned_groups": 1}));
+        "ok": true, "updated_items": 1, "salary_updated": false, "unassigned_groups": 1}));
     let v: serde_json::Value = serde_json::from_str(
         &tool_text(&mcp.call(20, "get_budget", serde_json::json!({"month": "2026-12"})))).unwrap();
     assert_eq!(item(&v, "Alquiler")["planned_cents"], 70000);

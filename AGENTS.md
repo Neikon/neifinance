@@ -117,7 +117,7 @@ Transporte stdio. Comando vía Flatpak:
 | `set_salary` | `{month, amount}` | `{"ok":true}` |
 | `upsert_budget_item` | `{month, section: "income_extra\|needs\|wants\|savings", name, amount}` | `{"ok":true}` |
 | `delete_budget_item` | `{month, section, name}` | `{"ok":true}` |
-| `apply_actuals_to_plan` | `{month}` | `{"ok":true, "updated_items": N, "salary_updated": bool, "unassigned_groups": N}` |
+| `apply_actuals_to_plan` | `{month}` | `{"ok":true, "updated_items": N (solo los que cambian), "salary_updated": bool, "unassigned_groups": N}` |
 | `list_equivalences` | — | JSON array de equivalencias (id/pattern/concept_name/section) |
 | `upsert_equivalence` | `{pattern, concept_name, section}` | `{"ok":true}` |
 | `delete_equivalence` | `{pattern, section}` | `{"ok":true}` |

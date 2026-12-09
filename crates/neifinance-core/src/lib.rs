@@ -508,7 +508,8 @@ pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>
             let consumed_pct: i64 = if target_cents == 0 {
                 0
             } else {
-                (real_cents as i128 * 100 / target_cents as i128) as i64
+                i64::try_from(real_cents as i128 * 100 / target_cents as i128)
+                    .unwrap_or(i64::MAX)
             };
             BucketView {
                 section: section.to_string(),
@@ -792,6 +793,8 @@ pub fn delete_budget_item(
     tx.commit().map_err(|e| e.to_string())
 }
 
+/// Result of `apply_actuals_to_plan`: `updated_items` counts only items
+/// whose planned amount actually changed (planned != real).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ApplySummary {
     pub updated_items: usize,
@@ -806,7 +809,7 @@ pub fn apply_actuals_to_plan(conn: &Connection, month: &str) -> Result<ApplySumm
     let view = budget_view(&tx, month)?;
     let mut updated_items = 0usize;
     for item in &view.items {
-        if item.real_cents > 0 {
+        if item.real_cents > 0 && item.real_cents != item.planned_cents {
             tx.execute(
                 "UPDATE budget_items SET planned_cents = ?1 \
                  WHERE month = ?2 AND section = ?3 AND name = ?4",
@@ -946,7 +949,8 @@ pub fn assign_unassigned(
     // effective plan of `month` aborts with nothing persisted.
     check_concept_free(&tx, month, section, concept_name)?;
     ensure_month_conn(&tx, month)?;
-    let kind = section_kind(section).expect("section validated above");
+    let kind = section_kind(section)
+        .ok_or_else(|| format!("invalid section: {section}"))?;
     let from_norm = normalize(from_category);
 
     let mut stmt = tx
@@ -1620,6 +1624,9 @@ mod tests {
         assert_eq!(planned("Alquiler"), 75000);
         assert_eq!(planned("Ocio"), 10000);
         assert_eq!(v.items.len(), 2);
+        // Second apply: planned already equals real, so nothing counts.
+        let s2 = apply_actuals_to_plan(&c, "2026-12").unwrap();
+        assert_eq!(s2.updated_items, 0);
 
         // Empty plan: no items invented, unassigned untouched.
         let c = open_db_in_memory();
