@@ -165,7 +165,13 @@ pub fn open_db(path: &Path) -> Result<Connection, String> {
              id TEXT PRIMARY KEY, \
              pattern TEXT NOT NULL, \
              concept_name TEXT NOT NULL, \
-             section TEXT NOT NULL)",
+             section TEXT NOT NULL); \
+         CREATE TABLE IF NOT EXISTS portfolio_items(\
+             id INTEGER PRIMARY KEY AUTOINCREMENT, \
+             section TEXT NOT NULL CHECK(section IN ('savings','investments')), \
+             entity TEXT NOT NULL, \
+             concept TEXT NOT NULL, \
+             amount_cents INTEGER NOT NULL CHECK(amount_cents>0))",
     )
     .map_err(|e| e.to_string())?;
     Ok(conn)
@@ -1180,6 +1186,187 @@ pub fn assign_unassigned(
     Ok(summary)
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PortfolioItem {
+    pub id: i64,
+    pub section: String,
+    pub entity: String,
+    pub concept: String,
+    pub amount_cents: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PortfolioView {
+    pub total_cents: i64,
+    pub savings_cents: i64,
+    pub investments_cents: i64,
+    pub items: Vec<PortfolioItem>,
+}
+
+/// Reusable pre-validation (e.g. before opening the DB): the 2 portfolio
+/// sections, non-empty entity/concept after trim, positive amount.
+pub fn validate_portfolio_item(
+    section: &str,
+    entity: &str,
+    concept: &str,
+    amount_cents: i64,
+) -> Result<(), String> {
+    match section {
+        "savings" | "investments" => {}
+        _ => {
+            return Err(format!(
+                "invalid portfolio section (expected savings|investments): {section}"
+            ))
+        }
+    }
+    if entity.trim().is_empty() {
+        return Err("entity must not be empty".into());
+    }
+    if concept.trim().is_empty() {
+        return Err("concept must not be empty".into());
+    }
+    if amount_cents <= 0 {
+        return Err("amount_cents must be positive".into());
+    }
+    Ok(())
+}
+
+pub fn add_portfolio_item(
+    conn: &Connection,
+    section: &str,
+    entity: &str,
+    concept: &str,
+    amount_cents: i64,
+) -> Result<PortfolioItem, String> {
+    validate_portfolio_item(section, entity, concept, amount_cents)?;
+    let tx = begin_write_tx(conn)?;
+    tx.execute(
+        "INSERT INTO portfolio_items (section, entity, concept, amount_cents) \
+         VALUES (?1, ?2, ?3, ?4)",
+        params![section, entity.trim(), concept.trim(), amount_cents],
+    )
+    .map_err(|e| e.to_string())?;
+    let item = PortfolioItem {
+        id: tx.last_insert_rowid(),
+        section: section.to_string(),
+        entity: entity.trim().to_string(),
+        concept: concept.trim().to_string(),
+        amount_cents,
+    };
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(item)
+}
+
+pub fn update_portfolio_item(
+    conn: &Connection,
+    id: i64,
+    section: &str,
+    entity: &str,
+    concept: &str,
+    amount_cents: i64,
+) -> Result<PortfolioItem, String> {
+    validate_portfolio_item(section, entity, concept, amount_cents)?;
+    let tx = begin_write_tx(conn)?;
+    let rows = tx
+        .execute(
+            "UPDATE portfolio_items SET section = ?1, entity = ?2, concept = ?3, \
+             amount_cents = ?4 WHERE id = ?5",
+            params![section, entity.trim(), concept.trim(), amount_cents, id],
+        )
+        .map_err(|e| e.to_string())?;
+    if rows == 0 {
+        return Err(format!("portfolio item not found: {id}"));
+    }
+    let item = tx
+        .query_row(
+            "SELECT id, section, entity, concept, amount_cents \
+             FROM portfolio_items WHERE id = ?1",
+            params![id],
+            |r| {
+                Ok(PortfolioItem {
+                    id: r.get(0)?,
+                    section: r.get(1)?,
+                    entity: r.get(2)?,
+                    concept: r.get(3)?,
+                    amount_cents: r.get(4)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("portfolio item not found: {id}"))?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(item)
+}
+
+pub fn delete_portfolio_item(conn: &Connection, id: i64) -> Result<PortfolioItem, String> {
+    let tx = begin_write_tx(conn)?;
+    let item = tx
+        .query_row(
+            "SELECT id, section, entity, concept, amount_cents \
+             FROM portfolio_items WHERE id = ?1",
+            params![id],
+            |r| {
+                Ok(PortfolioItem {
+                    id: r.get(0)?,
+                    section: r.get(1)?,
+                    entity: r.get(2)?,
+                    concept: r.get(3)?,
+                    amount_cents: r.get(4)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("portfolio item not found: {id}"))?;
+    tx.execute("DELETE FROM portfolio_items WHERE id = ?1", params![id])
+        .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(item)
+}
+
+pub fn portfolio_view(conn: &Connection) -> Result<PortfolioView, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, section, entity, concept, amount_cents \
+             FROM portfolio_items ORDER BY id ASC",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(PortfolioItem {
+                id: r.get(0)?,
+                section: r.get(1)?,
+                entity: r.get(2)?,
+                concept: r.get(3)?,
+                amount_cents: r.get(4)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+    let mut items = Vec::new();
+    let mut savings_cents: i64 = 0;
+    let mut investments_cents: i64 = 0;
+    for row in rows {
+        let item = row.map_err(|e| e.to_string())?;
+        match item.section.as_str() {
+            "savings" => savings_cents = savings_cents.saturating_add(item.amount_cents),
+            "investments" => {
+                investments_cents = investments_cents.saturating_add(item.amount_cents)
+            }
+            _ => {}
+        }
+        items.push(item);
+    }
+    Ok(PortfolioView {
+        total_cents: savings_cents.saturating_add(investments_cents),
+        savings_cents,
+        investments_cents,
+        items,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2024,5 +2211,59 @@ mod tests {
             AddOutcome::Duplicate(existing) if existing == id
         ));
         assert_eq!(summary(&c).unwrap().count, 1);
+    }
+
+    #[test]
+    fn portfolio_add_list_totals_by_section() {
+        let conn = open_db(&Path::new(":memory:")).unwrap();
+        assert_eq!(portfolio_view(&conn).unwrap().total_cents, 0); // tabla vacía: ceros, sin NaN
+        let a = add_portfolio_item(&conn, "savings", "Banco", "Fondo emergencia", 200_000).unwrap();
+        let b = add_portfolio_item(&conn, "investments", "MyInvestor", "MSCI World", 30_000).unwrap();
+        let c = add_portfolio_item(&conn, "investments", "Indexa", "Renta fija", 70_000).unwrap();
+        let v = portfolio_view(&conn).unwrap();
+        assert_eq!(v.total_cents, 300_000);
+        assert_eq!(v.savings_cents, 200_000);
+        assert_eq!(v.investments_cents, 100_000);
+        assert_eq!(v.items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![a.id, b.id, c.id]); // orden de inserción
+        assert_eq!(v.items[1].entity, "MyInvestor");
+    }
+
+    #[test]
+    fn portfolio_update_moves_section_and_delete_returns_item() {
+        let conn = open_db(&Path::new(":memory:")).unwrap();
+        let b = add_portfolio_item(&conn, "investments", "MyInvestor", "MSCI World", 30_000).unwrap();
+        // Mover de bloque editando la sección recalcula totales de ambos bloques.
+        let moved = update_portfolio_item(&conn, b.id, "savings", "MyInvestor", "MSCI World", 50_000).unwrap();
+        assert_eq!(moved.section, "savings");
+        assert_eq!(moved.amount_cents, 50_000);
+        let v = portfolio_view(&conn).unwrap();
+        assert_eq!((v.savings_cents, v.investments_cents, v.total_cents), (50_000, 0, 50_000));
+        // Update/delete de id inexistente: error legible, nunca ok silencioso.
+        assert!(update_portfolio_item(&conn, 999, "savings", "X", "Y", 1).is_err());
+        assert!(delete_portfolio_item(&conn, 999).is_err());
+        // Delete devuelve la partida borrada.
+        let gone = delete_portfolio_item(&conn, b.id).unwrap();
+        assert_eq!(gone, moved);
+        assert_eq!(portfolio_view(&conn).unwrap().items.len(), 0);
+    }
+
+    #[test]
+    fn portfolio_validation_rejects_without_writing() {
+        let conn = open_db(&Path::new(":memory:")).unwrap();
+        for (section, entity, concept, cents) in [
+            ("crypto", "E", "C", 100),
+            ("savings", "   ", "C", 100),
+            ("savings", "E", "", 100),
+            ("investments", "E", "C", 0),
+            ("investments", "E", "C", -5),
+        ] {
+            assert!(add_portfolio_item(&conn, section, entity, concept, cents).is_err(),
+                "must reject {section:?} {entity:?} {concept:?} {cents}");
+        }
+        assert_eq!(portfolio_view(&conn).unwrap().items.len(), 0);
+        // Recorte (trim) al guardar y texto literal con HTML/comillas.
+        let it = add_portfolio_item(&conn, "savings", "  Banco X  ", "<b>Colchón</b>", 100).unwrap();
+        assert_eq!(it.entity, "Banco X");
+        assert_eq!(it.concept, "<b>Colchón</b>");
     }
 }
