@@ -68,7 +68,8 @@ App Tauri ───────┘        misma lógica, mismas reglas
 2. **Dedupe por huella determinista.** `fingerprint = fnv1a64` hex sobre
    `date|type|amount_cents|category_norm|note_norm` (norm = trim + minúsculas,
    **solo** eso: no colapsar espacios internos; los `|` de campos libres van
-   escapados). `id` = la huella. Reimportar
+   escapados, con sonda a la huella legada sin escapar para filas viejas).
+   `id` = la huella. Reimportar
    lo mismo ⇒ `Duplicate`, 0 filas nuevas.
 3. **Una sola lógica.** App y MCP llaman a `neifinance-core` sin modificarlo
    desde fuera. El agente nunca ejecuta SQL: solo herramientas tipadas.

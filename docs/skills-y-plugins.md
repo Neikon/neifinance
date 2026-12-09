@@ -11,7 +11,7 @@ el catálogo de herramientas del entorno.
 | Skill / plugin | Qué hace | Cuándo se dispara | Uso aquí |
 |---|---|---|---|
 | `using-superpowers` | Meta-regla: invocar la skill relevante **antes** de actuar (si hay ≥1% de que aplique) | Automática, al inicio de cada conversación | Gobernó toda la sesión |
-| `impeccable` | Diseño/revisión de interfaces: mockups, jerarquía, oscuro, detector antipatrones | «diseña/revisa esta UI» | Mockup aprobado (`mockup.html`) + detector de diseño |
+| `impeccable` | Diseño/revisión de interfaces: mockups, jerarquía, oscuro, detector antipatrones | «diseña/revisa esta UI» | Mockup aprobado (`docs/history/mockup.html`) + detector de diseño |
 | `writing-plans` | Planes de implementación tarea a tarea con tests y review focus | Tras tener spec/diseño, antes de codificar | Plan PoC: `docs/superpowers/plans/2026-12-09-neifinance-poc-tauri-mcp.md` |
 | `subagent-driven-development` | Un subagente implementador + un revisor por tarea; ledger y fix rounds | Plan aprobado + ejecución con subagentes | Tasks 1–6 ejecutadas así (2 fix rounds) |
 | `finishing-a-development-branch` | Verificar tests y presentar opciones de cierre de rama | Al terminar la implementación | Suite en verde + menú de opciones (pendiente de decisión) |

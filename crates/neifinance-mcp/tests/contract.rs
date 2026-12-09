@@ -1,12 +1,12 @@
 //! Wire-contract test: spawn the real binary over stdio and assert the
 //! exact tool list and JSON shapes the UI/agents depend on.
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Child, ChildStdin, ChildStdout, Command};
+use std::process::{Child, ChildStdin, Command};
 
 struct Mcp {
     child: Child,
     stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
+    lines: std::sync::mpsc::Receiver<String>,
 }
 
 impl Mcp {
@@ -16,10 +16,12 @@ impl Mcp {
     }
     fn await_id(&mut self, id: u64) -> serde_json::Value {
         let needle = format!("\"id\":{id}");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         loop {
-            let mut line = String::new();
-            let n = self.stdout.read_line(&mut line).expect("server closed stdout");
-            assert!(n > 0, "server closed stdout waiting for id {id}");
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            assert!(!remaining.is_zero(), "timed out waiting for response id {id}");
+            let line = self.lines.recv_timeout(remaining)
+                .unwrap_or_else(|_| panic!("timed out waiting for response id {id}"));
             if line.contains(&needle) {
                 return serde_json::from_str(&line).unwrap();
             }
@@ -49,8 +51,17 @@ fn mcp_wire_contract() {
         .spawn()
         .unwrap();
     let stdin = child.stdin.take().unwrap();
-    let stdout = BufReader::new(child.stdout.take().unwrap());
-    let mut mcp = Mcp { child, stdin, stdout };
+    let raw_stdout = child.stdout.take().unwrap();
+    let (tx, lines) = std::sync::mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        for line in BufReader::new(raw_stdout).lines() {
+            match line {
+                Ok(l) => { if tx.send(l).is_err() { break; } }
+                Err(_) => break,
+            }
+        }
+    });
+    let mut mcp = Mcp { child, stdin, lines };
 
     mcp.send(serde_json::json!({
         "jsonrpc": "2.0", "id": 1, "method": "initialize",

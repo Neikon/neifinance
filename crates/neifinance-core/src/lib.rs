@@ -3,12 +3,18 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 pub struct NewTx {
+    /// Date in YYYY-MM-DD format
     pub date: String,
-    pub kind: String, // income | expense
-    pub amount: String, // euros as text, e.g. "12,50"
+    /// income or expense
+    pub kind: String,
+    /// Amount in euros as text, e.g. "12,50"
+    pub amount: String,
+    /// Category, e.g. "Comida"
     pub category: String,
+    /// Optional note
+    #[serde(default)]
     pub note: String,
 }
 
@@ -49,6 +55,17 @@ pub fn parse_amount_to_cents(s: &str) -> Result<i64, String> {
     let normalized = if t.contains('.') && t.contains(',') {
         let decimal = if t.rfind('.') > t.rfind(',') { '.' } else { ',' };
         let other = if decimal == '.' { ',' } else { '.' };
+        // Thousands grouping must be well-formed: first group 1-3 digits,
+        // every following group exactly 3 ("1.234,56", not "1,2.3").
+        let int_str = &t[..t.rfind(decimal).unwrap()];
+        let mut groups = int_str.split(other);
+        let first_ok = groups.next().is_some_and(|g| {
+            !g.is_empty() && g.len() <= 3 && g.bytes().all(|b| b.is_ascii_digit())
+        });
+        let rest_ok = groups.all(|g| g.len() == 3 && g.bytes().all(|b| b.is_ascii_digit()));
+        if !first_ok || !rest_ok {
+            return Err(format!("invalid amount: {s}"));
+        }
         t.replace(other, "").replace(decimal, ".")
     } else {
         t.replace(',', ".")
@@ -179,6 +196,23 @@ fn fingerprint(date: &str, kind: &str, amount_cents: i64, category: &str, note: 
     format!("{hash:016x}")
 }
 
+/// Pre-escape fingerprint (rows written before the escape fix). Probed on
+/// insert so a re-added transaction with `\` or `|` in free text still
+/// dedupes against its stored legacy row instead of duplicating.
+fn legacy_fingerprint(date: &str, kind: &str, amount_cents: i64, category: &str, note: &str) -> String {
+    let payload = format!(
+        "{date}|{kind}|{amount_cents}|{}|{}",
+        normalize(category),
+        normalize(note)
+    );
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in payload.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{hash:016x}")
+}
+
 fn existing_id(conn: &Connection, fingerprint: &str) -> Result<Option<String>, String> {
     conn.query_row(
         "SELECT id FROM transactions WHERE fingerprint = ?1",
@@ -208,6 +242,12 @@ pub fn add_transaction(conn: &Connection, tx: &NewTx, source: &str) -> Result<Ad
     let id = fingerprint(&tx.date, &tx.kind, amount_cents, &tx.category, &tx.note);
     if let Some(existing) = existing_id(conn, &id)? {
         return Ok(AddOutcome::Duplicate(existing));
+    }
+    let legacy = legacy_fingerprint(&tx.date, &tx.kind, amount_cents, &tx.category, &tx.note);
+    if legacy != id {
+        if let Some(existing) = existing_id(conn, &legacy)? {
+            return Ok(AddOutcome::Duplicate(existing));
+        }
     }
     match conn.execute(
         "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at) \
@@ -396,6 +436,71 @@ mod tests {
         assert_eq!(parse_amount_to_cents("1.234.567,89").unwrap(), 123456789);
         // Ambiguous single-separator thousands stay rejected (>2 decimals).
         assert!(parse_amount_to_cents("1.234").is_err());
+        // Malformed grouping (groups after the first must be 3 digits).
+        assert!(parse_amount_to_cents("1,2.3").is_err());
+        assert!(parse_amount_to_cents("12,34.56").is_err());
+        assert!(parse_amount_to_cents("1.23,45").is_err());
+    }
+
+    #[test]
+    fn legacy_fingerprint_rows_still_dedupe() {
+        let c = open_db_in_memory();
+        // Row as written before the escape fix: unescaped payload, note has a backslash.
+        let legacy_id = legacy_fingerprint("2026-12-09", "expense", 100, "Viajes", r"ruta\aqui");
+        c.execute(
+            "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at) \
+             VALUES (?1, ?1, '2026-12-09', 'expense', 100, 'Viajes', ?2, 'agent', '2026-12-09T00:00:00.000Z')",
+            params![legacy_id, r"ruta\aqui"],
+        )
+        .unwrap();
+        let tx = NewTx {
+            date: "2026-12-09".into(),
+            kind: "expense".into(),
+            amount: "1".into(),
+            category: "Viajes".into(),
+            note: r"ruta\aqui".into(),
+        };
+        match add_transaction(&c, &tx, "agent").unwrap() {
+            AddOutcome::Duplicate(existing) => assert_eq!(existing, legacy_id),
+            other => panic!("expected Duplicate(legacy), got {other:?}"),
+        }
+        assert_eq!(summary(&c).unwrap().count, 1);
+    }
+
+    #[test]
+    fn ui_serde_contract_shapes() {
+        // Exactly the JSON the Tauri UI sends on submit.
+        let tx: NewTx = serde_json::from_value(serde_json::json!({
+            "date": "2026-12-09", "kind": "expense", "amount": "12,50",
+            "category": "Comida", "note": "Super"
+        }))
+        .unwrap();
+        assert_eq!(tx.amount, "12,50");
+        // Missing note defaults to "" (MCP callers may omit it).
+        let no_note: NewTx = serde_json::from_value(serde_json::json!({
+            "date": "2026-12-09", "kind": "income", "amount": "5", "category": "Otros"
+        }))
+        .unwrap();
+        assert_eq!(no_note.note, "");
+        // AddOutcome wire shape the UI reads (result.outcome).
+        assert_eq!(
+            serde_json::to_value(AddOutcome::Inserted("abc".into())).unwrap(),
+            serde_json::json!({"outcome": "Inserted", "id": "abc"})
+        );
+        assert_eq!(
+            serde_json::to_value(AddOutcome::Duplicate("abc".into())).unwrap(),
+            serde_json::json!({"outcome": "Duplicate", "id": "abc"})
+        );
+        // Tx/Summary field names the UI reads.
+        let c = open_db_in_memory();
+        add_transaction(&c, &tx, "manual").unwrap();
+        let listed = list_transactions(&c, 10).unwrap();
+        let v = serde_json::to_value(&listed[0]).unwrap();
+        for key in ["id", "date", "kind", "amount_cents", "category", "note", "source"] {
+            assert!(v.get(key).is_some(), "Tx missing field {key}");
+        }
+        let s = serde_json::to_value(summary(&c).unwrap()).unwrap();
+        assert_eq!(s, serde_json::json!({"income_cents": 0, "expense_cents": 1250, "count": 1}));
     }
 
     #[test]

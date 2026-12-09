@@ -14,21 +14,6 @@ use rmcp::{
 };
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-struct AddParams {
-    /// Date in YYYY-MM-DD format
-    date: String,
-    /// income or expense
-    kind: String,
-    /// Amount in euros as text, e.g. "12,50"
-    amount: String,
-    /// Category, e.g. "Comida"
-    category: String,
-    /// Optional note
-    #[serde(default)]
-    note: Option<String>,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 struct ListParams {
     /// Max transactions to return (default 20)
     #[serde(default)]
@@ -55,15 +40,9 @@ impl NeiFinance {
     }
 
     #[tool(description = "Add an income/expense transaction. Returns JSON {\"id\": ..., \"inserted\": bool}; a repeated transaction returns inserted:false with the existing id.")]
-    fn add_transaction(&self, Parameters(p): Parameters<AddParams>) -> Result<CallToolResult, McpError> {
+    fn add_transaction(&self, Parameters(p): Parameters<NewTx>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
-            let tx = NewTx {
-                date: p.date,
-                kind: p.kind,
-                amount: p.amount,
-                category: p.category,
-                note: p.note.unwrap_or_default(),
-            };
+            let tx = p;
             // Validate first: invalid input must not even create the DB file.
             validate_new_tx(&tx)?;
             let conn = open_db(&db_path())?;

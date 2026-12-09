@@ -1973,7 +1973,9 @@ name = "neifinance-core"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
+ "schemars 1.2.3",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
