@@ -22,6 +22,12 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   escribir un mes nuevo, objetivos 50/30/20, equivalencias y «Sin asignar»
   asignable; 17 herramientas MCP (ver contrato abajo). Verificado en vivo
   contra el Flatpak instalado (captura y limpieza de marcadores, 2026-12-09).
+- **Inversiones implementado en la rama `presupuesto` (pendiente de merge):**
+  pestaña Inversiones con dos bloques (Ahorros / Cartera), totales y
+  porcentajes por fila, alta/edición/borrado con confirmación; 4 herramientas
+  MCP de cartera (21 en total, ver contrato abajo). Verificado en vivo contra
+  el Flatpak instalado (captura de ventana y limpieza de filas de prueba,
+  2026-12-09).
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -126,6 +132,10 @@ Transporte stdio. Comando vía Flatpak:
 | `delete_equivalence` | `{pattern, section}` | `{"ok":true}` |
 | `list_unassigned` | `{month?}` (defecto: mes actual) | JSON array de grupos sin asignar del mes |
 | `assign_unassigned` | `{month, from_category, concept_name, section}` | `{"ok":true, "retagged": N, "merged": N, "created_item": bool}` (solo ese mes; crea concepto y equivalencia) |
+| `list_portfolio` | — | JSON vista de cartera: `totalCents`, `savingsCents`, `investmentsCents`, `items[]` (id/section/entity/concept/amountCents) |
+| `add_portfolio_item` | `{section: "savings\|investments", entity, concept, amount}` | JSON `{"id": N}` |
+| `update_portfolio_item` | `{id, section, entity, concept, amount}` | JSON del ítem actualizado (id/section/entity/concept/amountCents); error si no existe |
+| `delete_portfolio_item` | `{id}` | JSON del ítem borrado (id/section/entity/concept/amountCents); error si no existe |
 
 API pública de core (consumir tal cual, no renombrar):
 `parse_amount_to_cents(&str)`, `db_path()`, `open_db(&Path)`,
@@ -135,7 +145,9 @@ API pública de core (consumir tal cual, no renombrar):
 `budget_view(&Connection, month)`, `current_month(&Connection)`,
 `set_salary`, `upsert_budget_item`, `delete_budget_item`,
 `apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
-`delete_equivalence`, `assign_unassigned` (firmas completas en
+`delete_equivalence`, `assign_unassigned`,
+`validate_portfolio_item`, `add_portfolio_item`, `update_portfolio_item`,
+`delete_portfolio_item`, `portfolio_view` (firmas completas en
 `crates/neifinance-core/src/lib.rs`).
 Ojo: en DB la columna es `type`; `kind` es solo el nombre en Rust/JSON.
 
@@ -170,7 +182,7 @@ Notas de entorno:
 - `scripts/in-dev.sh` usa `podman run --userns=keep-id` con
   `CARGO_HOME=/work/.cargo-home` sobre el workspace montado. La imagen
   (`neifinance-dev`, 3 GB) se construye una vez: `podman build -t neifinance-dev .devcontainer`.
-- `scripts/mcp-smoke.sh` asserta de verdad (17 herramientas exactas, `pong`
+- `scripts/mcp-smoke.sh` asserta de verdad (21 herramientas exactas, `pong`
   ligado a su respuesta, mismo id en dedupe, importes inválidos sin escribir).
   Si lo tocas, mantén las aserciones ligadas a los `id` de respuesta.
 - rmcp despacha peticiones en sesión en concurrencia: respuestas pueden

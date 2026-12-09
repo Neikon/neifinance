@@ -138,7 +138,7 @@ Veredicto: ☑ PoC OK (aceptada por el autor, 2026-12-09) · ☐ Falla el servid
 
 ## 7. Flujo presupuesto (desde la rama `presupuesto`)
 
-El servidor MCP expone 17 herramientas: las 4 de la PoC (`ping`,
+El servidor MCP expone 21 herramientas: las 4 de la PoC (`ping`,
 `add_transaction`, `list_transactions`, `get_summary`) más `get_budget`,
 `set_salary`, `upsert_budget_item`, `delete_budget_item`,
 `apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
@@ -157,3 +157,22 @@ a mano si hace falta, y `apply_actuals_to_plan(month)` fija la cantidad
 planificada solo de los conceptos con real > 0 a su total real del mes
 (y el sueldo previsto solo si el sueldo real es > 0; botón «Convertir
 datos reales en plan» en la pestaña Presupuesto).
+
+## 8. Inversiones y ahorros
+
+Cuatro herramientas MCP de cartera (aportan el total de 21): `list_portfolio`
+— vista: `totalCents`, `savingsCents`, `investmentsCents`, `items[]`
+(id/section/entity/concept/amountCents) —, `add_portfolio_item`
+(`{section: "savings|investments", entity, concept, amount}` → `{"id": N}`),
+`update_portfolio_item` (`{id, section, entity, concept, amount}` → ítem
+actualizado) y `delete_portfolio_item` (`{id}` → ítem borrado). Importes en
+euros como texto, igual que en movimientos; `section` = `savings` (ahorros) o
+`investments` (cartera).
+
+Flujo típico: el agente apunta «MyInvestor — MSCI World — 300 €» con
+`add_portfolio_item(section="investments", entity="MyInvestor",
+concept="MSCI World", amount="300,00")` y después lee `list_portfolio` para
+dar totales (total / ahorros / cartera) y el importe de cada fila; la pestaña
+Inversiones de la app calcula los porcentajes (% del total y % de su bloque).
+Para corregir una cifra: `update_portfolio_item` con el `id` devuelto al
+crear; para retirarla: `delete_portfolio_item` con ese `id`.
