@@ -89,7 +89,8 @@ prompt 2 es **inicial + 1250** céntimos, no 1250 en absoluto.
 1. «Usa la herramienta `ping` y dime qué responde.»
    Esperado: responde `pong`.
 2. «Añade un gasto de 12,50 € en Comida hoy, nota Supermercado.»
-   Esperado: la app muestra el movimiento al pulsar *Actualizar*.
+   Esperado: la app muestra el movimiento sola en ~2 s (polling + foco);
+   si no, al pulsar *Actualizar*.
 3. «¿Cuánto he gastado en total? Usa `get_summary`.»
    Esperado: **inicial + 1250** céntimos (el alta añade 12,50 €).
 
@@ -100,7 +101,7 @@ prompt 2 es **inicial + 1250** céntimos, no 1250 en absoluto.
 | Conexión al servidor MCP | Unsloth descubre las 4 herramientas | | |
 | 0. Total inicial (antes del prompt 1) | Anotado (resumen app o `get_summary`) | | Inicial: ___ céntimos |
 | 1. `ping` | `pong` | | |
-| 2. Alta de gasto 12,50 € | Movimiento visible tras *Actualizar* | | |
+| 2. Alta de gasto 12,50 € | Movimiento visible solo (~2 s) o tras *Actualizar* | | |
 | 3. `get_summary` | Inicial + 1250 céntimos | | |
 
 Veredicto: ☐ PoC OK · ☐ Falla el servidor · ☐ Falla Flatpak ·

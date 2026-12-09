@@ -129,6 +129,18 @@
     String(now.getMonth() + 1).padStart(2, "0") + "-" +
     String(now.getDate()).padStart(2, "0");
   refresh().catch(showError);
+
+  // Auto-refresh: external writers (agent via MCP) change the DB behind us.
+  // Polling reuses refresh(), which only repaints summary + list (never the form).
+  let refreshing = false;
+  async function autoRefresh() {
+    if (refreshing) return;
+    refreshing = true;
+    try { await refresh(); } catch { /* keep polling quietly */ }
+    finally { refreshing = false; }
+  }
+  setInterval(autoRefresh, 2000);
+  window.addEventListener("focus", autoRefresh);
 </script>
 </body>
 </html>
