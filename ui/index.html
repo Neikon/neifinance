@@ -125,7 +125,24 @@
   </section>
 
   <section id="panel-equivalencias" hidden>
-    <div class="panel"><p class="note">Las equivalencias se gestionan aquí (próximamente).</p></div>
+    <div class="panel">
+      <h2>Equivalencias</h2>
+      <p class="note">El agente mantiene esta tabla vía MCP; los cambios se aplican al asignar/importar. Añadir o borrar una equivalencia afecta a asignaciones futuras; las ya hechas se quedan.</p>
+      <div id="equivalences-list" class="rows"></div>
+      <form id="equivalence-form">
+        <label>Texto del extracto <input id="equivalence-pattern" type="text" required></label>
+        <label>Concepto destino <input id="equivalence-concept" type="text" required></label>
+        <label>Sección
+          <select id="equivalence-section">
+            <option value="needs">Necesidades</option>
+            <option value="wants">Caprichos</option>
+            <option value="savings">Ahorro</option>
+            <option value="income_extra">Ingreso extra</option>
+          </select>
+        </label>
+        <button type="submit">Añadir</button>
+      </form>
+    </div>
   </section>
 
   <section id="panel-movimientos" hidden>
@@ -272,7 +289,7 @@
     if (month < 1) { month = 12; year -= 1; }
     if (month > 12) { month = 1; year += 1; }
     if (year < 1) { year = 1; month = 1; }
-    budgetMonth = year + "-" + String(month).padStart(2, "0");
+    budgetMonth = String(year).padStart(4, "0") + "-" + String(month).padStart(2, "0");
   }
   function monthLabel() {
     const year = budgetMonth.slice(0, 4);
@@ -383,7 +400,7 @@
       stats.appendChild(line1);
       const line2 = h("div", "rowline");
       if (bucket.remaining_cents >= 0) {
-        line2.appendChild(h("span", "k", "Quedan"));
+        line2.appendChild(h("span", "k", bucket.section === "savings" ? "Faltan" : "Quedan"));
         line2.appendChild(h("span", "num pos", formatCents(bucket.remaining_cents)));
       } else {
         line2.appendChild(h("span", "k", "Exceso"));
@@ -529,6 +546,53 @@
     }
   });
 
+  // ---------- Equivalencias ----------
+  // Loaded on tab activation and after each mutation (not polled).
+  async function refreshEquivalences() {
+    const eqs = await invoke("list_equivalences");
+    const listEl2 = document.getElementById("equivalences-list");
+    listEl2.replaceChildren();
+    if (eqs.length === 0) {
+      listEl2.appendChild(h("p", "note", "Sin equivalencias."));
+    }
+    for (const eq of eqs) {
+      const row = h("div", "rowline");
+      row.appendChild(h("span", null,
+        eq.pattern + " → " + eq.concept_name + " · " + (SECTION_LABELS[eq.section] || eq.section)));
+      const del = h("button", "del", "×");
+      del.type = "button";
+      del.setAttribute("aria-label", "Borrar equivalencia " + eq.pattern);
+      del.addEventListener("click", async () => {
+        try {
+          await invoke("delete_equivalence", { pattern: eq.pattern, section: eq.section });
+          showOk("Equivalencia borrada");
+          await refreshEquivalences();
+        } catch (e) {
+          showError(e);
+        }
+      });
+      row.appendChild(del);
+      listEl2.appendChild(row);
+    }
+  }
+
+  document.getElementById("equivalence-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      await invoke("upsert_equivalence", {
+        pattern: document.getElementById("equivalence-pattern").value,
+        conceptName: document.getElementById("equivalence-concept").value,
+        section: document.getElementById("equivalence-section").value,
+      });
+      showOk("Equivalencia guardada");
+      document.getElementById("equivalence-pattern").value = "";
+      document.getElementById("equivalence-concept").value = "";
+      await refreshEquivalences();
+    } catch (e) {
+      showError(e);
+    }
+  });
+
   // ---------- Tabs ----------
   function showTab(tab) {
     activeTab = tab;
@@ -540,6 +604,8 @@
     }
     if (tab === "presupuesto") {
       refreshBudget().catch(showError);
+    } else if (tab === "equivalencias") {
+      refreshEquivalences().catch(showError);
     } else if (tab === "movimientos") {
       refresh().catch(showError);
     }

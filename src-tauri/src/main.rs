@@ -49,6 +49,7 @@ fn require_concept_name(name: &str) -> Result<(), String> {
 
 #[tauri::command]
 fn get_budget(month: String) -> Result<BudgetView, String> {
+    validate_budget_month(&month)?;
     let conn = open_db(&db_path())?;
     core_budget_view(&conn, &month)
 }
@@ -117,6 +118,7 @@ fn delete_equivalence(pattern: String, section: String) -> Result<(), String> {
 
 #[tauri::command]
 fn list_unassigned(month: String) -> Result<Vec<UnassignedGroup>, String> {
+    validate_budget_month(&month)?;
     let conn = open_db(&db_path())?;
     Ok(core_budget_view(&conn, &month)?.unassigned)
 }
