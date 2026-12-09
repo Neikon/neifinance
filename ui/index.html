@@ -51,6 +51,9 @@
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   main { max-width: 1080px; margin: 0 auto; padding: 24px 20px 64px; display: grid; gap: 20px; }
   section[hidden] { display: none; }
+  section { display: grid; gap: 24px; }
+  details.help { margin-top: 16px; }
+  details.help summary { padding: 4px 0; cursor: pointer; }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
   h1 { font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -.02em; }
   h2 { font-size: 1.05rem; margin: 0 0 14px; }
@@ -148,7 +151,7 @@
       </details>
     </div>
 
-    <div class="panel" style="margin-top:20px">
+    <div class="panel">
       <div class="monthnav">
         <button class="ghost" id="month-prev" aria-label="Mes anterior">‹</button>
         <span class="mlabel num" id="month-label"></span>
@@ -179,11 +182,13 @@
       <button class="ghost" id="add-income-extra" style="margin-top:12px">+ concepto</button>
     </div>
 
-    <p class="note" id="objectives-note" style="margin-top:20px">Objetivos: 50% necesidades · 30% caprichos · 20% ahorro, sobre tus ingresos planificados</p>
-    <p class="note" style="margin-top:8px">Diferencia (Planificado − Real): positivo = por debajo del plan; en gastos, Real es lo gastado.</p>
-    <div class="buckets" id="buckets" style="margin-top:8px"></div>
+    <div>
+      <p class="note" id="objectives-note">Objetivos: 50% necesidades · 30% caprichos · 20% ahorro, sobre tus ingresos planificados</p>
+      <p class="note" style="margin-top:8px">Diferencia (Planificado − Real): positivo = por debajo del plan; en gastos, Real es lo gastado.</p>
+      <div class="buckets" id="buckets" style="margin-top:12px"></div>
+    </div>
 
-    <div class="panel" style="margin-top:20px">
+    <div class="panel">
       <h2>Sin asignar</h2>
       <div id="bulk-bar" class="inline-actions" hidden>
         <label style="margin-top:0"><input type="checkbox" id="bulk-select-all"> Seleccionar todo</label>
