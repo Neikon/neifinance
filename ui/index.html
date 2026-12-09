@@ -247,14 +247,12 @@
         },
       });
       if (result.outcome === "Inserted") {
-        messageEl.textContent = "Añadido";
         document.getElementById("amount").value = "";
         document.getElementById("category").value = "";
         document.getElementById("note").value = "";
-      } else {
-        messageEl.textContent = "Duplicado: ya existía";
       }
-      await refresh();
+      await refresh().catch(() => {});
+      messageEl.textContent = result.outcome === "Inserted" ? "Añadido" : "Duplicado: ya existía";
     } catch (e) {
       showError(e);
     }
@@ -300,8 +298,8 @@
   async function saveBudgetItem(section, name, amountText) {
     try {
       await invoke("upsert_budget_item", { month: budgetMonth, section, name, amount: amountText });
+      await refreshBudget(true).catch(() => {});
       showOk("Guardado");
-      await refreshBudget(true);
     } catch (e) {
       showError(e);
       await refreshBudget(true).catch(() => {});
@@ -310,8 +308,8 @@
   async function removeBudgetItem(section, name) {
     try {
       await invoke("delete_budget_item", { month: budgetMonth, section, name });
+      await refreshBudget(true).catch(() => {});
       showOk("Concepto borrado");
-      await refreshBudget(true);
     } catch (e) {
       showError(e);
     }
@@ -487,8 +485,8 @@
             conceptName,
             section,
           });
+          await refreshBudget(true).catch(() => {});
           showOk("Asignado: " + r.retagged + " mov. retagueados, " + r.merged + " fusionados");
-          await refreshBudget(true);
         } catch (e) {
           showError(e);
         }
@@ -510,8 +508,8 @@
   document.getElementById("salary-input").addEventListener("change", async (event) => {
     try {
       await invoke("set_salary", { month: budgetMonth, amount: event.target.value });
+      await refreshBudget(true).catch(() => {});
       showOk("Guardado");
-      await refreshBudget(true);
     } catch (e) {
       showError(e);
       await refreshBudget(true).catch(() => {});
@@ -536,11 +534,11 @@
   document.getElementById("apply-actuals").addEventListener("click", async () => {
     try {
       const r = await invoke("apply_actuals_to_plan", { month: budgetMonth });
+      await refreshBudget(true).catch(() => {});
       showOk(
         "Plan actualizado: " + r.updated_items + " conceptos, sueldo " +
         (r.salary_updated ? "sí" : "no") + ", sin asignar " + r.unassigned_groups
       );
-      await refreshBudget(true);
     } catch (e) {
       showError(e);
     }
@@ -565,8 +563,8 @@
       del.addEventListener("click", async () => {
         try {
           await invoke("delete_equivalence", { pattern: eq.pattern, section: eq.section });
+          await refreshEquivalences().catch(() => {});
           showOk("Equivalencia borrada");
-          await refreshEquivalences();
         } catch (e) {
           showError(e);
         }
@@ -580,14 +578,14 @@
     event.preventDefault();
     try {
       await invoke("upsert_equivalence", {
-        pattern: document.getElementById("equivalence-pattern").value,
-        conceptName: document.getElementById("equivalence-concept").value,
+        pattern: document.getElementById("equivalence-pattern").value.trim(),
+        conceptName: document.getElementById("equivalence-concept").value.trim(),
         section: document.getElementById("equivalence-section").value,
       });
-      showOk("Equivalencia guardada");
       document.getElementById("equivalence-pattern").value = "";
       document.getElementById("equivalence-concept").value = "";
-      await refreshEquivalences();
+      await refreshEquivalences().catch(() => {});
+      showOk("Equivalencia guardada");
     } catch (e) {
       showError(e);
     }
