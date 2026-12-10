@@ -1492,13 +1492,18 @@
       byCat.get(key).movs.push(mov);
     }
     const signed = item.section === "income_extra";
+    // With a single group the header would just repeat the row's name and
+    // total; only separate headers when categories actually differ.
+    const showHeaders = order.length > 1;
     for (const cat of order) {
       const movs = byCat.get(cat).movs;
       const label = byCat.get(cat).label;
-      const gh = h("div", "ghead");
-      gh.append(h("span", null, label),
-        h("span", "num", formatCents(movs.reduce((s, m) => s + m.amount_cents, 0))));
-      det.appendChild(gh);
+      if (showHeaders) {
+        const gh = h("div", "ghead");
+        gh.append(h("span", null, label),
+          h("span", "num", formatCents(movs.reduce((s, m) => s + m.amount_cents, 0))));
+        det.appendChild(gh);
+      }
       for (const mov of movs) {
         const mr = h("div", "mov");
         mr.append(
