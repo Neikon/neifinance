@@ -106,7 +106,13 @@ function mockBridge() {
         return {
           month: args.month || "2026-12",
           salary_planned_cents: 0, salary_real_cents: 0, planned_income_cents: 0,
-          items: [], buckets: [bucket("needs"), bucket("wants"), bucket("savings")], unassigned: [],
+          items: [
+            { section: "needs", name: "Exceso", planned_cents: 1000, real_cents: 2500, movements: [
+              { date: "2026-12-02", category: "Exceso", note: "Extra", amount_cents: 2500 } ] },
+            { section: "wants", name: "Ocio", planned_cents: 15000, real_cents: 6590, movements: [
+              { date: "2026-12-06", category: "Ocio", note: "Cine", amount_cents: 2400 },
+              { date: "2026-12-14", category: "Ocio", note: "Terraza", amount_cents: 4190 } ] }],
+          buckets: [bucket("needs"), bucket("wants"), bucket("savings")], unassigned: [],
         };
       default:
         return {};
@@ -128,6 +134,54 @@ try {
   await page.waitForSelector('[data-tab="inversiones"]');
   check("sin mensaje no hay barra huérfana (#message-bar oculta)",
     !(await page.locator("#message-bar").isVisible()));
+
+  // 0) Presupuesto denso: ratio Real/Planificado, tooltip de diferencia y
+  // desplegable de movimientos exactos (sin fila de total redundante).
+  const ocioRatio = page.locator(".concept-row", { hasText: "Ocio" }).locator(".ratio");
+  check("ratio Real/Planificado de Ocio",
+    ((await ocioRatio.textContent()).replace(/\s+/g, " ")).includes("65,90 € / 150,00 €"));
+  check("el planificado no se duplica en la fila",
+    ((await page.locator(".concept-row", { hasText: "Ocio" }).innerText()).match(/150,00 €/g) || []).length === 1);
+  check("el lápiz va a la derecha del planificado dentro del ratio",
+    await page.locator(".concept-row", { hasText: "Ocio" }).locator(".ratio .planwrap .pencil-btn").isVisible());
+  check("tooltip de diferencia en el ratio",
+    (await ocioRatio.getAttribute("data-tip")).includes("Diferencia +84,10 €"));
+  const ocioDetail = page.locator(".concept-row", { hasText: "Ocio" }).locator(".detail");
+  check("detalle de movimientos cerrado al inicio", !(await ocioDetail.isVisible()));
+  await page.getByRole("button", { name: "Ver movimientos de Ocio" }).click();
+  await ocioDetail.waitFor({ state: "visible" });
+  const detailText = await ocioDetail.innerText();
+  check("desplegable lista los movimientos exactos",
+    detailText.includes("Cine") && detailText.includes("24,00 €") && detailText.includes("Terraza"));
+  check("sin fila «Total real» redundante", !detailText.includes("Total real"));
+  // Over-plan spending turns the real red and says so in the tooltip.
+  const excesoRatio = page.locator(".concept-row", { hasText: "Exceso" }).locator(".ratio");
+  check("real por encima del plan va en rojo",
+    ((await excesoRatio.locator(".real").getAttribute("class")) || "").includes("bad"));
+  check("tooltip dice que te pasas del plan",
+    (await excesoRatio.getAttribute("data-tip")).includes("Te pasas del plan por 15,00 €"));
+  // Hovering the pencil swaps the planned text for the input box.
+  const ocioWrap = page.locator(".concept-row", { hasText: "Ocio" }).locator(".planwrap");
+  const wrapBox = await ocioWrap.boundingBox();
+  await page.mouse.move(wrapBox.x + wrapBox.width / 2, wrapBox.y + wrapBox.height / 2, { steps: 3 });
+  await page.waitForFunction(() => {
+    const row = [...document.querySelectorAll(".concept-row")].find((r) => r.textContent.includes("Ocio"));
+    return row && row.querySelector(".planwrap").matches(":hover") &&
+      getComputedStyle(row.querySelector(".plan-edit")).display !== "none";
+  });
+  check("al pasar el ratón el lápiz revela el input",
+    await page.locator(".concept-row", { hasText: "Ocio" }).locator(".plan-edit").isVisible());
+  // Keyboard path: focus the real pencil button, Enter enters editing and focuses the input.
+  await page.mouse.move(0, 0);
+  await page.locator(".concept-row", { hasText: "Ocio" }).locator(".pencil-btn").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => {
+    const row = [...document.querySelectorAll(".concept-row")].find((r) => r.textContent.includes("Ocio"));
+    return row && row.querySelector(".planwrap").classList.contains("editing") &&
+      row.querySelector(".planwrap").contains(document.activeElement);
+  });
+  check("Enter en el botón lápiz enfoca el input",
+    await page.locator(".concept-row", { hasText: "Ocio" }).locator(".plan-edit").isVisible());
 
   // 1) Tab switch + populated rendering (amounts and percentages, no NaN).
   await page.click('[data-tab="inversiones"]');

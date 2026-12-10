@@ -138,7 +138,7 @@ Transporte stdio. Comando vía Flatpak:
 | `restore_transaction` | `{id, date, kind, amount_cents, category, note?, source, created_at}` (los campos de `delete_transaction`) | `{"ok":true}`; error si ya existe |
 | `list_transactions` | `{limit?=20}` | JSON array de movimientos |
 | `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` |
-| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents), `buckets[]` 50/30/20 (section/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents), `unassigned[]` (category/kind/total_cents/count) |
+| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents/movements[] con date/category/note/amount_cents de los movimientos que suman el real), `buckets[]` 50/30/20 (section/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents), `unassigned[]` (category/kind/total_cents/count) |
 | `set_salary` | `{month, amount}` | `{"ok":true}` |
 | `upsert_budget_item` | `{month, section: "income_extra\|needs\|wants\|savings", name, amount}` | `{"ok":true}` |
 | `delete_budget_item` | `{month, section, name}` | `{"ok":true}` |

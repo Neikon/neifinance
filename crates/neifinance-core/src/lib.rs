@@ -463,12 +463,23 @@ pub fn summary(conn: &Connection) -> Result<Summary, String> {
     .map_err(|e| e.to_string())
 }
 
+/// One transaction contributing to an item's `real_cents` (same matching
+/// rule: normalized category == concept name, section-coherent kind).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct BudgetMovementView {
+    pub date: String,
+    pub category: String,
+    pub note: String,
+    pub amount_cents: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct BudgetItemView {
     pub section: String,
     pub name: String,
     pub planned_cents: i64,
     pub real_cents: i64,
+    pub movements: Vec<BudgetMovementView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -567,6 +578,7 @@ pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>
                     name: r.get(1)?,
                     planned_cents: r.get(2)?,
                     real_cents: 0,
+                    movements: Vec::new(),
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -590,17 +602,23 @@ pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>
     let mut unassigned: Vec<UnassignedGroup> = Vec::new();
     let mut stmt = conn
         .prepare(
-            "SELECT type, amount_cents, category FROM transactions \
+            "SELECT type, amount_cents, category, date, note FROM transactions \
              WHERE substr(date, 1, 7) = ?1 ORDER BY date ASC, created_at ASC, rowid ASC",
         )
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map(params![month], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, Option<String>>(4)?.unwrap_or_default(),
+            ))
         })
         .map_err(|e| e.to_string())?;
     for row in rows {
-        let (kind, amount_cents, category) = row.map_err(|e| e.to_string())?;
+        let (kind, amount_cents, category, date, note) = row.map_err(|e| e.to_string())?;
         let norm = normalize(&category);
         if kind == "income" && norm == "sueldo" {
             salary_real_cents = salary_real_cents.saturating_add(amount_cents);
@@ -610,7 +628,15 @@ pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>
             .iter_mut()
             .find(|i| normalize(&i.name) == norm && coherent_kind(&i.section) == Some(kind.as_str()))
         {
-            Some(item) => item.real_cents = item.real_cents.saturating_add(amount_cents),
+            Some(item) => {
+                item.real_cents = item.real_cents.saturating_add(amount_cents);
+                item.movements.push(BudgetMovementView {
+                    date,
+                    category,
+                    note,
+                    amount_cents,
+                });
+            }
             None => match unassigned
                 .iter_mut()
                 .find(|g| normalize(&g.category) == norm && g.kind == kind)
@@ -1758,6 +1784,47 @@ mod tests {
         assert_eq!(v.unassigned[0].kind, "expense");
         assert_eq!(v.unassigned[0].total_cents, 1000);
         assert_eq!(v.unassigned[0].count, 1);
+    }
+
+    #[test]
+    fn budget_view_item_movements_are_the_contributing_transactions() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 180000);
+        seed_item(&c, "i1", "2026-12", "needs", "Supermercado", 30000);
+        let mut t1 = tx("2026-12-03", "expense", "41,20", "Supermercado");
+        t1.note = "Mercadona".into();
+        let mut t2 = tx("2026-12-17", "expense", "26,00", "Supermercado");
+        t2.note = "Mercadona".into();
+        let mut t3 = tx("2026-12-10", "expense", "53,20", "Supermercado");
+        t3.note = "Supeco".into();
+        add_transaction(&c, &t1, "agent").unwrap();
+        add_transaction(&c, &t2, "agent").unwrap();
+        add_transaction(&c, &t3, "agent").unwrap();
+        // Incoherent kind and other month must not leak into the breakdown.
+        add_transaction(&c, &tx("2026-12-05", "income", "9", "Supermercado"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-11-03", "expense", "41,20", "Supermercado"), "agent").unwrap();
+
+        let v = budget_view(&c, "2026-12").unwrap();
+        let item = v.items.iter().find(|i| i.name == "Supermercado").unwrap();
+        assert_eq!(item.real_cents, 12040);
+        let got: Vec<(&str, &str, i64)> = item
+            .movements
+            .iter()
+            .map(|m| (m.date.as_str(), m.note.as_str(), m.amount_cents))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("2026-12-03", "Mercadona", 4120),
+                ("2026-12-10", "Supeco", 5320),
+                ("2026-12-17", "Mercadona", 2600),
+            ]
+        );
+        assert!(item.movements.iter().all(|m| m.category == "Supermercado"));
+        assert_eq!(
+            item.movements.iter().map(|m| m.amount_cents).sum::<i64>(),
+            item.real_cents
+        );
     }
 
     #[test]

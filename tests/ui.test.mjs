@@ -142,6 +142,21 @@ test("portfolio donut ids and slice builder exist, textContent only", () => {
   assert.ok(!donut.includes(".innerHTML"), "donut must paint via DOM/textContent only");
 });
 
+test("presupuesto dense rows: pencil edit, ratio tooltip, movements detail without total row", () => {
+  assert.ok(html.includes('"planwrap"'), "planwrap (pencil/hover input) missing");
+  assert.ok(html.includes('setAttribute("data-tip"'), "ratio difference tooltip missing");
+  assert.ok(html.includes('"Ver movimientos de "'), "movements expander missing");
+  const block = html.slice(html.indexOf("function itemRow"), html.indexOf("function addConceptRow"));
+  assert.ok(!block.includes("Total real"), "detail must not repeat the real total (the ratio already shows it)");
+  assert.ok(!block.includes(".innerHTML"), "budget rows must use textContent only");
+  assert.ok(html.includes('"Sin planificado todavía"'), "zero-plan tooltip text missing");
+  assert.ok(html.includes('"pencil-btn"'), "pencil must be a real button, not a role on the wrapper");
+  assert.ok(!html.includes('planwrap.setAttribute("role"'), "planwrap must carry no role (it only groups button + input)");
+  assert.ok(html.includes('setAttribute("role", "img")'), "ratio needs img role");
+  assert.ok(html.includes("prefers-reduced-motion"), "reduced-motion block missing");
+  assert.ok(html.includes("ensureDetail"), "lazy detail builder missing");
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");

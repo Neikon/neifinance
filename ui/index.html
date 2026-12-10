@@ -42,13 +42,14 @@
   .logo { font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; }
   .logo span { color: var(--accent); }
   .local { font-size: .82rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
-  nav { display: flex; gap: 6px; margin-left: auto; }
+  nav { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
   nav button { background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; color: var(--muted); font-weight: 600; min-height: 36px; }
   nav button[aria-selected="true"] { background: var(--nav-selected); color: var(--ink); border-color: var(--line); }
   .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; min-height: 36px; }
   .primary:hover { background: var(--accent-hover); }
   .ghost { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-weight: 600; min-height: 36px; }
   .ghost:hover { background: var(--track); }
+  .add-concept { display: block; margin-left: auto; padding-inline: 12px; font-size: 1.05rem; line-height: 1; }
   .del { background: none; border: 0; color: var(--expense); font-weight: 700; padding: 6px 10px; min-height: 36px; min-width: 36px; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   main { max-width: 1600px; margin: 0 auto; padding: 12px 20px 28px; display: grid; gap: 12px; }
@@ -76,8 +77,6 @@
   .concept-figs { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 4px; font-variant-numeric: tabular-nums; }
   .buckets input.amt { width: 6.5rem; }
   .rowline .k { color: var(--muted); }
-  .rowline.secondary { font-size: .82rem; color: var(--muted); }
-  .rowline.secondary .num { color: var(--muted); font-weight: 400; }
   .concept-name { min-width: 0; overflow-wrap: anywhere; }
   .pos { color: var(--income); font-weight: 650; }
   .neg { color: var(--expense); font-weight: 650; }
@@ -87,8 +86,51 @@
   .fill { height: 100%; background: var(--accent); }
   .fill.hot { background: var(--expense); }
   .tag { font-size: .78rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); }
-  .buckets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-  @media (max-width: 1100px) { .buckets { grid-template-columns: 1fr; } }
+  .buckets { display: grid; gap: 12px; grid-template-columns: 1fr; }
+  @media (min-width: 1500px) { .buckets { grid-template-columns: repeat(3, minmax(0, 1fr)); } .buckets .cmovs { display: none; } }
+  .buckets .crow .right { gap: 8px; }
+  .bucket-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .bucket-head h2 { margin: 0; }
+  .bucket-head .obj { color: var(--muted); font-size: .9rem; }
+  .bucket-stats { display: flex; gap: 14px; align-items: center; margin-left: auto; font-size: .9rem; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+  .bucket-stats .k { color: var(--muted); }
+  .bucket-card .track { flex: 1 1 100%; order: 3; margin: 8px 0 0; }
+  .concepts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr)); gap: 6px 24px; margin-top: 10px; }
+  .concepts.single .concept-row, .concepts .concept-row.open { grid-column: 1 / -1; }
+  .concepts .add-row { grid-column: 1 / -1; }
+  .concept-row { border-top: 1px solid var(--line); padding-top: 8px; }
+  .crow { display: flex; align-items: center; gap: 8px; font-size: .95rem; }
+  .crow .right { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: none; }
+  .chev { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; flex: none; cursor: pointer; min-width: 24px; min-height: 24px; align-items: center; justify-content: center; }
+  .chev svg { transition: transform 120ms; }
+  .concept-row.open .chev svg { transform: rotate(90deg); }
+  .chev-spacer { width: 20px; flex: none; }
+  .ratio { position: relative; display: inline-block; padding: 3px 0; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; border-radius: 8px; }
+  .ratio .sep { color: var(--muted); }
+  .ratio .real.ok { color: var(--income); font-weight: 650; }
+  .ratio .real.bad { color: var(--expense); font-weight: 650; }
+  .ratio .real.mut { color: var(--muted); font-weight: 650; }
+  .ratio::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); right: -8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; white-space: nowrap; z-index: 6; opacity: 0; pointer-events: none; transition: opacity 100ms; }
+  .ratio:hover::after, .ratio:focus-visible::after { opacity: 1; }
+  .ratio:has(.planwrap:hover)::after, .ratio:has(.planwrap:focus-within)::after { opacity: 0; }
+  .planwrap { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; border-radius: 8px; }
+  @media (max-width: 560px) { .crow { flex-wrap: wrap; } .crow .right { margin-left: 0; } .cmovs { display: none; } }
+  @media (prefers-reduced-motion: reduce) { button, .chev svg, .donut-seg, .ratio::after, .donut-tip { transition: none; } }
+  .pencil-btn { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; border-radius: 8px; cursor: pointer; flex: none; }
+  .pencil-btn:hover { color: var(--ink); }
+  .plan-edit { display: none; align-items: center; gap: 3px; }
+  .plan-edit input { width: 6.5rem; text-align: right; }
+  .planwrap:hover .plan, .planwrap:hover .pencil-btn,
+  .planwrap.editing .plan, .planwrap.editing .pencil-btn,
+  .planwrap:focus-within .plan { display: none; }
+  .planwrap:hover .plan-edit, .planwrap.editing .plan-edit, .planwrap:focus-within .plan-edit { display: inline-flex; }
+  .cmovs { color: var(--muted); font-size: .82rem; white-space: nowrap; }
+  .detail { display: none; margin: 6px 0 2px 28px; border-left: 2px solid var(--line); padding-left: 12px; max-width: 620px; }
+  .concept-row.open .detail { display: block; }
+  .ghead { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; font-weight: 650; margin-top: 7px; font-variant-numeric: tabular-nums; }
+  .ghead:first-child { margin-top: 0; }
+  .mov { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .mov .amt { color: var(--ink); }
   .monthnav { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .monthnav .mlabel { font-weight: 700; font-size: 1.15rem; min-width: 11rem; text-align: center; }
   .monthnav .ghost { min-width: 40px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
@@ -224,12 +266,12 @@
           <span id="planned-income" class="num"></span>
         </div>
       </div>
-      <button class="ghost" id="add-income-extra" style="margin-top:12px">+ concepto</button>
+      <button class="ghost add-concept" id="add-income-extra" style="margin-top:12px" aria-label="+ concepto" title="+ concepto">+</button>
     </div>
 
     <div>
       <p class="note" id="objectives-note">Objetivos: 50% necesidades · 30% caprichos · 20% ahorro, sobre tus ingresos planificados</p>
-      <p class="note" style="margin-top:8px">Diferencia (Planificado − Real): positivo = por debajo del plan; en gastos, Real es lo gastado.</p>
+      <p class="note" style="margin-top:8px">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. Pasa el ratón por encima para ver la diferencia, y despliega un concepto para ver sus movimientos.</p>
       <div class="buckets" id="buckets" style="margin-top:12px"></div>
     </div>
 
@@ -810,6 +852,7 @@
     }
   }
   async function removeBudgetItem(item) {
+    openConcepts.delete(item.section + "|" + item.name);
     const payload = { type: "item", month: budgetMonth, section: item.section, name: item.name, amount: centsToText(item.planned_cents) };
     try {
       await invoke("delete_budget_item", { month: budgetMonth, section: item.section, name: item.name });
@@ -821,18 +864,134 @@
     }
   }
 
+  // Concepts the user has expanded; survives poll repaints (key: section|name).
+  const openConcepts = new Set();
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const MONTH_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+  function inlineSvg(cls, d) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", cls);
+    svg.setAttribute("width", "13");
+    svg.setAttribute("height", "13");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.6");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  // Ratio Real/Planificado: real colored by section semantics, difference in the tooltip.
+  // With `edit` ({pencilBtn, planEdit}), the planned figure itself is the editable
+  // one: pencil button right after it, input takes its place on hover/activate.
+  function ratioSpan(realCents, plannedCents, section, realText, edit) {
+    const diff = plannedCents - realCents;
+    let cls, tip;
+    if (section === "savings") {
+      cls = plannedCents > 0 && realCents >= plannedCents ? "ok" : "mut";
+      tip = diff > 0 ? "Faltan " + formatCents(diff) + " para el ahorro previsto"
+        : diff < 0 ? "Superas el ahorro previsto en " + formatCents(-diff)
+        : "Ahorro previsto cumplido";
+    } else if (section === "income_extra") {
+      cls = realCents >= plannedCents ? "ok" : "mut";
+      tip = diff > 0 ? "Faltan " + formatCents(diff) + " por ingresar"
+        : diff < 0 ? "Superas lo previsto en " + formatCents(-diff)
+        : "Ingreso previsto cumplido";
+    } else {
+      cls = realCents > plannedCents ? "bad" : "ok";
+      tip = diff >= 0 ? "Diferencia +" + formatCents(diff) + " · por debajo del plan"
+        : "Te pasas del plan por " + formatCents(-diff);
+    }
+    if (plannedCents === 0) tip = "Sin planificado todavía";
+    const span = h("span", "ratio");
+    span.tabIndex = 0;
+    span.setAttribute("role", "img");
+    span.setAttribute("data-tip", tip);
+    span.setAttribute("aria-label", tip + ": " + realText + " de " + formatCents(plannedCents));
+    const real = h("span", "real " + cls, realText);
+    const sep = h("span", "sep", " / ");
+    let plan;
+    if (edit) {
+      plan = h("span", "planwrap");
+      plan.append(h("span", "plan", formatCents(plannedCents)), edit.pencilBtn, edit.planEdit);
+    } else {
+      plan = h("span", "plan", formatCents(plannedCents));
+    }
+    span.append(real, sep, plan);
+    return span;
+  }
+
+  function movementDate(date) {
+    const m = Number(String(date).slice(5, 7)) - 1;
+    return String(date).slice(8, 10) + " " + (MONTH_SHORT[m] || "");
+  }
+
+  // Exact movements behind an item's real total, grouped by extract category.
+  function detailEl(item, movements) {
+    const det = h("div", "detail");
+    const order = [];
+    const byCat = new Map();
+    for (const mov of movements) {
+      // Same normalization as core matching: trim + lowercase, so case or
+      // spacing variants of one category stay a single group.
+      const key = String(mov.category).trim().toLowerCase();
+      if (!byCat.has(key)) { byCat.set(key, { label: mov.category, movs: [] }); order.push(key); }
+      byCat.get(key).movs.push(mov);
+    }
+    const signed = item.section === "income_extra";
+    for (const cat of order) {
+      const movs = byCat.get(cat).movs;
+      const label = byCat.get(cat).label;
+      const gh = h("div", "ghead");
+      gh.append(h("span", null, label),
+        h("span", "num", formatCents(movs.reduce((s, m) => s + m.amount_cents, 0))));
+      det.appendChild(gh);
+      for (const mov of movs) {
+        const mr = h("div", "mov");
+        mr.append(
+          h("span", null, movementDate(mov.date) + (mov.note ? " · " + mov.note : "")),
+          h("span", "amt num", signed ? signedCents(mov.amount_cents) : formatCents(mov.amount_cents)));
+        det.appendChild(mr);
+      }
+    }
+    return det;
+  }
+
   function itemRow(item) {
-    const row = h("div", "rowline concept-row");
-    const head = h("div", "concept-head");
-    head.appendChild(h("span", "concept-name", item.name));
-    const del = h("button", "del", "×");
-    del.type = "button";
-    del.setAttribute("aria-label", "Borrar " + item.name);
-    del.addEventListener("click", () => removeBudgetItem(item));
-    head.appendChild(del);
-    row.appendChild(head);
-    const figs = h("div", "concept-figs");
-    const planWrap = h("span", null, "Planificado ");
+    const movements = item.movements || [];
+    const row = h("div", "concept-row");
+    const key = item.section + "|" + item.name;
+    const isOpen = openConcepts.has(key);
+    if (isOpen) row.classList.add("open");
+    const crow = h("div", "crow");
+    // Detail DOM is built lazily on first open, not on every repaint.
+    let detailBuilt = false;
+    const ensureDetail = () => {
+      if (!detailBuilt && movements.length) { row.appendChild(detailEl(item, movements)); detailBuilt = true; }
+    };
+    if (movements.length) {
+      const chev = h("button", "chev");
+      chev.type = "button";
+      chev.setAttribute("aria-expanded", String(isOpen));
+      chev.setAttribute("aria-label", "Ver movimientos de " + item.name);
+      chev.appendChild(inlineSvg("", "M6 3l5 5-5 5"));
+      chev.addEventListener("click", () => {
+        const open = row.classList.toggle("open");
+        chev.setAttribute("aria-expanded", String(open));
+        if (open) { ensureDetail(); openConcepts.add(key); } else openConcepts.delete(key);
+      });
+      crow.appendChild(chev);
+    } else {
+      crow.appendChild(h("span", "chev-spacer"));
+    }
+    crow.appendChild(h("span", "concept-name", item.name));
+    const right = h("span", "right");
+    // The planned figure inside the ratio is the editable one: a real pencil
+    // button sits right after it; hover or activating it swaps in the input.
     const input = h("input", "amt num");
     input.type = "text";
     input.inputMode = "decimal";
@@ -843,15 +1002,45 @@
     input.addEventListener("change", () => {
       saveBudgetItem(item.section, item.name, input.value, input);
     });
-    planWrap.appendChild(input);
-    planWrap.appendChild(document.createTextNode(" €"));
-    figs.appendChild(planWrap);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        input.value = centsToText(item.planned_cents);
+        input.closest(".planwrap").classList.remove("editing");
+        input.blur();
+      }
+    });
+    const pencilBtn = h("button", "pencil-btn");
+    pencilBtn.type = "button";
+    pencilBtn.setAttribute("aria-label", "Editar importe planificado de " + item.name);
+    pencilBtn.appendChild(inlineSvg("pencil", "M11.3 2.3l2.4 2.4L6 12.4l-3.2.8.8-3.2z"));
+    pencilBtn.addEventListener("click", () => {
+      pencilBtn.closest(".planwrap").classList.add("editing");
+      input.focus();
+      input.select && input.select();
+    });
+    const planEdit = h("span", "plan-edit");
+    planEdit.append(input, document.createTextNode(" €"));
+    planEdit.addEventListener("focusout", (e) => {
+      const wrap = planEdit.closest(".planwrap");
+      if (!wrap.contains(e.relatedTarget)) wrap.classList.remove("editing");
+    });
     // Expense sections: Real is an unsigned «gastado» magnitude; income keeps its sign.
-    const isExpense = item.section !== "income_extra";
-    figs.appendChild(h("span", "k", "Real " + (isExpense ? formatCents(item.real_cents) : signedCents(item.real_cents))));
-    const diff = item.planned_cents - item.real_cents;
-    figs.appendChild(h("span", diff < 0 ? "num neg" : "num", "Diferencia " + signedCents(diff)));
-    row.appendChild(figs);
+    const realText = item.section === "income_extra"
+      ? signedCents(item.real_cents) : formatCents(item.real_cents);
+    right.appendChild(ratioSpan(item.real_cents, item.planned_cents, item.section, realText,
+      { pencilBtn, planEdit }));
+    if (movements.length) {
+      right.appendChild(h("span", "cmovs",
+        movements.length + (movements.length === 1 ? " mov." : " movs.")));
+    }
+    const del = h("button", "del", "×");
+    del.type = "button";
+    del.setAttribute("aria-label", "Borrar " + item.name);
+    del.addEventListener("click", () => removeBudgetItem(item));
+    right.appendChild(del);
+    crow.appendChild(right);
+    row.appendChild(crow);
+    if (movements.length && isOpen) ensureDetail();
     return row;
   }
 
@@ -951,51 +1140,51 @@
     const bucketsEl = document.getElementById("buckets");
     bucketsEl.replaceChildren();
     for (const bucket of view.buckets) {
-      const card = h("div", "panel");
-      const head = h("h2", null, SECTION_LABELS[bucket.section] + " · " + (SECTION_PCT[bucket.section] || ""));
-      head.style.marginBottom = "2px";
-      card.appendChild(head);
-      card.appendChild(h("p", "sub num", "Objetivo " + formatCents(bucket.target_cents)));
+      const card = h("div", "panel bucket-card");
+      const bhead = h("div", "bucket-head");
+      bhead.appendChild(h("h2", null, SECTION_LABELS[bucket.section] + " · " + (SECTION_PCT[bucket.section] || "")));
+      bhead.appendChild(h("span", "obj num", "Objetivo " + formatCents(bucket.target_cents)));
       const over = bucket.consumed_pct > 100;
+      const stats = h("div", "bucket-stats");
+      const pctEl = h("span");
+      pctEl.append(h("span", "k", "consumido "),
+        h("span", bucket.target_cents === 0 ? "num" : (over && bucket.section !== "savings" ? "num neg" : "num"),
+          bucket.target_cents === 0 ? "—" : bucket.consumed_pct + " %"));
+      stats.appendChild(pctEl);
+      const remEl = h("span");
+      if (bucket.target_cents === 0) {
+        remEl.append(h("span", "k", bucket.section === "savings" ? "Faltan " : "Quedan "),
+          h("span", "num", "—"));
+      } else if (bucket.remaining_cents >= 0) {
+        remEl.append(h("span", "k", bucket.section === "savings" ? "Faltan " : "Quedan "),
+          h("span", "num pos", formatCents(bucket.remaining_cents)));
+      } else if (bucket.section === "savings") {
+        remEl.append(h("span", "k", "Superado "),
+          h("span", "num pos", formatCents(-bucket.remaining_cents)));
+      } else {
+        remEl.append(h("span", "k", "Exceso "),
+          h("span", "num neg", formatCents(-bucket.remaining_cents)));
+      }
+      stats.appendChild(remEl);
+      stats.appendChild(ratioSpan(bucket.real_cents, bucket.planned_cents, bucket.section,
+        formatCents(bucket.real_cents)));
+      bhead.appendChild(stats);
       const track = h("div", "track");
       const fill = h("div", over && bucket.section !== "savings" ? "fill hot" : "fill");
       fill.style.width = Math.min(Math.max(bucket.consumed_pct, 0), 100) + "%";
       track.appendChild(fill);
-      card.appendChild(track);
-      const stats = h("div", "rows");
-      const line1 = h("div", "rowline");
-      line1.appendChild(h("span", "k", "% consumido"));
-      const pctClass = bucket.target_cents === 0 ? "num" : (over && bucket.section !== "savings" ? "num neg" : "num");
-      line1.appendChild(h("span", pctClass, (bucket.target_cents === 0 ? "—" : bucket.consumed_pct + " %")));
-      stats.appendChild(line1);
-      const line2 = h("div", "rowline");
-      if (bucket.target_cents === 0) {
-        line2.appendChild(h("span", "k", bucket.section === "savings" ? "Faltan" : "Quedan"));
-        line2.appendChild(h("span", "num", "—"));
-      } else if (bucket.remaining_cents >= 0) {
-        line2.appendChild(h("span", "k", bucket.section === "savings" ? "Faltan" : "Quedan"));
-        line2.appendChild(h("span", "num pos", formatCents(bucket.remaining_cents)));
-      } else if (bucket.section === "savings") {
-        line2.appendChild(h("span", "k", "Superado"));
-        line2.appendChild(h("span", "num pos", formatCents(-bucket.remaining_cents)));
-      } else {
-        line2.appendChild(h("span", "k", "Exceso"));
-        line2.appendChild(h("span", "num neg", formatCents(-bucket.remaining_cents)));
-      }
-      stats.appendChild(line2);
-      const line3 = h("div", "rowline secondary");
-      line3.appendChild(h("span", "k", "Planificado / Real"));
-      line3.appendChild(h("span", "num", formatCents(bucket.planned_cents) + " / " + formatCents(bucket.real_cents)));
-      stats.appendChild(line3);
-      card.appendChild(stats);
+      bhead.appendChild(track);
+      card.appendChild(bhead);
 
-      const list = h("div", "rows");
-      list.style.marginTop = "8px";
-      for (const item of view.items.filter((i) => i.section === bucket.section)) {
+      const bucketItems = view.items.filter((i) => i.section === bucket.section);
+      const list = h("div", "concepts" + (bucketItems.length === 1 ? " single" : ""));
+      for (const item of bucketItems) {
         list.appendChild(itemRow(item));
       }
       card.appendChild(list);
-      const addBtn = h("button", "ghost", "+ concepto");
+      const addBtn = h("button", "ghost add-concept", "+");
+      addBtn.setAttribute("aria-label", "+ concepto");
+      addBtn.title = "+ concepto";
       addBtn.type = "button";
       addBtn.style.marginTop = "12px";
       addBtn.addEventListener("click", () => addConceptRow(bucket.section, list));
