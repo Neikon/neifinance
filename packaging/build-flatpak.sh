@@ -30,6 +30,6 @@ finish_args=(--command=neifinance --share=ipc --socket=wayland --socket=fallback
 [ "${FLATPAK_WEBKIT_FIX:-}" = 1 ] && finish_args+=(--env=WEBKIT_DISABLE_DMABUF_RENDERER=1)
 flatpak build-finish "${finish_args[@]}" build-app
 
-flatpak build-export repo build-app
-flatpak build-bundle repo neifinance.flatpak "$APP_ID"
+flatpak build-export repo build-app "${FLATPAK_BRANCH:-master}"
+flatpak build-bundle repo neifinance.flatpak "$APP_ID" "${FLATPAK_BRANCH:-master}"
 echo "OK: neifinance.flatpak"

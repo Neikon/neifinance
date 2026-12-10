@@ -23,6 +23,7 @@ permissions:
 
 env:
   APP_ID: io.github.Neikon.NeiFinance
+  FLATPAK_BRANCH: main
   FLATPAK_REMOTE_NAME: neifinance
   BUNDLE_NAME: neifinance.flatpak
   PAGES_ARTIFACT_DIR: flatpak-pages
@@ -132,7 +133,7 @@ jobs:
         run: |
           set -euo pipefail
           flatpak build-update-repo --gpg-sign="${SIGNING_KEY_ID}" --generate-static-deltas repo
-          flatpak build-bundle --gpg-sign="${SIGNING_KEY_ID}" repo "${BUNDLE_NAME}" "${APP_ID}"
+          flatpak build-bundle --gpg-sign="${SIGNING_KEY_ID}" repo "${BUNDLE_NAME}" "${APP_ID}" "${FLATPAK_BRANCH}"
 
       - name: Collect version
         id: metadata
@@ -160,6 +161,7 @@ jobs:
             --remote-name "${FLATPAK_REMOTE_NAME}" \
             --gpg-key-base64 "${FLATPAK_GPG_PUBLIC_KEY_BASE64}" \
             --commit "${GITHUB_SHA}" \
+            --branch "${FLATPAK_BRANCH}" \
             --bundle-name "${BUNDLE_NAME}"
 
       - name: Upload GitHub Pages artifact

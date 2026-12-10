@@ -53,7 +53,7 @@ def page(title: str, body: str) -> str:
     )
 
 
-def build_flatpakrepo(*, repo_url: str, homepage: str, gpg_key_b64: str) -> str:
+def build_flatpakrepo(*, repo_url: str, homepage: str, gpg_key_b64: str, branch: str) -> str:
     return "\n".join([
         "[Flatpak Repo]",
         "Title=NeiFinance",
@@ -61,19 +61,19 @@ def build_flatpakrepo(*, repo_url: str, homepage: str, gpg_key_b64: str) -> str:
         f"Homepage={homepage}",
         "Comment=Repositorio Flatpak de NeiFinance (GitHub Pages)",
         "Description=Repositorio Flatpak firmado de NeiFinance, publicado desde GitHub Actions.",
-        "DefaultBranch=main",
+        f"DefaultBranch={branch}",
         f"GPGKey={gpg_key_b64}",
         "",
     ])
 
 
 def build_flatpakref(*, app_id: str, repo_url: str, homepage: str, gpg_key_b64: str,
-                       remote_name: str, runtime_repo_url: str) -> str:
+                       remote_name: str, runtime_repo_url: str, branch: str) -> str:
     return "\n".join([
         "[Flatpak Ref]",
         "Version=1",
         f"Name={app_id}",
-        "Branch=main",
+        f"Branch={branch}",
         "Title=NeiFinance",
         f"Url={repo_url}",
         f"SuggestRemoteName={remote_name}",
@@ -97,6 +97,7 @@ def main() -> None:
     p.add_argument("--gpg-key-base64", required=True)
     p.add_argument("--commit", default="")
     p.add_argument("--bundle-name", default="neifinance.flatpak")
+    p.add_argument("--branch", default="main", help="rama OSTree publicada (no la rama git)")
     args = p.parse_args()
     esc = html.escape
 
@@ -110,7 +111,7 @@ def main() -> None:
     flatpakrepo_url = f"{base}/{flatpakrepo_name}"
     flatpakref_url = f"{base}/{flatpakref_name}"
     remote_add = f"flatpak remote-add --if-not-exists --from {args.remote_name} {flatpakrepo_url}"
-    install = f"flatpak install {args.remote_name} {args.app_id}//main"
+    install = f"flatpak install {args.remote_name} {args.app_id}//{args.branch}"
     install_ref = f"flatpak install {flatpakref_url}"
     update = f"flatpak update {args.app_id}"
     short_sha = args.commit[:7]
@@ -120,12 +121,12 @@ def main() -> None:
 
     (out / flatpakrepo_name).write_text(
         build_flatpakrepo(repo_url=repo_url, homepage=args.homepage_url,
-                          gpg_key_b64=args.gpg_key_base64), encoding="utf-8")
+                          gpg_key_b64=args.gpg_key_base64, branch=args.branch), encoding="utf-8")
     (out / flatpakref_name).write_text(
         build_flatpakref(app_id=args.app_id, repo_url=repo_url,
                          homepage=args.homepage_url, gpg_key_b64=args.gpg_key_base64,
                          remote_name=args.remote_name,
-                         runtime_repo_url=args.runtime_repo_url), encoding="utf-8")
+                         runtime_repo_url=args.runtime_repo_url, branch=args.branch), encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
 
     features = "".join(f"<li>{esc(f)}</li>" for f in FEATURES)
