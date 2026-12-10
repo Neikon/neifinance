@@ -32,7 +32,6 @@ code{font-family:"JetBrains Mono",monospace;font-size:.92rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:24px}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:18px}
 .card h2{margin-top:0}
-.eyebrow{color:var(--accent);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.8rem}
 """
 
 FEATURES = [
@@ -138,7 +137,6 @@ def main() -> None:
         )
 
     index_body = f"""
-<p class="eyebrow">Finanzas personales · Linux · Flatpak</p>
 <h1>NeiFinance</h1>
 <p>App personal de finanzas en euros: registra ingresos y gastos en local y
 los conecta con un agente de IA mediante MCP. Tus datos viven en una base
@@ -182,7 +180,6 @@ SQLite en tu equipo; nada sale a ningún servidor.</p>
     (out / "index.html").write_text(page("NeiFinance · Flatpak", index_body), encoding="utf-8")
 
     repo_body = f"""
-<p class="eyebrow">Repositorio Flatpak</p>
 <h1>repo/</h1>
 <p>Esta página vive dentro del propio repositorio OSTree que sirve
 <code>{esc(repo_url)}</code>: el mismo directorio que lee Flatpak al
