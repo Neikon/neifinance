@@ -2182,6 +2182,9 @@
   const autoDiasEl = document.getElementById("copia-auto-dias");
   const autoUltimaEl = document.getElementById("copia-auto-ultima");
   const autoErrorEl = document.getElementById("copia-auto-error");
+  const exportBtn = document.getElementById("exportar");
+  const fusionarBtn = document.getElementById("importar-fusionar");
+  const reemplazarBtn = document.getElementById("importar-reemplazar");
   let importPath = null;
   let backupSettings = { enabled: false, destination: null, interval_days: 7, last_success: null };
 
@@ -2232,6 +2235,8 @@
   }
 
   document.getElementById("exportar").addEventListener("click", async () => {
+    if (exportBtn.disabled) return;
+    exportBtn.disabled = true;
     try {
       const dest = await window.__TAURI__.dialog.save({ defaultPath: "neifinance.db", filters: FILE_FILTERS });
       if (!dest) return;
@@ -2240,6 +2245,8 @@
       showOk("Copia exportada a " + dest);
     } catch (e) {
       showError("No se pudo exportar la copia: " + String(e));
+    } finally {
+      exportBtn.disabled = false;
     }
   });
 
@@ -2295,22 +2302,32 @@
   }
 
   document.getElementById("importar-fusionar").addEventListener("click", async () => {
-    if (!importPath) return;
+    if (!importPath || fusionarBtn.disabled) return;
+    fusionarBtn.disabled = true;
+    reemplazarBtn.disabled = true;
     try {
       const report = await invoke("merge_import", { path: importPath });
       await afterImportOk("Importado: fusionada la copia (" + report.transactions_inserted + " movimientos nuevos)");
     } catch (e) {
       showError("No se pudo fusionar la copia: " + String(e));
+    } finally {
+      fusionarBtn.disabled = false;
+      reemplazarBtn.disabled = false;
     }
   });
 
   document.getElementById("importar-reemplazar").addEventListener("click", async () => {
-    if (!importPath) return;
+    if (!importPath || reemplazarBtn.disabled) return;
+    fusionarBtn.disabled = true;
+    reemplazarBtn.disabled = true;
     try {
       await invoke("replace_import", { path: importPath });
       await afterImportOk("Importado: base de datos reemplazada por la copia");
     } catch (e) {
       showError("No se pudo reemplazar la base de datos: " + String(e));
+    } finally {
+      fusionarBtn.disabled = false;
+      reemplazarBtn.disabled = false;
     }
   });
 

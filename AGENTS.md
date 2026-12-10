@@ -67,8 +67,9 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   reinstalado con DB fresca, además de arranque de la app en vivo sin
   crash. Queda **pendiente de una mirada del autor**: el flujo interactivo
   del diálogo del sistema (portal Flatpak) entre sesiones, la persistencia
-  de la ruta externa de la copia automática al reabrir y la comprobación
-  visual de la pestaña Ajustes.
+  de la ruta externa de la copia automática al reabrir, la comprobación
+  visual de la pestaña Ajustes y que el diálogo del sistema abre en la app
+  instalada (capability recién añadida, sin verificar en GUI).
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -290,7 +291,7 @@ Lo que queda, asumido:
 - Portal Flatpak y copia automática externa: sin verificar entre sesiones
   en Linux/Flatpak (falta la comprobación manual del autor; no hay
   automatización GUI fiable). Si el acceso concedido por el portal no
-  persiste al reabrir, la copia automática externa fallará con aviso
+  persiste al reabrir, la copia automática externa fallaría con aviso
   visible y la app abrirá normal: habrá que re-elegir la ruta en Ajustes.
   En Windows/Linux nativo la ruta elegida vale tal cual. No conceder
   `filesystem=home` para esto sin decisión expresa del autor.

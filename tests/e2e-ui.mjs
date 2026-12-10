@@ -79,6 +79,9 @@ function mockBridge() {
           incoming: { transactions: 10, tx_min_date: "2025-06-15", tx_max_date: "2026-11-20", budget_months: 4, budget_items: 9, equivalences: 3, portfolio_items: 7 },
         };
       case "merge_import":
+        if (window.__holdMerge) {
+          await new Promise((r) => { window.__releaseMerge = r; });
+        }
         return { transactions_inserted: 10, transactions_skipped: 0, budget_months_inserted: 4, budget_months_skipped: 0, budget_items_inserted: 9, budget_items_skipped: 0, equivalences_inserted: 3, equivalences_skipped: 0, portfolio_items_inserted: 7, portfolio_items_skipped: 0 };
       case "replace_import":
         return null;
@@ -415,6 +418,40 @@ try {
   check("última copia sin fecha muestra «nunca»",
     (await adj.locator("#copia-auto-ultima").innerText()).includes("nunca"));
   await adj.close();
+
+  // 6b) Double-click guard: merge_import held pending, second clicks must
+  // not issue another invoke and both import buttons stay disabled.
+  const dbl = await browser.newPage({ viewport: { width: 900, height: 900 } });
+  dbl.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
+  await dbl.addInitScript(mockBridge);
+  await dbl.goto(url);
+  await dbl.waitForSelector('[data-tab="ajustes"]');
+  await dbl.click('[data-tab="ajustes"]');
+  await dbl.click("#importar");
+  await dbl.waitForSelector("#import-preview:not([hidden])");
+  await dbl.evaluate(() => { window.__holdMerge = true; });
+  await dbl.click("#importar-fusionar");
+  await dbl.waitForFunction(() =>
+    document.getElementById("importar-fusionar").disabled &&
+    document.getElementById("importar-reemplazar").disabled);
+  check("doble-click: Fusionar y Reemplazar deshabilitados mientras merge_import está en curso", true);
+  await dbl.evaluate(() => {
+    document.getElementById("importar-fusionar").click();
+    document.getElementById("importar-reemplazar").click();
+  });
+  await dbl.waitForTimeout(300);
+  let dblCalls = await dbl.evaluate(() => window.__invokeCalls);
+  check("doble-click emite exactamente un merge_import",
+    dblCalls.filter((c) => c.cmd === "merge_import").length === 1 &&
+    dblCalls.filter((c) => c.cmd === "replace_import").length === 0);
+  await dbl.evaluate(() => window.__releaseMerge && window.__releaseMerge());
+  await dbl.waitForFunction(() =>
+    !document.getElementById("importar-fusionar").disabled &&
+    !document.getElementById("importar-reemplazar").disabled);
+  dblCalls = await dbl.evaluate(() => window.__invokeCalls);
+  check("tras resolverse, los botones se rehabilitan y sigue habiendo un solo merge_import",
+    dblCalls.filter((c) => c.cmd === "merge_import").length === 1);
+  await dbl.close();
 
   // 7) Dark mode: same seeded data, prefers-color-scheme: dark emulated.
   //    The app must repaint with dark surfaces (media query, no JS toggle)

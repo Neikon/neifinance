@@ -216,6 +216,16 @@ test("ajustes invokes the seven backup commands and dialog/app APIs", () => {
   assert.ok(!block.includes(".innerHTML"), "ajustes panel must not paint data as HTML");
 });
 
+test("ajustes disables export/import buttons while their invoke is in flight", () => {
+  assert.ok(html.includes("exportBtn.disabled = true"), "export must disable its button");
+  assert.ok(html.includes("fusionarBtn.disabled = true"), "import must disable Fusionar");
+  assert.ok(html.includes("reemplazarBtn.disabled = true"), "import must disable Reemplazar");
+  assert.ok((html.match(/finally \{/g) || []).length >= 3, "guards must re-enable in finally");
+  assert.ok(html.includes("exportBtn.disabled = false"));
+  assert.ok(html.includes("fusionarBtn.disabled = false"));
+  assert.ok(html.includes("reemplazarBtn.disabled = false"));
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");

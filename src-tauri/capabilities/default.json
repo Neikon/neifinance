@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Diálogo de archivos para exportar/importar",
+  "windows": ["main"],
+  "permissions": ["dialog:allow-open", "dialog:allow-save", "core:app:allow-version"]
+}

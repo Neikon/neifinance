@@ -1438,6 +1438,18 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
+// Process-wide sequence so no two calls in one process ever share a temp
+// sibling (pid alone collides across interleaved exports/imports).
+static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn unique_suffix() -> String {
+    format!(
+        "{}-{}",
+        std::process::id(),
+        SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    )
+}
+
 fn table_columns(conn: &Connection, table: &str) -> Result<Vec<String>, String> {
     let mut stmt = conn
         .prepare(&format!("PRAGMA table_info({table})"))
@@ -1521,12 +1533,11 @@ pub fn db_counts(conn: &Connection) -> Result<BackupInfo, String> {
 }
 
 /// Consistent snapshot via the SQLite backup API (never a copy of the live
-/// file). Written to a sibling temp `<dest>.tmp-<pid>` and renamed over the
+/// file). Written to a sibling temp `<dest>.tmp-<pid>-<seq>` and renamed over the
 /// destination only on completion, so a failure never leaves a partial file
 /// at `dest` nor disturbs a previous destination.
 pub fn export_db(conn: &Connection, dest: &Path) -> Result<(), String> {
-    let pid = std::process::id();
-    let tmp = with_suffix(dest, &format!(".tmp-{pid}"));
+    let tmp = with_suffix(dest, &format!(".tmp-{}", unique_suffix()));
     let result = (|| -> Result<(), String> {
         let _ = std::fs::remove_file(&tmp);
         conn.backup(DatabaseName::Main, &tmp, None)
@@ -1556,7 +1567,7 @@ fn rename_into_place(tmp: &Path, dest: &Path) -> Result<(), String> {
         return std::fs::rename(tmp, dest)
             .map_err(|e| format!("cannot move {} to {}: {e}", tmp.display(), dest.display()));
     }
-    let old = with_suffix(dest, &format!(".old-{}", std::process::id()));
+    let old = with_suffix(dest, &format!(".old-{}", unique_suffix()));
     let _ = std::fs::remove_file(&old);
     std::fs::rename(dest, &old)
         .map_err(|e| format!("cannot set aside {}: {e}", dest.display()))?;
@@ -1977,11 +1988,14 @@ fn replace_backup_inner(target: &Path, source: &Path, between: impl FnOnce()) ->
     if fingerprint_before.is_some() {
         let conn = Connection::open_with_flags(target, OpenFlags::SQLITE_OPEN_READ_ONLY)
             .map_err(|e| format!("cannot open current database {}: {e}", target.display()))?;
-        let pre_import = with_suffix(target, &format!(".pre-import-{}", now_stamp()));
+        let pre_import = with_suffix(
+            target,
+            &format!(".pre-import-{}-{}", now_stamp(), unique_suffix()),
+        );
         export_db(&conn, &pre_import)?;
         drop(conn);
     }
-    let tmp = with_suffix(target, &format!(".replace-tmp-{}", std::process::id()));
+    let tmp = with_suffix(target, &format!(".replace-tmp-{}", unique_suffix()));
     let _ = std::fs::remove_file(&tmp);
     if let Err(e) = std::fs::copy(source, &tmp) {
         let _ = std::fs::remove_file(&tmp);
@@ -2083,7 +2097,7 @@ pub fn save_backup_settings_to(path: &Path, settings: &BackupSettings) -> Result
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
     }
-    let tmp = with_suffix(path, &format!(".tmp-{}", std::process::id()));
+    let tmp = with_suffix(path, &format!(".tmp-{}", unique_suffix()));
     let result = (|| -> Result<(), String> {
         std::fs::write(&tmp, format!("{text}\n"))
             .map_err(|e| format!("cannot write {}: {e}", tmp.display()))?;
@@ -3171,16 +3185,17 @@ mod tests {
         let _ = std::fs::remove_dir_all(missing.parent().unwrap());
         assert!(export_db(&c, &missing).is_err());
         assert!(!missing.exists());
-        // Pre-existing destination: a failure (temp sibling blocked by a
-        // directory) leaves the sentinel byte-for-byte intact.
+        // Pre-existing destination: a failure (rename onto an existing
+        // directory) leaves the sentinel byte-for-byte intact. (Unique temp
+        // names are no longer predictable, so the rename target blocks.)
         let dest = backup_temp_path("failure-dest");
-        std::fs::write(&dest, b"SENTINEL").unwrap();
-        let tmp_sibling = PathBuf::from(format!("{}.tmp-{}", dest.display(), std::process::id()));
-        std::fs::create_dir_all(&tmp_sibling).unwrap();
+        std::fs::create_dir_all(&dest).unwrap();
+        let sentinel = dest.join("sentinel.txt");
+        std::fs::write(&sentinel, b"SENTINEL").unwrap();
         assert!(export_db(&c, &dest).is_err());
-        assert_eq!(std::fs::read(&dest).unwrap(), b"SENTINEL");
-        std::fs::remove_dir(&tmp_sibling).unwrap();
-        // Unblocked, the same export overwrites the sentinel atomically.
+        assert_eq!(std::fs::read(&sentinel).unwrap(), b"SENTINEL");
+        std::fs::remove_dir_all(&dest).unwrap();
+        // Unblocked, the same export creates the destination atomically.
         export_db(&c, &dest).unwrap();
         assert_eq!(inspect_backup(&dest).unwrap().transactions, 1);
         let _ = std::fs::remove_file(&dest);
@@ -3431,12 +3446,47 @@ mod tests {
         assert_eq!(pre.len(), 1, "{pre:?}");
         let name = pre[0].file_name().unwrap().to_string_lossy().into_owned();
         let stamp = name.rsplit(".pre-import-").next().unwrap();
-        assert_eq!(stamp.len(), 15, "stamp {stamp}"); // <YYYYMMDD-HHMMSS>
+        // <YYYYMMDD-HHMMSS>-<pid>-<seq>
+        assert!(stamp.len() > 16 && stamp.as_bytes()[15] == b'-', "stamp {stamp}");
+        assert!(stamp[..15]
+            .bytes()
+            .all(|b| b.is_ascii_digit() || b == b'-'));
         let c = open_db(&pre[0]).unwrap();
         let listed = list_transactions(&c, 10).unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].category, "DatosA");
         drop(c);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn two_replaces_leave_two_distinct_pre_import_files() {
+        let dir = backup_temp_dir("replace-twice-preimport");
+        let target = dir.join("neifinance.db");
+        let src_path = dir.join("src.db");
+        {
+            let c = open_db(&target).unwrap();
+            add_transaction(&c, &tx("2026-12-09", "expense", "1", "DatosA"), "manual").unwrap();
+        }
+        {
+            let c = open_db(&src_path).unwrap();
+            add_transaction(&c, &tx("2026-12-09", "expense", "2", "DatosB"), "agent").unwrap();
+        }
+        replace_backup_inner(&target, &src_path, || {}).unwrap();
+        replace_backup_inner(&target, &src_path, || {}).unwrap();
+        let pre: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().contains(".pre-import-")))
+            .collect();
+        assert_eq!(pre.len(), 2, "{pre:?}");
+        let mut names: Vec<String> = pre
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), 2, "{names:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
