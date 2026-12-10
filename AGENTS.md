@@ -17,13 +17,13 @@ el código, gana el código — y corrige este fichero en el mismo commit.
 - La app Flatpak `io.github.Neikon.NeiFinance` está instalada (`--user`) en la
   máquina del autor; el bundle es `neifinance.flatpak` (gitignorado, se
   regenera con `packaging/build-flatpak.sh`).
-- **Presupuesto implementado en la rama `presupuesto` (pendiente de merge):**
+- **Presupuesto implementado en la rama de desarrollo `development` (antes `presupuesto`, ya mergeada en `main`):**
   pestañas Presupuesto/Equivalencias/Movimientos, plan mensual con copia al
   escribir un mes nuevo, objetivos 50/30/20, equivalencias y «Sin asignar»
   asignable; 17 herramientas MCP en ese hito (hoy 21, ver contrato abajo).
   Verificado en vivo contra el Flatpak instalado (captura y limpieza de
   marcadores, 2026-12-09).
-- **Inversiones implementado en la rama `presupuesto` (pendiente de merge):**
+- **Inversiones implementado en la rama de desarrollo `development` (antes `presupuesto`, ya mergeada en `main`):**
   pestaña Inversiones con dos bloques (Ahorros / Cartera), totales y
   porcentajes por fila, alta/edición/borrado con confirmación; 4 herramientas
   MCP de cartera (21 en total, ver contrato abajo). Verificado en vivo contra
@@ -45,7 +45,7 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   `.flatpak` también queda en la raíz de Pages y como artefacto del workflow.
 - **Release automática + Windows (2026-12-10):** el workflow
   `.github/workflows/flatpak.yml` (nombre «Release») ahora solo salta en
-  push a `main` (sin `presupuesto` ni dispatch manual; se mantiene el
+  push a `main` (sin `development` ni dispatch manual; se mantiene el
   `paths-ignore` de docs). Un job `version` calcula la versión del día
   (`YY.MM.DD` sin ceros a la izquierda; el primer merge del día lleva tag
   `vYY.MM.DD` sin letra y los siguientes añaden `a`, `b`…) con
@@ -56,8 +56,8 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   genera un instalador NSIS `.exe` (usuario actual, sin administrador);
   el job `publish-release` crea o actualiza la release de GitHub con el
   `.flatpak` y el instalador renombrado con el tag. Pages se sigue
-  publicando igual. **Pendiente la primera ejecución real en `main`**
-  para validar el runner de Windows; hasta el merge a `main` no salta.
+  publicando igual. La primera ejecución real en `main` ya ocurrió (los
+  merges por PR publicaron releases; el runner de Windows quedó validado).
 
 ## Memoria del proyecto (codebase-memory)
 
