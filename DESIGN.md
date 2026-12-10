@@ -45,7 +45,7 @@ colors:
   nav-selected-dark: "#2c2618"
   neutral-bg-dark: "#2a251b"
   ok-bg-dark: "#1e3324"
-  err-bg-dark: "#3a241c"
+  err-bg-dark: "#2e1d17"
   bucket-needs-dark: "#8fb0c9"
   bucket-wants-dark: "#d89a84"
   bucket-savings-dark: "#4cc38a"
@@ -297,7 +297,7 @@ Una barra segmentada bajo el saldo: el ancho de cada parte es su objetivo sobre 
 
 ### Inputs / Fields
 
-- Fondo de superficie, borde en `--muted` (identificable ≥3:1), radio 8px. Importes (`.amt`) a la derecha en mono.
+- Fondo de superficie, borde en `--muted` (identificable ≥3:1), radio 8px. Importes (`.amt`) a la derecha en mono. Todos los `<select>` usan `.ledger-select` (sin flecha nativa, chevron SVG por tema, mono, 36px); en `forced-colors` se restaura el select nativo. Las etiquetas de tipo de «Sin asignar» llevan color semántico sobre tinte («Ingreso» verde/`--ok-bg`, «Gasto» rojo/`--err-bg`, ≥4,5:1 en ambos temas), siempre con el texto presente.
 - **Error:** el campo lleva el texto específico (`aria-invalid` + `aria-describedby`, con foco de vuelta solo si el guardado fue por Enter/botón); la barra global dice solo «Revisa el campo marcado.». Los errores desconocidos del backend se muestran como genérico español («No se pudo completar…») con el texto técnico en el `title` del aviso, nunca como copia visible.
 
 ### Navigation

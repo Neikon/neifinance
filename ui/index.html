@@ -25,7 +25,7 @@
       --bg: #12100d; --surface: #1b1813; --ink: #ece5d4; --muted: #a89d86;
       --line: #3d362a; --accent: #4cc38a; --accent-ink: #10130d; --expense: #e0705a; --income: #4cc38a;
       --track: #2c2618; --selection: #4a3d22; --focus-ring: #9db8cc;
-      --accent-hover: #63d69c; --ok-bg: #1e3324; --err-bg: #3a241c;
+      --accent-hover: #63d69c; --ok-bg: #1e3324; --err-bg: #2e1d17;
       --shadow: 0 10px 30px rgba(0, 0, 0, .45);
       --b-needs: #8fb0c9; --b-wants: #d89a84; --b-savings: #4cc38a; --b-income: #4cc38a;
       --chart-1: #8fb0c9; --chart-2: #4cc38a; --chart-3: #d89a84; --chart-4: #c8a86a; --chart-5: #a9bc8e; --chart-6: #b0a894;
@@ -41,7 +41,7 @@
       --bg: #12100d; --surface: #1b1813; --ink: #ece5d4; --muted: #a89d86;
       --line: #3d362a; --accent: #4cc38a; --accent-ink: #10130d; --expense: #e0705a; --income: #4cc38a;
       --track: #2c2618; --selection: #4a3d22; --focus-ring: #9db8cc;
-      --accent-hover: #63d69c; --ok-bg: #1e3324; --err-bg: #3a241c;
+      --accent-hover: #63d69c; --ok-bg: #1e3324; --err-bg: #2e1d17;
       --shadow: 0 10px 30px rgba(0, 0, 0, .45);
       --b-needs: #8fb0c9; --b-wants: #d89a84; --b-savings: #4cc38a; --b-income: #4cc38a;
       --chart-1: #8fb0c9; --chart-2: #4cc38a; --chart-3: #d89a84; --chart-4: #c8a86a; --chart-5: #a9bc8e; --chart-6: #b0a894;
@@ -183,6 +183,7 @@
   .has-tip { position: relative; }
   .has-tip::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(260px, 90vw); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; font-weight: 400; text-align: left; white-space: normal; opacity: 0; pointer-events: none; transition: opacity 100ms; z-index: 6; }
   .has-tip:hover::after, .has-tip:focus-visible::after { opacity: 1; }
+  .assign-row .has-tip::after { left: auto; right: 0; transform: none; }
 
   .planwrap { display: inline-flex; align-items: center; vertical-align: middle; justify-content: flex-end; gap: 4px; min-height: 36px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; border-radius: 8px; flex-wrap: wrap; }
   .planwrap .field-error { flex-basis: 100%; text-align: right; }
@@ -204,6 +205,7 @@
   .concept-row.open .detail { display: block; }
   .ghead { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; font-weight: 650; margin-top: 7px; font-variant-numeric: tabular-nums; }
   .ghead:first-child { margin-top: 0; }
+  .ghead span:first-child { white-space: pre-wrap; overflow-wrap: anywhere; }
   .mov { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
   .mov .amt { color: var(--ink); }
   .monthnav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -292,9 +294,13 @@
   }
   :root[data-theme="dark"] .ledger-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23a89d86' stroke-width='2'/%3E%3C/svg%3E"); }
   :root[data-theme="light"] .ledger-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%236b6353' stroke-width='2'/%3E%3C/svg%3E"); }
+  @media (forced-colors: active) {
+    .ledger-select, :root[data-theme] .ledger-select { appearance: auto; -webkit-appearance: auto; background-image: none; }
+  }
   .assign-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
   .unassigned-row { padding: 8px; margin-inline: -8px; border-radius: 6px; }
-  .unassigned-row:hover { background: var(--nav-selected); }
+  .unassigned-row:hover, .unassigned-row:focus-within { background: var(--nav-selected); }
+  .unassigned-row + .unassigned-row { border-top: 1px solid var(--line); }
   .unassigned-row > .rowline { border-top: 0; padding-top: 2px; }
   .unassigned-row .assign-row { justify-content: flex-end; margin-top: 6px; }
   #unassigned .num { font-weight: 650; }
@@ -534,7 +540,7 @@
         <span class="field-error" id="equivalence-error" hidden></span>
         <span class="note" id="equivalence-preview"></span>
         <label>Sección
-          <select id="equivalence-section">
+          <select id="equivalence-section" class="ledger-select">
             <option value="needs">Necesidades</option>
             <option value="wants">Caprichos</option>
             <option value="savings">Ahorro</option>
@@ -556,7 +562,7 @@
       <form id="add-form">
         <label>Fecha <input id="date" type="date" required aria-describedby="add-error"></label>
         <label>Tipo
-          <select id="kind" aria-describedby="add-error">
+          <select id="kind" class="ledger-select" aria-describedby="add-error">
             <option value="expense">Gasto</option>
             <option value="income">Ingreso</option>
           </select>
@@ -572,7 +578,7 @@
       <datalist id="category-list"></datalist>
       <div class="inline-actions">
         <label>Mes
-          <select id="tx-month-filter" aria-label="Filtrar por mes">
+          <select id="tx-month-filter" class="ledger-select" aria-label="Filtrar por mes">
             <option value="">Todos</option>
           </select>
         </label>
@@ -639,20 +645,20 @@
       <p class="note">Se guarda en tu equipo, en un fichero junto a la base de datos; el navegador no guarda nada.</p>
       <span class="field-error" id="pref-error" hidden></span>
       <label>Tema
-        <select id="pref-theme" aria-describedby="pref-error">
+        <select id="pref-theme" class="ledger-select" aria-describedby="pref-error">
           <option value="system">Sistema</option>
           <option value="light">Claro</option>
           <option value="dark">Oscuro</option>
         </select>
       </label>
       <label>Densidad
-        <select id="pref-density" aria-describedby="pref-error">
+        <select id="pref-density" class="ledger-select" aria-describedby="pref-error">
           <option value="comfortable">Cómoda</option>
           <option value="compact">Compacta</option>
         </select>
       </label>
       <label>Tamaño del texto
-        <select id="pref-fontscale" aria-describedby="pref-error">
+        <select id="pref-fontscale" class="ledger-select" aria-describedby="pref-error">
           <option value="100">100 %</option>
           <option value="112">112 %</option>
           <option value="125">125 %</option>
@@ -996,7 +1002,7 @@
     catIn.setAttribute("list", "category-list");
     const noteIn = h("input", "edit-input"); noteIn.type = "text"; noteIn.value = tx.note || "";
     noteIn.setAttribute("aria-label", "Nota");
-    const kindSel = h("select", "edit-input");
+    const kindSel = h("select", "edit-input ledger-select");
     kindSel.setAttribute("aria-label", "Tipo");
     for (const [v, lbl] of [["expense", "Gasto"], ["income", "Ingreso"]]) {
       const o = h("option", null, lbl); o.value = v; if (tx.kind === v) o.selected = true;
@@ -1488,17 +1494,17 @@
       // Same normalization as core matching: trim + lowercase, so case or
       // spacing variants of one category stay a single group.
       const key = String(mov.category).trim().toLowerCase();
-      if (!byCat.has(key)) { byCat.set(key, { label: mov.category, movs: [] }); order.push(key); }
+      if (!byCat.has(key)) { byCat.set(key, { label: String(mov.category).trim(), movs: [] }); order.push(key); }
       byCat.get(key).movs.push(mov);
     }
     const signed = item.section === "income_extra";
-    // With a single group the header would just repeat the row's name and
-    // total; only separate headers when categories actually differ.
-    const showHeaders = order.length > 1;
+    const normCat = (s) => String(s).trim().toLowerCase();
     for (const cat of order) {
       const movs = byCat.get(cat).movs;
       const label = byCat.get(cat).label;
-      if (showHeaders) {
+      // Header only when it adds information: several groups, or this
+      // extract category differs from the concept name shown in the row.
+      if (order.length > 1 || normCat(label) !== normCat(item.name)) {
         const gh = h("div", "ghead");
         gh.append(h("span", null, label),
           h("span", "num", formatCents(movs.reduce((s, m) => s + m.amount_cents, 0))));
@@ -1954,21 +1960,13 @@
         }
         return null;
       }
+      const assignTip = h("span", "sr-only");
+      assignTip.id = "assign-tip-" + (++planErrSeq);
+      assignBtn.setAttribute("aria-describedby", assignTip.id);
       function syncAssign() {
         const isNew = picker.value === "__new__";
         newWrap.hidden = !isNew;
         const dest = resolveDest();
-        let tipText;
-        if (picker.value === "__new__" && !newInput.value.trim()) {
-          tipText = "Escribe el nombre del concepto nuevo";
-        } else if (dest) {
-          tipText = "Moverá " + group.count + " movimientos (" +
-            formatCents(group.total_cents) + ") a «" + dest.conceptName + "»";
-        } else {
-          tipText = "Elige un destino";
-        }
-        assignBtn.dataset.tip = tipText;
-        assignBtn.setAttribute("aria-label", tipText);
         let warn = "";
         if (isNew && newInput.value.trim()) {
           const clash = knownConcepts.find((c) =>
@@ -1980,7 +1978,21 @@
         }
         dupWarn.textContent = warn;
         dupWarn.hidden = !warn;
-        assignBtn.disabled = !dest || !!warn;
+        let tipText;
+        if (warn) {
+          tipText = warn;
+        } else if (picker.value === "__new__" && !newInput.value.trim()) {
+          tipText = "Escribe el nombre del concepto nuevo";
+        } else if (dest) {
+          tipText = "Moverá " + group.count + " movimientos (" +
+            formatCents(group.total_cents) + ") a «" + dest.conceptName + "» (" +
+            (SECTION_LABELS[dest.section] || dest.section) + ")";
+        } else {
+          tipText = "Elige un destino";
+        }
+        assignBtn.dataset.tip = tipText;
+        assignTip.textContent = tipText;
+        assignBtn.setAttribute("aria-disabled", String(!dest || !!warn));
       }
       picker.addEventListener("change", syncAssign);
       newInput.addEventListener("input", () => { newInput.removeAttribute("aria-invalid"); errSpan.hidden = true; syncAssign(); });
@@ -2000,7 +2012,17 @@
           field.focus();
           return;
         }
+        if (assignBtn.getAttribute("aria-disabled") === "true") {
+          errSpan.textContent = dupWarn.hidden ? "Elige un destino" : dupWarn.textContent;
+          errSpan.hidden = false;
+          dest.field.setAttribute("aria-invalid", "true");
+          dest.field.focus();
+          return;
+        }
         assignBtn.disabled = true;
+        picker.disabled = true;
+        newInput.disabled = true;
+        sectionSel.disabled = true;
         try {
           const capturedRows = await captureGroupRows(group.category, group.kind);
           const rowsBefore = capturedRows || [];
@@ -2031,11 +2053,15 @@
           dest.field.focus();
           showError("Revisa el campo marcado.");
         } finally {
+          assignBtn.disabled = false;
+          picker.disabled = false;
+          newInput.disabled = false;
+          sectionSel.disabled = false;
           syncAssign();
         }
       });
       syncAssign();
-      controls.append(picker, newWrap, assignBtn);
+      controls.append(picker, newWrap, assignBtn, assignTip);
       block.appendChild(controls);
       block.appendChild(dupWarn);
       block.appendChild(errSpan);
@@ -2745,7 +2771,7 @@
     amtIn.value = centsToText(item.amountCents);
     amtIn.setAttribute("aria-label", "Importe en euros");
     amtIn.setAttribute("aria-describedby", "pf-edit-error");
-    const sectionSel = h("select", "edit-input");
+    const sectionSel = h("select", "edit-input ledger-select");
     sectionSel.setAttribute("aria-label", "Bloque");
     sectionSel.setAttribute("aria-describedby", "pf-edit-error");
     for (const [v, lbl] of PORTFOLIO_SECTIONS) {
