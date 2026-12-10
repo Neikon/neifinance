@@ -4,7 +4,7 @@ App personal de finanzas (EUR, UI en español). Este fichero es la memoria
 operativa del repo: léelo entero antes de tocar nada. Si algo aquí contradice
 el código, gana el código — y corrige este fichero en el mismo commit.
 
-## Estado (2026-12-09)
+## Estado (2026-12-10)
 
 - **PoC construida y revisada** en la rama `poc-tauri-mcp`. Revisión final
   de rama limpia, sin Critical/Important; la auditoría posterior (12
@@ -30,6 +30,17 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   el Flatpak instalado vía MCP (altas de prueba, totales por bloque y limpieza
   de filas, 2026-12-09); la comprobación visual de la pestaña seleccionada
   queda pendiente de una mirada del autor.
+- **Repo Flatpak en GitHub Pages publicado (2026-12-10):** el workflow
+  `.github/workflows/flatpak.yml` compila (imagen del devcontainer), ensambla
+  con `packaging/build-flatpak.sh`, firma con una clave GPG propia de este
+  repo (secretos `FLATPAK_GPG_*`; respaldo en el keyring local del autor,
+  sin passphrase) y despliega en Pages dos páginas: presentación con las
+  instrucciones de instalación (`/`) y el propio repo OSTree (`/repo/`).
+  Remote:
+  `flatpak remote-add --if-not-exists --from neifinance https://neikon.github.io/neifinance/neifinance.flatpakrepo`.
+  Dispara en push a `main`/`presupuesto` y manual; genera las páginas con
+  `scripts/prepare_flatpak_pages.py`. El bundle `.flatpak` también queda
+  en la raíz de Pages y como artefacto del workflow.
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -239,9 +250,9 @@ Lo que queda, asumido:
 
 ## Post-PoC (no implementado, no asumas que existe)
 
-- Repo Flatpak publicado en GitHub Pages (`flatpak build-update-repo`,
-  firmado GPG) y manifiesto `flatpak-builder` declarativo con dependencias
-  vendorizadas (hoy: ensamblado manual).
+- Manifiesto `flatpak-builder` declarativo con dependencias vendorizadas
+  para CI (hoy: ensamblado manual con `packaging/build-flatpak.sh` en el
+  pipeline, sin `flatpak-builder`).
 - Confirmación humana por lote para importaciones del agente (bandeja de
   propuestas); en la PoC el MCP escribe directo.
 - Importación de CSV bancario con perfil de banco aprendido + clasificación
