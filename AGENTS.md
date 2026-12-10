@@ -65,11 +65,11 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   herramientas). Verificado: suite completa en devcontainer (48 tests en
   core), tests de node, e2e-ui, smoke del MCP y smoke contra el Flatpak
   reinstalado con DB fresca, además de arranque de la app en vivo sin
-  crash. Queda **pendiente de una mirada del autor**: el flujo interactivo
-  del diálogo del sistema (portal Flatpak) entre sesiones, la persistencia
-  de la ruta externa de la copia automática al reabrir, la comprobación
-  visual de la pestaña Ajustes y que el diálogo del sistema abre en la app
-  instalada (capability recién añadida, sin verificar en GUI).
+  crash. Verificado manualmente por el autor (2026-12-10): exportación e
+  importación completas desde la app instalada (diálogo del sistema incluido).
+  Queda pendiente: la persistencia entre sesiones de la ruta externa de la
+  copia automática al reabrir en Flatpak (portal) y que los enlaces de
+  «Acerca de» abran el navegador del sistema.
 
 ## Memoria del proyecto (codebase-memory)
 
