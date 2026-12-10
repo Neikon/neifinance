@@ -10,9 +10,14 @@ use neifinance_core::{
     update_portfolio_item as core_update_portfolio_item, upsert_budget_item as core_upsert_item,
     upsert_equivalence as core_upsert_eq, validate_budget_amount, validate_budget_month,
     validate_budget_section, validate_new_tx, validate_portfolio_item, AddOutcome, ApplySummary,
-    AssignSummary, BudgetView, DeletedTx, Equivalence, NewTx, PortfolioItem, PortfolioView,
-    Summary, Tx, UnassignedGroup,
+    AssignSummary, BackupInfo, BackupOutcome, BackupSettings, BudgetView, DeletedTx, Equivalence,
+    MergeReport, NewTx, PortfolioItem, PortfolioView, Summary, Tx, UnassignedGroup,
 };
+
+use std::path::Path;
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
 #[tauri::command]
 fn list_transactions(limit: i64) -> Result<Vec<Tx>, String> {
@@ -228,8 +233,70 @@ fn assign_unassigned(
     core_assign(&conn, &month, &from_category, &concept_name, &section)
 }
 
+#[derive(serde::Serialize)]
+struct ImportPreview {
+    current: BackupInfo,
+    incoming: BackupInfo,
+}
+
+fn run_due_backup() -> Result<BackupOutcome, String> {
+    let mut settings = neifinance_core::load_backup_settings()?;
+    let conn = open_db(&db_path())?;
+    neifinance_core::backup_if_due(&conn, &mut settings, &neifinance_core::now_iso8601())
+}
+
+#[tauri::command]
+fn export_backup(dest: String) -> Result<String, String> {
+    require_non_empty(&dest, "destination must not be empty")?;
+    let conn = open_db(&db_path())?;
+    neifinance_core::export_db(&conn, Path::new(&dest))?;
+    let mut settings = neifinance_core::load_backup_settings()?;
+    neifinance_core::mark_backup_success(&mut settings, &neifinance_core::now_iso8601())?;
+    Ok(dest)
+}
+
+#[tauri::command]
+fn import_preview(path: String) -> Result<ImportPreview, String> {
+    require_non_empty(&path, "backup path must not be empty")?;
+    let conn = open_db(&db_path())?;
+    Ok(ImportPreview {
+        current: neifinance_core::db_counts(&conn)?,
+        incoming: neifinance_core::inspect_backup(Path::new(&path))?,
+    })
+}
+
+#[tauri::command]
+fn merge_import(path: String) -> Result<MergeReport, String> {
+    require_non_empty(&path, "backup path must not be empty")?;
+    let conn = open_db(&db_path())?;
+    neifinance_core::merge_backup(&conn, Path::new(&path))
+}
+
+#[tauri::command]
+fn replace_import(path: String) -> Result<(), String> {
+    require_non_empty(&path, "backup path must not be empty")?;
+    neifinance_core::replace_backup(Path::new(&path))
+}
+
+#[tauri::command]
+fn get_backup_settings() -> Result<BackupSettings, String> {
+    neifinance_core::load_backup_settings()
+}
+
+#[tauri::command]
+fn save_backup_settings(settings: BackupSettings) -> Result<BackupSettings, String> {
+    neifinance_core::save_backup_settings(&settings)?;
+    neifinance_core::load_backup_settings()
+}
+
+#[tauri::command]
+fn maybe_run_due_backup() -> Result<BackupOutcome, String> {
+    run_due_backup()
+}
+
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             list_transactions,
             add_transaction,
@@ -250,8 +317,26 @@ fn main() {
             list_portfolio,
             add_portfolio_item,
             update_portfolio_item,
-            delete_portfolio_item
+            delete_portfolio_item,
+            export_backup,
+            import_preview,
+            merge_import,
+            replace_import,
+            get_backup_settings,
+            save_backup_settings,
+            maybe_run_due_backup
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_handle, event| {
+            if let tauri::RunEvent::ExitRequested { .. } = event {
+                let (tx, rx) = mpsc::channel();
+                thread::spawn(move || {
+                    let _ = tx.send(run_due_backup());
+                });
+                // Timeout: keep closing; the detached thread only publishes
+                // its destination by rename inside export_db.
+                let _ = rx.recv_timeout(Duration::from_secs(3));
+            }
+        });
 }
