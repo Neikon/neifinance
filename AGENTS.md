@@ -58,6 +58,17 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   `.flatpak` y el instalador renombrado con el tag. Pages se sigue
   publicando igual. La primera ejecución real en `main` ya ocurrió (los
   merges por PR publicaron releases; el runner de Windows quedó validado).
+- **Backup exportar/importar implementado en la rama `backup-export-import`
+  (2026-12-10):** pestaña Ajustes (Acerca de, exportar, importar con vista
+  previa y «Fusionar»/«Reemplazar» con copia `pre-import`, y copia automática
+  configurable con temporizador en core); el contrato MCP no cambia (21
+  herramientas). Verificado: suite completa en devcontainer (47 tests en
+  core), tests de node, e2e-ui, smoke del MCP y smoke contra el Flatpak
+  reinstalado con DB fresca, además de arranque de la app en vivo sin
+  crash. Queda **pendiente de una mirada del autor**: el flujo interactivo
+  del diálogo del sistema (portal Flatpak) entre sesiones, la persistencia
+  de la ruta externa de la copia automática al reabrir y la comprobación
+  visual de la pestaña Ajustes.
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -179,8 +190,14 @@ API pública de core (consumir tal cual, no renombrar):
 `apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
 `delete_equivalence`, `assign_unassigned`,
 `validate_portfolio_item`, `add_portfolio_item`, `update_portfolio_item`,
-`delete_portfolio_item`, `portfolio_view` (firmas completas en
-`crates/neifinance-core/src/lib.rs`).
+`delete_portfolio_item`, `portfolio_view`,
+`export_db(&Connection, dest)`, `inspect_backup(&Path) -> BackupInfo`,
+`db_counts(&Connection) -> BackupInfo`, `merge_backup(&Connection, path) -> MergeReport`,
+`replace_backup(path)`, `now_iso8601()`,
+`backup_settings_path()`, `load_backup_settings[_from]`, `save_backup_settings[_to](&BackupSettings)`,
+`mark_backup_success(&mut BackupSettings, now)`, `backup_if_due(...) -> BackupOutcome`
+(tipos `BackupInfo`, `MergeReport`, `BackupSettings`, `BackupOutcome`; firmas
+completas en `crates/neifinance-core/src/lib.rs`).
 Ojo: en DB la columna es `type`; `kind` es solo el nombre en Rust/JSON.
 
 ## Comandos
@@ -255,7 +272,7 @@ categoría vacía y año `0000` rechazados, validación antes de abrir la DB
 de miles (`1.234,56`), tipos serde en core sin espejos en Tauri, schemas
 generados fuera de git, CSP mínima, icono en `scalable/apps/`, imagen
 pinneada por digest, artefactos web movidos a `docs/history/`. Tests:
-27 en core (incl. presupuesto/equivalencias) + contrato MCP
+47 en core (incl. presupuesto/equivalencias y backup) + contrato MCP
 (`crates/neifinance-mcp/tests/contract.rs`) + `node --test tests/` para la UI.
 
 Lo que queda, asumido:
@@ -270,6 +287,13 @@ Lo que queda, asumido:
   WAL solo haría falta con escritores frecuentes concurrentes.
 - El orden de lista es por fecha del movimiento (`date DESC`); a igual
   fecha manda el orden de inserción (`created_at DESC`).
+- Portal Flatpak y copia automática externa: sin verificar entre sesiones
+  en Linux/Flatpak (falta la comprobación manual del autor; no hay
+  automatización GUI fiable). Si el acceso concedido por el portal no
+  persiste al reabrir, la copia automática externa fallará con aviso
+  visible y la app abrirá normal: habrá que re-elegir la ruta en Ajustes.
+  En Windows/Linux nativo la ruta elegida vale tal cual. No conceder
+  `filesystem=home` para esto sin decisión expresa del autor.
 
 ## Post-PoC (no implementado, no asumas que existe)
 

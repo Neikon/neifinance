@@ -1,11 +1,12 @@
 # NeiFinance — Exportar, importar y copia automática (diseño)
 
-> Estado: diseño aprobado por el autor en conversación (2026-12-10),
-> tras revisión de constructor (`builder-check`) hecha y sus tres dudas
-> cerradas: dos como decisión del constructor (abajo) y la de
-> concurrencia del MCP durante «reemplazar» resuelta por el autor (2026-12-10:
-> basta una advertencia en la UI, sin cerrojo entre procesos).
-> Siguiente paso: plan de implementación (`superpowers:writing-plans`).
+> Estado: implementado y verificado el 2026-12-10 (suite completa en
+> devcontainer, tests de node, e2e-ui, smoke del MCP y contra el Flatpak
+> reinstalado con DB fresca, arranque de la app en vivo sin crash);
+> portal Flatpak: pendiente de la comprobación manual del autor —el
+> diálogo entre sesiones y la persistencia de la ruta externa de la
+> copia automática no se verificaron por falta de automatización GUI
+> fiable—; ver «Deuda conocida» en `AGENTS.md`.
 > Rige [`AGENTS.md`](../../../AGENTS.md) completo (céntimos enteros, core
 > único, devcontainer Podman, sin toolchain en el host, UI sin
 > `localStorage`, oscuro automático, permisos Flatpak mínimos). Este
