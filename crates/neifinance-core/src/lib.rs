@@ -1968,12 +1968,18 @@ fn file_fingerprint(path: &Path) -> Option<(u64, Option<std::time::SystemTime>)>
 /// Replaces the DB at `db_path()` with a validated backup file. Refuses the
 /// current DB file itself; when a current DB exists, a consistent
 /// `pre-import` snapshot is kept beside it and the replacement aborts if
-/// the current DB changed while the import was prepared.
-pub fn replace_backup(path: &Path) -> Result<(), String> {
-    replace_backup_inner(&db_path(), path, || {})
+/// the current DB changed while the import was prepared. Returns the
+/// `pre-import` snapshot path (empty when there was no current DB), so the
+/// caller can tell the user exactly where their previous data lives.
+pub fn replace_backup(path: &Path) -> Result<PathBuf, String> {
+    Ok(replace_backup_inner(&db_path(), path, || {})?.unwrap_or_default())
 }
 
-fn replace_backup_inner(target: &Path, source: &Path, between: impl FnOnce()) -> Result<(), String> {
+fn replace_backup_inner(
+    target: &Path,
+    source: &Path,
+    between: impl FnOnce(),
+) -> Result<Option<PathBuf>, String> {
     inspect_backup(source)?;
     if let (Ok(src), Ok(dst)) = (source.canonicalize(), target.canonicalize()) {
         if src == dst {
@@ -1985,6 +1991,7 @@ fn replace_backup_inner(target: &Path, source: &Path, between: impl FnOnce()) ->
             .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
     }
     let fingerprint_before = file_fingerprint(target);
+    let mut pre_import_saved: Option<PathBuf> = None;
     if fingerprint_before.is_some() {
         let conn = Connection::open_with_flags(target, OpenFlags::SQLITE_OPEN_READ_ONLY)
             .map_err(|e| format!("cannot open current database {}: {e}", target.display()))?;
@@ -1994,6 +2001,7 @@ fn replace_backup_inner(target: &Path, source: &Path, between: impl FnOnce()) ->
         );
         export_db(&conn, &pre_import)?;
         drop(conn);
+        pre_import_saved = Some(pre_import);
     }
     let tmp = with_suffix(target, &format!(".replace-tmp-{}", unique_suffix()));
     let _ = std::fs::remove_file(&tmp);
@@ -2008,7 +2016,8 @@ fn replace_backup_inner(target: &Path, source: &Path, between: impl FnOnce()) ->
     }
     rename_into_place(&tmp, target).inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
-    })
+    })?;
+    Ok(pre_import_saved)
 }
 
 /// Automatic-backup configuration, persisted as `backup-settings.json`

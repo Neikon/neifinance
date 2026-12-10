@@ -107,7 +107,7 @@
   .bucket-stats .k { color: var(--muted); }
   .bucket-card .track { flex: 1 1 100%; order: 3; margin: 8px 0 0; }
   .concepts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr)); gap: 6px 24px; margin-top: 10px; }
-  .concepts.single .concept-row, .concepts .concept-row.open { grid-column: 1 / -1; }
+  .concepts .concept-row.open { grid-column: 1 / -1; }
   .concepts .add-row { grid-column: 1 / -1; }
   .concept-row { border-top: 1px solid var(--line); padding-top: 8px; }
   .crow { display: flex; align-items: center; gap: 8px; font-size: .95rem; }
@@ -127,7 +127,7 @@
   .has-tip::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); right: -8px; width: max-content; max-width: 260px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; font-weight: 400; text-align: left; white-space: normal; opacity: 0; pointer-events: none; transition: opacity 100ms; z-index: 6; }
   .has-tip:hover::after, .has-tip:focus-visible::after { opacity: 1; }
   .ratio:has(.planwrap:hover)::after, .ratio:has(.planwrap:focus-within)::after { opacity: 0; }
-  .planwrap { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; border-radius: 8px; }
+  .planwrap { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-height: 36px; min-width: 8rem; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; border-radius: 8px; }
   @media (max-width: 560px) { .crow { flex-wrap: wrap; } .crow .right { margin-left: 0; } .cmovs { display: none; } }
   @media (prefers-reduced-motion: reduce) { button, .chev svg, .donut-seg, .ratio::after, .donut-tip { transition: none; } }
   .pencil-btn { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border-radius: 8px; cursor: pointer; flex: none; opacity: .55; }
@@ -151,6 +151,12 @@
   .monthnav .ghost { min-width: 40px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
   .monthnav .ghost:disabled { opacity: .5; cursor: wait; }
   label { display: block; margin-top: 0.75rem; }
+  #add-form { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; align-items: end; margin-top: 6px; }
+  #add-form label { margin-top: .5rem; }
+  #add-form input, #add-form select { width: 100%; margin-top: 4px; }
+  #add-form .field-error { grid-column: 1 / -1; }
+  #add-form button { justify-self: start; }
+  @media (max-width: 700px) { #add-form { grid-template-columns: 1fr; } }
   .rowline label { display: inline; margin-top: 0; font-weight: 600; }
   input, select, button {
     font: inherit; color: inherit;
@@ -193,6 +199,7 @@
   /* Row actions (Editar/×) centered against the whole row, not just the name line. */
   #panel-inversiones .concept-row { position: relative; }
   #panel-inversiones .concept-row .concept-head { padding-right: 124px; }
+  #panel-inversiones .concept-row .concept-figs { padding-right: 124px; }
   #panel-inversiones .concept-row .row-actions { position: absolute; right: 0; top: 50%; transform: translateY(-50%); flex-wrap: nowrap; }
   .portfolio-block { display: flex; gap: 18px; align-items: flex-start; }
   .portfolio-block .rows { flex: 1; min-width: 0; }
@@ -233,7 +240,7 @@
       <button role="tab" id="tab-equivalencias" data-tab="equivalencias" aria-selected="false" aria-controls="panel-equivalencias" tabindex="-1">Equivalencias</button>
       <button role="tab" id="tab-movimientos" data-tab="movimientos" aria-selected="false" aria-controls="panel-movimientos" tabindex="-1">Movimientos</button>
       <button role="tab" id="tab-ajustes" data-tab="ajustes" aria-selected="false" aria-controls="panel-ajustes" tabindex="-1">Ajustes</button>
-      <span id="tabs-hint" class="sr-only">Alt+1 a Alt+5 cambian de pestaña; las flechas también, con una pestaña seleccionada.</span>
+      <span id="tabs-hint" class="sr-only">Alt+1 a Alt+5 cambian de pestaña, excepto dentro de campos de texto; las flechas también, con una pestaña seleccionada.</span>
     </nav>
   </div>
 </header>
@@ -319,7 +326,7 @@
       <p class="note">Asignar mueve los movimientos de este mes a un concepto, crea el concepto en el plan si falta y guarda la equivalencia para la próxima vez.</p>
       <div id="unassigned"><p class="note">Nada sin asignar.</p></div>
     </div>
-    <p class="note">Enter añade · Esc cancela · Alt+1…5 cambian de pestaña · ←/→ con una pestaña seleccionada</p>
+    <p class="note">Enter añade · Esc cancela · Alt+1…5 cambian de pestaña (fuera de campos de texto) · ←/→ con una pestaña seleccionada</p>
   </section>
 
   <section id="panel-inversiones" role="tabpanel" aria-labelledby="tab-inversiones" hidden>
@@ -343,8 +350,8 @@
         </div>
       </div>
       <form id="portfolio-add-savings">
-        <label>Entidad<input id="pf-entity-savings" type="text" placeholder="Ej.: MyInvestor" list="pf-entities-list" aria-describedby="pf-error-savings" required></label>
-        <label>Concepto<input id="pf-concept-savings" type="text" placeholder="Ej.: MSCI World" list="pf-concepts-list" aria-describedby="pf-error-savings" required></label>
+        <label>Entidad<input id="pf-entity-savings" type="text" placeholder="Ej.: Cuenta remunerada" list="pf-entities-list" aria-describedby="pf-error-savings" required></label>
+        <label>Concepto<input id="pf-concept-savings" type="text" placeholder="Ej.: Fondo de emergencia" list="pf-concepts-list" aria-describedby="pf-error-savings" required></label>
         <label class="amt-row">Importe (€)<input id="pf-amount-savings" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-describedby="pf-error-savings" required><span>€</span></label>
         <span class="field-error" id="pf-error-savings" hidden></span>
         <button class="ghost" type="submit">Añadir</button>
@@ -370,6 +377,7 @@
     </div>
     <datalist id="pf-entities-list"></datalist>
     <datalist id="pf-concepts-list"></datalist>
+    <p class="note">Alt+1…5 cambian de pestaña (fuera de campos de texto) · ←/→ con una pestaña seleccionada</p>
   </section>
 
   <section id="panel-equivalencias" role="tabpanel" aria-labelledby="tab-equivalencias" hidden>
@@ -399,6 +407,7 @@
       </form>
       <datalist id="eq-pattern-list"></datalist>
       <datalist id="eq-concept-list"></datalist>
+      <p class="note">Alt+1…5 cambian de pestaña (fuera de campos de texto) · ←/→ con una pestaña seleccionada</p>
     </div>
   </section>
 
@@ -441,6 +450,7 @@
         <summary>Cómo funciona</summary>
         <p class="note">La lista carga los movimientos más recientes; «Cargar más» amplía la página. Puedes filtrar por mes y buscar por categoría o nota. Cada fila se puede editar o borrar; al borrar, «Deshacer» restaura el movimiento tal cual. El resumen de arriba siempre es global (todos los meses).</p>
       </details>
+      <p class="note">Alt+1…5 cambian de pestaña (fuera de campos de texto) · ←/→ con una pestaña seleccionada</p>
     </div>
   </section>
 
@@ -460,13 +470,14 @@
       </div>
       <details class="help">
         <summary>Cómo funciona la copia de seguridad</summary>
-        <p class="note">Exportar guarda una copia completa de tu base de datos (movimientos, presupuesto, equivalencias y cartera) en el fichero que elijas. Importar abre una copia y te enseña su contenido antes de tocar nada: «Fusionar» añade lo que falta sin borrar ni pisar lo que ya tienes (lo repetido no se duplica); «Reemplazar todo» sustituye tu base actual por la copia — antes guarda una copia de seguridad de la actual junto a ella, con un nombre que empieza por «neifinance.db.pre-import», para que puedas recuperarla importando ese fichero. Si el agente (MCP) está escribiendo en tu base, páralo antes de reemplazar.</p>
+        <p class="note">Exportar guarda una copia completa de tu base de datos (movimientos, presupuesto, equivalencias y cartera) en el fichero que elijas. Importar abre una copia y te enseña su contenido antes de tocar nada: «Fusionar» añade lo que falta sin borrar ni pisar lo que ya tienes (lo repetido no se duplica); «Reemplazar todo» sustituye tu base actual por la copia — antes guarda una copia de seguridad de la actual junto a ella, con un nombre que empieza por «neifinance.db.pre-import», para que puedas recuperarla importando ese fichero. Si tienes un agente o programa escribiendo en tu base de datos ahora mismo, páralo antes de reemplazar para que no se pierda ese último cambio.</p>
       </details>
       <div id="import-preview" class="confirm-panel" style="border-color:var(--line)" hidden>
         <h2 id="import-preview-title" tabindex="-1">Vista previa de la importación</h2>
         <p class="note" id="import-file-name"></p>
         <div id="import-preview-table" class="preview-table"></div>
-        <p class="note" style="margin-top:10px">Fusionar no borra nada: solo añade lo que falta. Reemplazar borra tu base actual; antes se guarda una copia de seguridad de ella (fichero «pre-import») junto a la base. Para el agente/MCP antes de reemplazar.</p>
+        <p class="note" id="import-preview-ranges"></p>
+        <p class="note" style="margin-top:10px">Fusionar no borra nada: solo añade lo que falta, y puede añadir menos de lo que sugiere la diferencia porque lo que ya existe no se duplica. Reemplazar borra tu base actual; antes se guarda una copia de seguridad de ella (fichero «pre-import») junto a la base. Para cualquier programa que esté escribiendo en tu base antes de reemplazar.</p>
         <div class="inline-actions">
           <button class="primary" id="importar-fusionar" type="button">Fusionar</button>
           <button class="ghost" id="importar-reemplazar" type="button">Reemplazar todo</button>
@@ -494,9 +505,10 @@
       <span class="field-error" id="copia-auto-error" hidden></span>
       <p class="note" id="copia-auto-ultima">Última copia: nunca</p>
       <div class="inline-actions">
-        <button class="primary" id="copia-auto-guardar" type="button">Guardar copia automática</button>
+        <button class="ghost" id="copia-auto-guardar" type="button">Guardar copia automática</button>
       </div>
     </div>
+    <p class="note">Alt+1…5 cambian de pestaña (fuera de campos de texto) · ←/→ con una pestaña seleccionada</p>
   </section>
 </main>
 
@@ -539,7 +551,7 @@
     clearUndo();
   }
   function showError(e) {
-    setMessage("error", String(e));
+    setMessage("error", plainError(e));
   }
   let okTimer = null;
   function showOk(text, opts) {
@@ -590,7 +602,11 @@
     if (undoTick) { clearInterval(undoTick); undoTick = null; }
     if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
   }
-  messageDismissBtn.addEventListener("click", clearMessage);
+  messageDismissBtn.addEventListener("click", () => {
+    // Dismissing a deletion notice must not silently destroy its undo.
+    if (lastDeleted) setMessage("", "");
+    else clearMessage();
+  });
   const messageBarEl = document.getElementById("message-bar");
   messageBarEl.addEventListener("mouseenter", pauseUndoCountdown);
   messageBarEl.addEventListener("mouseleave", () => { if (lastDeleted && !undoTick) startUndoCountdown(); });
@@ -776,7 +792,8 @@
     listEl.replaceChildren();
     for (const tx of visible) {
       const tr = document.createElement("tr");
-      const tdDate = h("td", "date num", tx.date);
+      const tdDate = h("td", "date num", movementDate(tx.date));
+      tdDate.title = tx.date;
       const tdCat = h("td", null, tx.category);
       const tdNote = h("td", null, tx.note || "");
       const signed = tx.kind === "income" ? tx.amount_cents : -tx.amount_cents;
@@ -913,7 +930,7 @@
       } else {
         const cents = textToCents(amountText);
         const amt = cents === null ? amountText.trim() + " €" : formatCents(cents);
-        showNeutral("Duplicado: ya existía un movimiento igual (" + amt + " · " + categoryText + " · " + dateText + ")");
+        showNeutral("Duplicado: ya existía un movimiento igual (" + amt + " · " + categoryText + " · " + movementDate(dateText) + ")");
       }
     } catch (e) {
       const msg = String(e);
@@ -1035,6 +1052,9 @@
     }
     if (plannedCents === 0) tip = "Sin planificado todavía";
     const span = h("span", "ratio");
+    // Non-editable ratios are focusable so keyboard users can reach the
+    // difference tooltip; editable ones already focus via pencil/input.
+    if (!edit) span.tabIndex = 0;
     span.setAttribute("data-tip", tip);
     const real = h("span", "real " + cls, realText);
     const sep = h("span", "sep", " / ");
@@ -1325,6 +1345,9 @@
       for (const item of bucketItems) {
         list.appendChild(itemRow(item));
       }
+      if (!bucketItems.length) {
+        list.appendChild(h("p", "note", "Sin conceptos todavía: añade el primero con «+ concepto»."));
+      }
       card.appendChild(list);
       const addBtn = h("button", "ghost add-concept", "+ concepto");
       addBtn.setAttribute("aria-label", "+ concepto");
@@ -1597,9 +1620,15 @@
   });
 
 
+  function freshnessText() {
+    const d = new Date();
+    const time = d.toLocaleTimeString("es-ES");
+    const todayIso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    return budgetMonth === todayIso.slice(0, 7) ? time : formatDateLong(todayIso) + ", " + time;
+  }
   function updateFreshness() {
     const el = document.getElementById("budget-freshness");
-    if (el) el.textContent = "Actualizado " + new Date().toLocaleTimeString("es-ES");
+    if (el) el.textContent = "Actualizado " + freshnessText();
   }
 
   async function refreshBudget(force = false) {
@@ -1608,11 +1637,9 @@
       view = await invoke("get_budget", { month: budgetMonth });
     } catch (e) {
       const el = document.getElementById("budget-freshness");
-      if (el) el.textContent = "No se pudo actualizar · " + new Date().toLocaleTimeString("es-ES");
+      if (el) el.textContent = "No se pudo actualizar · " + freshnessText();
       throw e;
     }
-    // Freshness advances on every successful fetch, even signature-equal ones.
-    updateFreshness();
     const signature = JSON.stringify(view);
     if (!force && signature === lastBudgetSig) return;
     if (!force) {
@@ -1624,6 +1651,8 @@
       if (budgetDirty || focusedInField) return;
     }
     lastBudgetSig = signature;
+    // Freshness only advances when the screen actually repaints.
+    updateFreshness();
     renderBudget(view);
   }
 
@@ -1730,8 +1759,10 @@
     } else {
       const lines = changing.map((i) =>
         "«" + i.name + "» " + formatCents(i.planned_cents) + " → " + formatCents(i.real_cents));
+      const shownLines = lines.slice(0, 5);
+      const more = lines.length > 5 ? "; … y " + (lines.length - 5) + " más" : "";
       text = "Se sobrescribirán " + salaryClause + changing.length +
-        " conceptos de este mes con los totales reales: " + lines.join("; ") +
+        " conceptos de este mes con los totales reales: " + shownLines.join("; ") + more +
         ". Podrás deshacerlo durante 10 s.";
     }
     document.getElementById("apply-confirm-text").textContent = text;
@@ -1746,9 +1777,10 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !applyConfirmEl.hidden) hideApplyConfirm();
   });
-  document.getElementById("apply-confirm-btn").addEventListener("click", async () => {
+  const applyConfirmBtnEl = document.getElementById("apply-confirm-btn");
+  const applyCancelBtnEl = document.getElementById("apply-cancel-btn");
+  applyConfirmBtnEl.addEventListener("click", async () => {
     const view = currentBudgetView;
-    hideApplyConfirm();
     // Snapshot the previous plan so the conversion can be undone.
     const snapshot = view ? {
       type: "convert",
@@ -1758,6 +1790,10 @@
         section: i.section, name: i.name, amount: centsToText(i.planned_cents),
       })),
     } : null;
+    const confirmLabel = applyConfirmBtnEl.textContent;
+    applyConfirmBtnEl.disabled = true;
+    applyCancelBtnEl.disabled = true;
+    applyConfirmBtnEl.textContent = "Convirtiendo…";
     try {
       const r = await invoke("apply_actuals_to_plan", { month: budgetMonth });
       budgetDirty = false;
@@ -1767,7 +1803,12 @@
       if (snapshot) showDeleted(text, snapshot);
       else showOk(text);
     } catch (e) {
-      showError("No se pudo convertir: " + String(e));
+      showError("No se pudo convertir: " + plainError(e));
+    } finally {
+      applyConfirmBtnEl.disabled = false;
+      applyCancelBtnEl.disabled = false;
+      applyConfirmBtnEl.textContent = confirmLabel;
+      hideApplyConfirm();
     }
   });
 
@@ -1802,12 +1843,39 @@
       groups.get(key).rows.push(eq);
     }
     for (const g of groups.values()) {
+      // One sub-row per destination, each with its own ×; the whole
+      // pattern+section group gets one labelled button, only when it
+      // actually holds several destinations.
+      const block = h("div", null);
       const row = h("div", "rowline");
-      const label = h("span", "concept-name");
-      label.appendChild(document.createTextNode(g.pattern + " → "));
-      g.rows.forEach((r, idx) => {
-        if (idx > 0) label.appendChild(document.createTextNode(", "));
-        label.appendChild(document.createTextNode("«" + r.concept_name + "»"));
+      const label = h("span", "concept-name",
+        g.pattern + " → " + (SECTION_LABELS[g.section] || g.section));
+      row.appendChild(label);
+      if (g.rows.length > 1) {
+        const del = h("button", "ghost", "Borrar todo (" + g.rows.length + ")");
+        del.type = "button";
+        del.setAttribute("aria-label",
+          "Borrar equivalencia " + g.pattern + " (" + (SECTION_LABELS[g.section] || g.section) + ")" +
+          ", borrará " + g.rows.length + " destinos");
+        del.addEventListener("click", async () => {
+          try {
+            const payload = {
+              type: "equivalence",
+              rows: g.rows.map((x) => ({ pattern: x.pattern, conceptName: x.concept_name, section: x.section })),
+            };
+            await invoke("delete_equivalence", { pattern: g.pattern, section: g.section });
+            lastEqSig = null;
+            await refreshEquivalences().catch(() => {});
+            showDeleted("Borrado «" + g.pattern + "» (" + g.rows.length + " destinos)", payload);
+          } catch (e) {
+            showError("No se pudo borrar: " + plainError(e));
+          }
+        });
+        row.appendChild(del);
+      }
+      block.appendChild(row);
+      for (const r of g.rows) {
+        const sub = h("div", "mov");
         const oneDel = h("button", "del", "×");
         oneDel.type = "button";
         oneDel.setAttribute("aria-label", "Borrar solo el destino «" + r.concept_name + "» de " + g.pattern);
@@ -1825,39 +1893,13 @@
             await refreshEquivalences().catch(() => {});
             showDeleted("Borrado «" + r.concept_name + "» de " + g.pattern, payload);
           } catch (e) {
-            showError("No se pudo borrar: " + String(e));
+            showError("No se pudo borrar: " + plainError(e));
           }
         });
-        label.appendChild(oneDel);
-      });
-      label.appendChild(document.createTextNode(" · " + (SECTION_LABELS[g.section] || g.section)));
-      row.appendChild(label);
-      // One delete affordance per scope: each destination has its own ×
-      // above; the whole pattern+section group gets a single labelled
-      // button, and only when it actually holds several destinations.
-      if (g.rows.length > 1) {
-      const del = h("button", "ghost", "Borrar todo (" + g.rows.length + ")");
-      del.type = "button";
-      del.setAttribute("aria-label",
-        "Borrar equivalencia " + g.pattern + " (" + (SECTION_LABELS[g.section] || g.section) + ")" +
-        ", borrará " + g.rows.length + " destinos");
-      del.addEventListener("click", async () => {
-        try {
-          const payload = {
-            type: "equivalence",
-            rows: g.rows.map((x) => ({ pattern: x.pattern, conceptName: x.concept_name, section: x.section })),
-          };
-          await invoke("delete_equivalence", { pattern: g.pattern, section: g.section });
-          lastEqSig = null;
-          await refreshEquivalences().catch(() => {});
-          showDeleted("Borrado «" + g.pattern + "» (" + g.rows.length + " destinos)", payload);
-        } catch (e) {
-          showError("No se pudo borrar: " + String(e));
-        }
-      });
-      row.appendChild(del);
+        sub.append(h("span", null, "«" + r.concept_name + "»"), oneDel);
+        block.appendChild(sub);
       }
-      listEl2.appendChild(row);
+      listEl2.appendChild(block);
     }
   }
 
@@ -2111,9 +2153,6 @@
     const NS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 168 168");
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", "Gráfico circular del bloque: " +
-      slices.map((s) => s.name + " " + formatCents(s.cents)).join(", "));
     const pathEls = [];
     function show(seg, el) {
       pathEls.forEach((p) => p.classList.toggle("hot", p === el));
@@ -2159,6 +2198,8 @@
       circ.setAttribute("stroke-width", "28");
       circ.setAttribute("class", "donut-seg");
       circ.setAttribute("tabindex", "0");
+      circ.setAttribute("role", "button");
+      circ.setAttribute("aria-label", seg.name + " · " + formatCents(seg.cents) + " · " + seg.pct + " del bloque");
       const titleEl = document.createElementNS(NS, "title");
       titleEl.textContent = seg.name + " · " + formatCents(seg.cents) + " · " + seg.pct + " del bloque";
       circ.appendChild(titleEl);
@@ -2182,6 +2223,8 @@
       path.setAttribute("fill", DONUT_COLORS[seg.color]);
       path.setAttribute("class", "donut-seg");
       path.setAttribute("tabindex", "0");
+      path.setAttribute("role", "button");
+      path.setAttribute("aria-label", seg.name + " · " + formatCents(seg.cents) + " · " + seg.pct + " del bloque");
       const titleEl = document.createElementNS(NS, "title");
       titleEl.textContent = seg.name + " · " + formatCents(seg.cents) + " · " + seg.pct + " del bloque";
       path.appendChild(titleEl);
@@ -2378,6 +2421,7 @@
 
   function syncAutoForm() {
     autoDiasEl.disabled = !autoOnEl.checked;
+    document.getElementById("copia-auto-elegir").disabled = !autoOnEl.checked;
     autoHintEl.hidden = !(autoOnEl.checked && !backupSettings.destination);
   }
 
@@ -2431,22 +2475,27 @@
   function paintPreviewTable(current, incoming) {
     const el = document.getElementById("import-preview-table");
     el.replaceChildren();
-    const head = ["", "Actual", "Copia", "Diferencia"];
+    const head = ["", "Actual", "Copia", "Copia − Actual"];
     head.forEach((t, i) => el.appendChild(h("span", i === 0 ? "hd" : "hd num", t)));
-    const range = incoming.tx_min_date && incoming.tx_max_date
-      ? " (" + formatDateLong(incoming.tx_min_date) + " – " + formatDateLong(incoming.tx_max_date) + ")" : "";
+    const rangeLine = (info) => info.tx_min_date && info.tx_max_date
+      ? formatDateLong(info.tx_min_date) + " – " + formatDateLong(info.tx_max_date) : null;
+    const rangesEl = document.getElementById("import-preview-ranges");
+    const curRange = rangeLine(current), incRange = rangeLine(incoming);
+    rangesEl.textContent = (curRange || incRange)
+      ? "Fechas de movimientos — Actual: " + (curRange || "sin datos") + " · Copia: " + (incRange || "sin datos")
+      : "";
     const rows = [
-      ["Movimientos", current.transactions, incoming.transactions, range],
-      ["Salarios (meses)", current.budget_months, incoming.budget_months, ""],
-      ["Conceptos del presupuesto", current.budget_items, incoming.budget_items, ""],
-      ["Equivalencias", current.equivalences, incoming.equivalences, ""],
-      ["Partidas de la cartera", current.portfolio_items, incoming.portfolio_items, ""],
+      ["Movimientos", current.transactions, incoming.transactions],
+      ["Salarios (meses)", current.budget_months, incoming.budget_months],
+      ["Conceptos del presupuesto", current.budget_items, incoming.budget_items],
+      ["Equivalencias", current.equivalences, incoming.equivalences],
+      ["Partidas de la cartera", current.portfolio_items, incoming.portfolio_items],
     ];
-    for (const [label, cur, inc, suffix] of rows) {
+    for (const [label, cur, inc] of rows) {
       const diff = inc - cur;
       el.appendChild(h("span", null, label));
       el.appendChild(h("span", "num", String(cur)));
-      el.appendChild(h("span", "num", String(inc) + suffix));
+      el.appendChild(h("span", "num", String(inc)));
       const diffCls = diff > 0 ? "num diff-pos" : diff < 0 ? "num diff-neg" : "num";
       el.appendChild(h("span", diffCls, diff > 0 ? "+" + diff : diff < 0 ? "−" + Math.abs(diff) : "0"));
     }
@@ -2520,7 +2569,12 @@
     announceBackup("Fusionando la copia en tu base de datos…");
     try {
       const report = await invoke("merge_import", { path: importPath });
-      await afterImportOk("Importado: fusionada la copia (" + report.transactions_inserted + " movimientos nuevos)");
+      const bits = [report.transactions_inserted + " movimientos"];
+      if (report.budget_items_inserted) bits.push(report.budget_items_inserted + " conceptos");
+      if (report.equivalences_inserted) bits.push(report.equivalences_inserted + " equivalencias");
+      if (report.portfolio_items_inserted) bits.push(report.portfolio_items_inserted + " partidas");
+      if (report.budget_months_inserted) bits.push(report.budget_months_inserted + " salarios");
+      await afterImportOk("Importado: fusionada la copia (" + bits.join(", ") + " nuevos)");
     } catch (e) {
       showError("No se pudo fusionar la copia: " + plainError(e));
     } finally {
@@ -2551,8 +2605,11 @@
     replaceConfirmBtn.textContent = "Reemplazando…";
     announceBackup("Reemplazando tu base de datos: primero se guarda la copia de seguridad de la actual…");
     try {
-      await invoke("replace_import", { path: importPath });
-      await afterImportOk("Importado: base de datos reemplazada por la copia. Tu base anterior quedó guardada junto a ella como «pre-import».");
+      const saved = await invoke("replace_import", { path: importPath });
+      const savedText = typeof saved === "string" && saved
+        ? " Tu base anterior quedó guardada en «" + saved + "»."
+        : " Tu base anterior quedó guardada junto a la nueva como «pre-import».";
+      await afterImportOk("Importado: base de datos reemplazada por la copia." + savedText);
     } catch (e) {
       showError("No se pudo reemplazar la base de datos: " + plainError(e));
     } finally {
@@ -2585,7 +2642,11 @@
   });
 
   autoOnEl.addEventListener("change", () => { copiaAutoDirty = true; syncAutoForm(); });
-  autoDiasEl.addEventListener("input", () => { copiaAutoDirty = true; });
+  autoDiasEl.addEventListener("input", () => {
+    copiaAutoDirty = true;
+    autoDiasEl.removeAttribute("aria-invalid");
+    showAutoError("");
+  });
 
   function showAutoError(text) {
     autoErrorEl.textContent = text;

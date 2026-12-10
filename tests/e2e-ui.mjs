@@ -382,8 +382,8 @@ try {
   await adj.click("#importar");
   await adj.waitForSelector("#import-preview:not([hidden])");
   const warnText = await adj.locator("#import-preview").innerText();
-  check("reemplazar avisa «Para el agente/MCP» y la copia pre-import",
-    warnText.includes("Para el agente/MCP antes de reemplazar") &&
+  check("reemplazar avisa parar programas que escriben y la copia pre-import",
+    warnText.includes("Para cualquier programa que esté escribiendo en tu base antes de reemplazar") &&
     warnText.includes("pre-import"));
   await adj.click("#importar-reemplazar");
   await adj.waitForSelector("#replace-confirm:not([hidden])");

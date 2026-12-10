@@ -273,9 +273,10 @@ fn merge_import(path: String) -> Result<MergeReport, String> {
 }
 
 #[tauri::command]
-fn replace_import(path: String) -> Result<(), String> {
+fn replace_import(path: String) -> Result<String, String> {
     require_non_empty(&path, "backup path must not be empty")?;
-    neifinance_core::replace_backup(Path::new(&path))
+    let saved = neifinance_core::replace_backup(Path::new(&path))?;
+    Ok(saved.display().to_string())
 }
 
 #[tauri::command]
