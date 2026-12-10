@@ -3,7 +3,6 @@
     "runtime": "org.gnome.Platform",
     "runtime-version": "50",
     "sdk": "org.gnome.Sdk",
-    "sdk-version": "50",
     "command": "neifinance",
     "finish-args": [
         "--share=ipc",

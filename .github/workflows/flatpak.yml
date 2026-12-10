@@ -121,14 +121,14 @@ jobs:
           flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 
       - name: Assemble Flatpak repo (flatpak-builder)
-        shell: bash
-        env:
-          SIGNING_KEY_ID: ${{ steps.signing.outputs.signing_key_id }}
-        run: |
-          set -euo pipefail
-          flatpak-builder --force-clean --repo=repo --default-branch="${FLATPAK_BRANCH}" \
-            --gpg-sign="${SIGNING_KEY_ID}" --install-deps-from=flathub \
-            build-dir io.github.Neikon.NeiFinance.json
+        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: io.github.Neikon.NeiFinance.json
+          bundle: ${{ env.BUNDLE_NAME }}
+          branch: ${{ env.FLATPAK_BRANCH }}
+          gpg-sign: ${{ steps.signing.outputs.signing_key_id }}
+          cache-key: flatpak-builder-${{ github.ref_name }}-${{ github.sha }}
+          upload-artifact: false
 
       - name: Sign repo and bundle
         shell: bash
