@@ -33,7 +33,8 @@ env:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a publish halfway (Pages/release can half-update): queue it.
+  cancel-in-progress: false
 
 jobs:
   version:

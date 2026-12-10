@@ -98,11 +98,12 @@ por semana/día.
 
 - Nombre: **NeiFinance**. Voz: español directo, montos siempre en formato
   es-ES (€ con separador de miles).
-- Estilo visual vinculante elegido por el autor: el mockup aprobado
-  (`docs/history/mockup.html`) — verde sobrio, tarjetas, pills, barras
-  finas, oscuro automático. Layout de Presupuesto aprobado: tarjeta por
-  bloque (opción B) con barra, % consumido, quedan/faltan/exceso y
-  conceptos plan-vs-real.
+- Estilo visual vinculante: mundo «Libro mayor» (rework impeccable
+  2026-12-10, ver `DESIGN.md`) — hoja única rayada en papel cálido,
+  serif en titulares, mono en cifras, canales de color por bucket,
+  oscuro automático. Layout de Presupuesto: una hoja con asiento de
+  cierre del saldo, barra de asignación 50/30/20 y secciones por
+  bloque ancladas al objetivo, con conceptos plan-vs-real.
 - Confianza por diseño: datos en tu equipo, sin cuenta, sin cookies; el
   tono es de herramienta personal, no de banco ni de dashboard corporativo.
 

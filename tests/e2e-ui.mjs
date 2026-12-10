@@ -179,8 +179,8 @@ try {
   const ocioVisibleText = (await ocioRow.innerText()).split(ocioAlt).join("");
   check("el planificado no se duplica en la fila (fuera del texto alternativo sr-only)",
     (ocioVisibleText.match(/150,00 €/g) || []).length === 1);
-  check("el lápiz va a la derecha del planificado dentro del ratio",
-    await page.locator(".concept-row", { hasText: "Ocio" }).locator(".ratio .planwrap .pencil-btn").isVisible());
+  check("la cifra planificada es el botón de edición dentro del ratio",
+    await page.locator(".concept-row", { hasText: "Ocio" }).locator(".ratio .planwrap .plan-btn").isVisible());
   check("tooltip de diferencia en el ratio",
     (await ocioRatio.getAttribute("data-tip")).includes("Diferencia +84,10 €"));
   const ocioDetail = page.locator(".concept-row", { hasText: "Ocio" }).locator(".detail");
@@ -197,7 +197,7 @@ try {
     ((await excesoRatio.locator(".real").getAttribute("class")) || "").includes("bad"));
   check("tooltip dice que te pasas del plan",
     (await excesoRatio.getAttribute("data-tip")).includes("Te pasas del plan por 15,00 €"));
-  // Hovering the pencil swaps the planned text for the input box.
+  // Hovering the plan button swaps the planned figure for the input box.
   const ocioWrap = page.locator(".concept-row", { hasText: "Ocio" }).locator(".planwrap");
   const wrapBox = await ocioWrap.boundingBox();
   await page.mouse.move(wrapBox.x + wrapBox.width / 2, wrapBox.y + wrapBox.height / 2, { steps: 3 });
@@ -206,22 +206,22 @@ try {
     return row && row.querySelector(".planwrap").matches(":hover") &&
       getComputedStyle(row.querySelector(".plan-edit")).display !== "none";
   });
-  check("al pasar el ratón el lápiz revela el input",
+  check("al pasar el ratón sobre el planificado se revela el input",
     await page.locator(".concept-row", { hasText: "Ocio" }).locator(".plan-edit").isVisible());
-  // Keyboard path: focus the real pencil button, Enter enters editing and focuses the input.
+  // Keyboard path: focus the real plan button, Enter enters editing and focuses the input.
   await page.mouse.move(0, 0);
-  await page.locator(".concept-row", { hasText: "Ocio" }).locator(".pencil-btn").focus();
+  await page.locator(".concept-row", { hasText: "Ocio" }).locator(".plan-btn").focus();
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => {
     const row = [...document.querySelectorAll(".concept-row")].find((r) => r.textContent.includes("Ocio"));
     return row && row.querySelector(".planwrap").classList.contains("editing") &&
       row.querySelector(".planwrap").contains(document.activeElement);
   });
-  check("Enter en el botón lápiz enfoca el input",
+  check("Enter en el botón del planificado enfoca el input",
     await page.locator(".concept-row", { hasText: "Ocio" }).locator(".plan-edit").isVisible());
-  // Salary row follows the same pattern: ratio with pencil right of the planned figure.
-  check("sueldo con lápiz a la derecha del planificado en su ratio",
-    await page.locator("#salary-ratio .planwrap .pencil-btn").isVisible());
+  // Salary row follows the same pattern: the planned salary figure is the edit button.
+  check("sueldo: la cifra planificada es el botón de edición",
+    await page.locator("#salary-ratio .planwrap .plan-btn").isVisible());
   await page.locator("#salary-ratio").scrollIntoViewIfNeeded();
   const salaryBox = await page.locator("#salary-ratio .planwrap").boundingBox();
   await page.mouse.move(salaryBox.x + salaryBox.width / 2, salaryBox.y + salaryBox.height / 2, { steps: 3 });
@@ -230,9 +230,9 @@ try {
     getComputedStyle(document.getElementById("salary-edit")).display !== "none");
   check("hover en el sueldo revela su input",
     await page.locator("#salary-input").isVisible());
-  check("tarjeta de ingresos con ratio total estilo bucket",
+  check("sección de ingresos con ratio total estilo bucket",
     ((await page.locator("#income-ratio").textContent()).replace(/\s+/g, " ")).includes("0,00 € / 0,00 €"));
-  check("controles del mes en la tarjeta del titular",
+  check("controles del mes en la hoja del titular",
     await page.evaluate(() => {
       const label = document.getElementById("month-label");
       return !!label && label.closest(".panel") === document.querySelector("#panel-presupuesto .panel");
@@ -301,36 +301,18 @@ try {
   check("split Ahorros 2.250,00 € tras mover",
     (await page.locator("#portfolio-split").innerText()).includes("2.250,00 €"));
 
-  // 4) Delete requires confirmation; Cancel keeps the row, Confirm removes it.
+  // 4) Delete is instant with undo, same policy as the other tabs.
   const savRow = page.locator("#portfolio-savings-list .concept-row", { hasText: "Trade Republic — Monetario" });
   await savRow.locator("button.del").click();
-  await page.waitForSelector(".portfolio-confirm");
-  check("panel de confirmación visible antes de borrar",
-    (await page.locator(".portfolio-confirm").innerText()).includes("Borrar «Trade Republic — Monetario»"));
-  const focusedOnOpen = await page.evaluate(() => document.activeElement?.textContent || "");
-  check("al abrir confirmación el foco va a Cancelar", focusedOnOpen.includes("Cancelar"));
-  await page.locator(".portfolio-confirm").getByRole("button", { name: "Cancelar" }).click();
-  await page.waitForFunction(() =>
-    document.querySelector("#portfolio-savings-list")?.textContent.includes("Trade Republic"));
-  check("Cancelar conserva la fila",
-    (await page.locator("#portfolio-savings-list").innerText()).includes("Trade Republic — Monetario"));
-  // Esc cancels the confirm too.
-  await page.locator("#portfolio-savings-list .concept-row", { hasText: "Trade Republic" })
-    .locator("button.del").click();
-  await page.waitForSelector(".portfolio-confirm");
-  await page.keyboard.press("Escape");
-  await page.waitForFunction(() =>
-    !document.querySelector(".portfolio-confirm") &&
-    document.querySelector("#portfolio-savings-list")?.textContent.includes("Trade Republic"));
-  check("Esc cancela la confirmación y conserva la fila",
-    (await page.locator("#portfolio-savings-list").innerText()).includes("Trade Republic — Monetario"));
-  await page.locator("#portfolio-savings-list .concept-row", { hasText: "Trade Republic" })
-    .locator("button.del").click();
-  await page.waitForSelector(".portfolio-confirm");
-  await page.locator(".portfolio-confirm").getByRole("button", { name: "Confirmar" }).click();
   await page.waitForFunction(() =>
     !document.querySelector("#portfolio-savings-list")?.textContent.includes("Trade Republic"));
-  check("Confirmar borra la fila", true);
+  check("borrado instantáneo de la fila (sin confirmación)", true);
+  check("Deshacer visible tras borrar la partida",
+    await page.locator("#undo-btn").isVisible());
+  await page.locator("#undo-btn").click();
+  await page.waitForFunction(() =>
+    document.querySelector("#portfolio-savings-list")?.textContent.includes("Trade Republic"));
+  check("Deshacer restaura la fila", true);
 
   // 5) Screenshot evidence (element of the whole tab panel).
   await page.locator("#panel-inversiones").screenshot({ path: path.join(root, "e2e-inversiones.png") });

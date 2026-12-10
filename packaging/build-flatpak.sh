@@ -36,6 +36,6 @@ command -v appstream-compose >/dev/null 2>&1 || command -v appstreamcli-compose 
   echo "AVISO: sin appstream-compose no se genera appstream; usa el pipeline de CI para publicar" >&2
 flatpak build-finish "${finish_args[@]}" build-app
 
-flatpak build-export repo build-app "${FLATPAK_BRANCH:-master}"
-flatpak build-bundle repo neifinance.flatpak "$APP_ID" "${FLATPAK_BRANCH:-master}"
+flatpak build-export repo build-app "${FLATPAK_BRANCH:-main}"
+flatpak build-bundle repo neifinance.flatpak "$APP_ID" "${FLATPAK_BRANCH:-main}"
 echo "OK: neifinance.flatpak"

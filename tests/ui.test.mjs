@@ -112,12 +112,12 @@ test("portfolio rows use camelCase amountCents (serde rename_all)", () => {
   assert.ok(!block.includes("item.amount_cents"), "portfolio block must not read item.amount_cents");
 });
 
-test("portfolio delete asks for confirmation and offers undo", () => {
+test("portfolio delete is instant with undo like the other tabs", () => {
   const block = html.slice(
     html.indexOf("// ---------- Inversiones"),
     html.indexOf("// ---------- Tabs")
   );
-  assert.ok(block.includes("confirm-panel"), "portfolio delete must confirm in a confirm-panel");
+  assert.ok(!block.includes("confirmDeletePortfolioItem"), "portfolio delete must not block on a confirmation panel");
   assert.ok(block.includes("showDeleted"), "portfolio delete must offer undo");
   assert.ok(html.includes('"portfolio"'), "portfolio undo branch must exist");
 });
@@ -142,26 +142,28 @@ test("portfolio donut ids and slice builder exist, textContent only", () => {
   assert.ok(!donut.includes(".innerHTML"), "donut must paint via DOM/textContent only");
 });
 
-test("presupuesto dense rows: pencil edit, ratio tooltip, movements detail without total row", () => {
-  assert.ok(html.includes('"planwrap"'), "planwrap (pencil/hover input) missing");
+test("presupuesto dense rows: plan-figure edit button, ratio tooltip, movements detail without total row", () => {
+  assert.ok(html.includes('"planwrap"'), "planwrap (plan button/hover input) missing");
   assert.ok(html.includes('setAttribute("data-tip"'), "ratio difference tooltip missing");
   assert.ok(html.includes('"Ver movimientos de "'), "movements expander missing");
   const block = html.slice(html.indexOf("function itemRow"), html.indexOf("function addConceptRow"));
   assert.ok(!block.includes("Total real"), "detail must not repeat the real total (the ratio already shows it)");
   assert.ok(!block.includes(".innerHTML"), "budget rows must use textContent only");
   assert.ok(html.includes('"Sin planificado todavía"'), "zero-plan tooltip text missing");
-  assert.ok(html.includes('"pencil-btn"'), "pencil must be a real button, not a role on the wrapper");
+  assert.ok(html.includes('"plan-btn"'), "planned figure must be a real button, not a role on the wrapper");
+  assert.ok(!html.includes("pencil-btn"), "the old pencil button must be gone");
   assert.ok(!html.includes('planwrap.setAttribute("role"'), "planwrap must carry no role (it only groups button + input)");
   assert.ok(!html.includes('span.setAttribute("role", "img")'), "ratio must not wrap controls in role=img");
   assert.ok(html.includes('"sr-only"'), "ratio needs a visually-hidden text alternative");
   assert.ok(html.includes("prefers-reduced-motion"), "reduced-motion block missing");
   assert.ok(html.includes("ensureDetail"), "lazy detail builder missing");
-  assert.ok(html.includes('id="salary-pencil"') && html.includes('id="salary-ratio"'),
-    "salary row must reuse the ratio + pencil pattern");
-  assert.ok(html.includes('id="income-ratio"') && html.includes('id="income-fill"'),
-    "income card must reuse the bucket header pattern");
+  assert.ok(html.includes('id="salary-ratio"') && html.includes("salaryPlanBtn"),
+    "salary row must reuse the ratio + plan-button pattern");
+  assert.ok(!html.includes('id="salary-pencil"'), "static salary pencil must be gone");
+  assert.ok(html.includes('id="income-ratio"'),
+    "income section must reuse the ratio pattern (no separate progress track: the alloc bar carries it)");
   assert.ok(html.indexOf('id="monthnav"') === -1 && html.indexOf('class="monthnav"') < html.indexOf('id="income-ratio"'),
-    "month controls must live in the headline card, before the income card");
+    "month controls must live in the headline sheet, before the income section");
 });
 
 test("ajustes tab after movimientos with about, backup and auto-backup ids", () => {
