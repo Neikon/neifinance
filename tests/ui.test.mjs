@@ -200,7 +200,7 @@ test("ajustes tab after movimientos with about, backup and auto-backup ids", () 
   assert.ok(html.includes('href="https://github.com/Neikon/neifinance"'));
   assert.ok(html.includes('href="https://github.com/Neikon/neifinance/releases"'));
   assert.ok(html.includes('target="_blank" rel="noopener"'));
-  assert.ok(html.includes("Para cualquier programa que esté escribiendo en tu base antes de reemplazar."));
+  assert.ok(html.includes("Si un programa está escribiendo en tu base ahora mismo, páralo antes de reemplazar."));
   assert.ok(html.includes("copia de seguridad de ella (fichero «pre-import»)"));
 });
 

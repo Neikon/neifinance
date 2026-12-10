@@ -33,7 +33,8 @@
   }
   ::selection { background: var(--selection); }
   button { font: inherit; cursor: pointer; transition: background-color 120ms; }
-  button:focus-visible, input:focus-visible, select:focus-visible {
+  button:disabled, input:disabled, select:disabled { opacity: .55; }
+  button:focus-visible, input:focus-visible, select:focus-visible, .ratio:focus-visible {
     outline: 3px solid var(--focus-ring); outline-offset: 2px;
   }
   .num { font-variant-numeric: tabular-nums; }
@@ -61,8 +62,7 @@
   .preview-table { display: grid; grid-template-columns: minmax(8rem, 1.4fr) 1fr 1fr 1fr; gap: 6px 12px; font-size: .9rem; font-variant-numeric: tabular-nums; margin-top: 10px; }
   .preview-table .hd { font-weight: 650; color: var(--muted); }
   .preview-table .num { text-align: right; }
-  .preview-table .diff-pos { color: var(--income); font-weight: 650; }
-  .preview-table .diff-neg { color: var(--expense); font-weight: 650; }
+  .preview-table .diff { font-weight: 650; }
   main { max-width: 1600px; margin: 0 auto; padding: 12px 20px 28px; display: grid; gap: 12px; }
   section[hidden] { display: none; }
   section { display: grid; gap: 12px; }
@@ -108,6 +108,7 @@
   .bucket-card .track { flex: 1 1 100%; order: 3; margin: 8px 0 0; }
   .concepts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr)); gap: 6px 24px; margin-top: 10px; }
   .concepts .concept-row.open { grid-column: 1 / -1; }
+  .concepts.single { grid-template-columns: minmax(min(430px, 100%), 430px); }
   .concepts .add-row { grid-column: 1 / -1; }
   .concept-row { border-top: 1px solid var(--line); padding-top: 8px; }
   .crow { display: flex; align-items: center; gap: 8px; font-size: .95rem; }
@@ -126,13 +127,12 @@
   .has-tip { position: relative; }
   .has-tip::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); right: -8px; width: max-content; max-width: 260px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; font-weight: 400; text-align: left; white-space: normal; opacity: 0; pointer-events: none; transition: opacity 100ms; z-index: 6; }
   .has-tip:hover::after, .has-tip:focus-visible::after { opacity: 1; }
-  .ratio:has(.planwrap:hover)::after, .ratio:has(.planwrap:focus-within)::after { opacity: 0; }
+
   .planwrap { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-height: 36px; min-width: 8rem; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; border-radius: 8px; }
   @media (max-width: 560px) { .crow { flex-wrap: wrap; } .crow .right { margin-left: 0; } .cmovs { display: none; } }
   @media (prefers-reduced-motion: reduce) { button, .chev svg, .donut-seg, .ratio::after, .donut-tip { transition: none; } }
-  .pencil-btn { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border-radius: 8px; cursor: pointer; flex: none; opacity: .55; }
+  .pencil-btn { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border-radius: 8px; cursor: pointer; flex: none; }
   .pencil-btn:hover { color: var(--ink); }
-  .planwrap:hover .pencil-btn, .planwrap:focus-within .pencil-btn { opacity: 1; }
   .plan-edit { display: none; align-items: center; gap: 3px; }
   .plan-edit input { width: 6.5rem; text-align: right; }
   .planwrap:hover .plan,
@@ -155,6 +155,7 @@
   #add-form label { margin-top: .5rem; }
   #add-form input, #add-form select { width: 100%; margin-top: 4px; }
   #add-form .field-error { grid-column: 1 / -1; }
+  #add-form label:has(#note) { grid-column: 1 / -1; }
   #add-form button { justify-self: start; }
   @media (max-width: 700px) { #add-form { grid-template-columns: 1fr; } }
   .rowline label { display: inline; margin-top: 0; font-weight: 600; }
@@ -169,9 +170,9 @@
   input[aria-invalid="true"] { border-color: var(--expense); }
   button[type="submit"] { min-height: 36px; }
   ul { padding-left: 1.25rem; }
-  #message-bar { position: sticky; top: 0; z-index: 20; background: var(--surface); max-width: 1600px; margin: 8px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center; }
-  /* No message and no undo/dismiss: the bar takes no space at all. */
-  #message-bar:has(#message:empty):has(#undo-btn[hidden]):has(#message-dismiss[hidden]) { display: none; }
+  #message-bar { position: sticky; top: 0; z-index: 20; background: var(--surface); max-width: 1600px; margin: 8px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center; min-height: 48px; }
+  /* Empty bar keeps its height (invisible) so toasts never shift the layout. */
+  #message-bar:has(#message:empty):has(#undo-btn[hidden]):has(#message-dismiss[hidden]) { visibility: hidden; }
   #message { margin: 0; font-weight: 600; padding: 6px 12px; border-radius: 10px; flex: 1; }
   #message:empty { padding: 0; }
   #message.is-error { background: var(--err-bg); color: var(--ink); }
@@ -198,9 +199,8 @@
   .edit-input { max-width: 100%; }
   /* Row actions (Editar/×) centered against the whole row, not just the name line. */
   #panel-inversiones .concept-row { position: relative; }
-  #panel-inversiones .concept-row .concept-head { padding-right: 124px; }
-  #panel-inversiones .concept-row .concept-figs { padding-right: 124px; }
-  #panel-inversiones .concept-row .row-actions { position: absolute; right: 0; top: 50%; transform: translateY(-50%); flex-wrap: nowrap; }
+  #panel-inversiones .concept-row .row-actions { margin-left: auto; flex-wrap: nowrap; }
+  #panel-inversiones .concept-row { position: static; }
   .portfolio-block { display: flex; gap: 18px; align-items: flex-start; }
   .portfolio-block .rows { flex: 1; min-width: 0; }
   @media (max-width: 560px) { .portfolio-block { flex-direction: column; } .donut-wrap { margin: 0 auto; } }
@@ -383,7 +383,7 @@
   <section id="panel-equivalencias" role="tabpanel" aria-labelledby="tab-equivalencias" hidden>
     <div class="panel">
       <h2>Equivalencias</h2>
-      <p class="note">El agente mantiene esta tabla vía MCP; los cambios se aplican al asignar/importar. Añadir o borrar una equivalencia afecta a asignaciones futuras; las ya hechas se quedan.</p>
+      <p class="note">El agente que clasifica tus movimientos mantiene esta tabla automáticamente; los cambios se aplican al asignar/importar. Añadir o borrar una equivalencia afecta a asignaciones futuras; las ya hechas se quedan.</p>
       <details class="help">
         <summary>Cómo funciona</summary>
         <p class="note">Cada fila dice: si la categoría de un movimiento contiene este texto del extracto (sin distinguir mayúsculas), al asignarlo va a este concepto del presupuesto. Las equivalencias se aplican cuando asignas lo sin asignar; borrar una afecta a las asignaciones futuras, no a las ya hechas.</p>
@@ -477,7 +477,7 @@
         <p class="note" id="import-file-name"></p>
         <div id="import-preview-table" class="preview-table"></div>
         <p class="note" id="import-preview-ranges"></p>
-        <p class="note" style="margin-top:10px">Fusionar no borra nada: solo añade lo que falta, y puede añadir menos de lo que sugiere la diferencia porque lo que ya existe no se duplica. Reemplazar borra tu base actual; antes se guarda una copia de seguridad de ella (fichero «pre-import») junto a la base. Para cualquier programa que esté escribiendo en tu base antes de reemplazar.</p>
+        <p class="note" style="margin-top:10px">Fusionar no borra nada: solo añade lo que falta, y puede añadir menos de lo que sugiere la diferencia porque lo que ya existe no se duplica. Reemplazar borra tu base actual; antes se guarda una copia de seguridad de ella (fichero «pre-import») junto a la base. Si un programa está escribiendo en tu base ahora mismo, páralo antes de reemplazar.</p>
         <div class="inline-actions">
           <button class="primary" id="importar-fusionar" type="button">Fusionar</button>
           <button class="ghost" id="importar-reemplazar" type="button">Reemplazar todo</button>
@@ -712,6 +712,7 @@
         "Borrado «" + tx.category + "» (" + formatCents(tx.amount_cents) + ")",
         { type: "transaction", deleted }
       );
+      undoBtn.focus();
     } catch (e) {
       showError("No se pudo borrar: " + String(e));
     }
@@ -850,7 +851,11 @@
     // Poll gate (same pattern as Presupuesto): never repaint over an
     // in-progress row edit. Signature is left stale, so the next poll
     // after the edit ends repaints; nothing claims «updated» meanwhile.
-    if (!force && document.querySelector("#panel-movimientos .edit-input")) return;
+    if (!force) {
+      const panel = document.getElementById("panel-movimientos");
+      const ae = document.activeElement;
+      if (panel && ae && ae !== document.body && panel.contains(ae)) return;
+    }
     lastSignature = signature;
     movTxs = txs;
 
@@ -1003,6 +1008,7 @@
       budgetDirty = false;
       await refreshBudget(true).catch(() => {});
       showDeleted("Borrado «" + item.name + "» (" + formatCents(item.planned_cents) + ")", payload);
+      undoBtn.focus();
     } catch (e) {
       showError("No se pudo borrar: " + String(e));
     }
@@ -1278,6 +1284,14 @@
     const subEl = document.getElementById("headline-sub");
     const ctaEl = document.getElementById("headline-salary-cta");
     document.getElementById("headline-caption").hidden = isGuidance;
+    // Guidance state: the next step is writing the salary, so it owns the
+    // primary style and Convertir (a no-op confirm today) steps aside.
+    ctaEl.classList.toggle("primary", isGuidance);
+    ctaEl.classList.toggle("ghost", !isGuidance);
+    ctaEl.disabled = false;
+    applyBtnEl.classList.toggle("primary", !isGuidance);
+    applyBtnEl.classList.toggle("ghost", isGuidance);
+    applyBtnEl.disabled = isGuidance;
     if (isGuidance) {
       headlineEl.textContent = "Pon tu sueldo para activar los objetivos 50/30/20";
       headlineEl.className = "balance num guidance";
@@ -1362,7 +1376,7 @@
     const unassignedEl = document.getElementById("unassigned");
     unassignedEl.replaceChildren();
     assignGroups = [];
-    document.getElementById("bulk-bar").hidden = view.unassigned.length === 0;
+    document.getElementById("bulk-bar").hidden = true;
     buildBulkPicker(view);
     if (view.unassigned.length === 0) {
       unassignedEl.appendChild(h("p", "note", "Nada sin asignar."));
@@ -1567,6 +1581,9 @@
 
   function syncBulkHint() {
     const hint = document.getElementById("bulk-hint");
+    // The bulk bar only appears once something is selected, so the bulk
+    // path and the per-group pickers never compete on screen at once.
+    document.getElementById("bulk-bar").hidden = !assignGroups.some((g) => g.checkbox.checked);
     const dest = resolveBulkDest();
     if (!dest) { hint.hidden = true; hint.textContent = ""; return; }
     const skippedNames = assignGroups
@@ -1628,7 +1645,10 @@
   }
   function updateFreshness() {
     const el = document.getElementById("budget-freshness");
-    if (el) el.textContent = "Actualizado " + freshnessText();
+    if (!el) return;
+    const d = new Date();
+    const viewedIsCurrent = budgetMonth === d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+    el.textContent = (viewedIsCurrent ? "Actualizado " : "Datos de " + monthLabel() + ", actualizados ") + freshnessText();
   }
 
   async function refreshBudget(force = false) {
@@ -1646,9 +1666,7 @@
       const panel = document.getElementById("panel-presupuesto");
       if (panel && !panel.contains(document.activeElement)) budgetDirty = false;
       const ae = document.activeElement;
-      const focusedInField = panel && ae && panel.contains(ae) &&
-        (ae.tagName === "INPUT" || ae.tagName === "SELECT" || ae.tagName === "TEXTAREA");
-      if (budgetDirty || focusedInField) return;
+      if (budgetDirty || (panel && ae && ae !== document.body && panel.contains(ae))) return;
     }
     lastBudgetSig = signature;
     // Freshness only advances when the screen actually repaints.
@@ -1794,6 +1812,7 @@
     applyConfirmBtnEl.disabled = true;
     applyCancelBtnEl.disabled = true;
     applyConfirmBtnEl.textContent = "Convirtiendo…";
+    let converted = false;
     try {
       const r = await invoke("apply_actuals_to_plan", { month: budgetMonth });
       budgetDirty = false;
@@ -1802,13 +1821,16 @@
         (r.salary_updated ? "sí" : "no") + ", sin asignar " + r.unassigned_groups;
       if (snapshot) showDeleted(text, snapshot);
       else showOk(text);
+      converted = true;
     } catch (e) {
       showError("No se pudo convertir: " + plainError(e));
     } finally {
       applyConfirmBtnEl.disabled = false;
       applyCancelBtnEl.disabled = false;
       applyConfirmBtnEl.textContent = confirmLabel;
-      hideApplyConfirm();
+      // On failure the panel (and its enumerated context) stays open.
+      if (converted) hideApplyConfirm();
+      else applyCancelBtnEl.focus();
     }
   });
 
@@ -1867,6 +1889,7 @@
             lastEqSig = null;
             await refreshEquivalences().catch(() => {});
             showDeleted("Borrado «" + g.pattern + "» (" + g.rows.length + " destinos)", payload);
+            undoBtn.focus();
           } catch (e) {
             showError("No se pudo borrar: " + plainError(e));
           }
@@ -1892,6 +1915,7 @@
             lastEqSig = null;
             await refreshEquivalences().catch(() => {});
             showDeleted("Borrado «" + r.concept_name + "» de " + g.pattern, payload);
+            undoBtn.focus();
           } catch (e) {
             showError("No se pudo borrar: " + plainError(e));
           }
@@ -1950,13 +1974,12 @@
       showOk("Equivalencia guardada");
     } catch (e) {
       const msg = String(e);
-      eqErrorEl.textContent = "No se pudo guardar: " + msg;
+      eqErrorEl.textContent = "No se pudo guardar: " + plainError(e);
       eqErrorEl.hidden = false;
       const bad = /pattern/i.test(msg) ? eqPatternEl
         : /concept|section/i.test(msg) ? eqConceptEl : eqPatternEl;
       bad.setAttribute("aria-invalid", "true");
       bad.focus();
-      showError("No se pudo guardar: " + msg);
     }
   });
 
@@ -2058,7 +2081,6 @@
     const buttonsRow = h("div", "inline-actions");
     buttonsRow.append(save, cancel);
     wrapper.append(
-      h("span", "concept-name", item.entity + " — " + item.concept),
       labelled("Entidad", entityIn),
       labelled("Concepto", conceptIn),
       labelled("Importe (€)", amtIn, "€"),
@@ -2079,8 +2101,7 @@
       await refreshPortfolio(true).catch(() => {});
       const text = "Borrado «" + item.entity + " — " + item.concept + "» (" + formatCents(item.amountCents) + ")";
       showDeleted(text, { type: "portfolio", section: item.section, entity: item.entity, concept: item.concept, amount: centsToText(item.amountCents) });
-      const fallback = document.getElementById("pf-entity-" + item.section);
-      if (fallback) fallback.focus();
+      undoBtn.focus();
     } catch (e) {
       showError("No se pudo borrar: " + String(e));
     }
@@ -2142,9 +2163,10 @@
     box.replaceChildren();
     tip.replaceChildren();
     tip.classList.remove("on");
-    if (!items.length || !total) { wrap.hidden = true; return; }
-    wrap.hidden = false;
     const { slices } = donutSlices(items);
+    // A one-slice donut carries no information the row beside it doesn't.
+    if (!items.length || !total || slices.length <= 1) { wrap.hidden = true; return; }
+    wrap.hidden = false;
     const panel = wrap.closest(".panel");
     const centerV = h("div", "v num", formatCents(total));
     const centerK = h("div", "k", "del bloque");
@@ -2154,6 +2176,11 @@
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 168 168");
     const pathEls = [];
+    let pinnedEl = null;
+    function togglePin(seg, el) {
+      if (pinnedEl === el) { pinnedEl = null; hide(); }
+      else { pinnedEl = el; show(seg, el); }
+    }
     function show(seg, el) {
       pathEls.forEach((p) => p.classList.toggle("hot", p === el));
       centerV.textContent = seg.pct;
@@ -2183,35 +2210,6 @@
       centerK.textContent = "del bloque";
       tip.classList.remove("on");
     }
-    // A single 100% sector has identical arc endpoints and collapses to
-    // nothing; render it as a full stroked circle instead.
-    if (slices.length === 1) {
-      const seg = slices[0];
-      seg.mid = 0;
-      seg.pct = portfolioPct(seg.cents, total);
-      const circ = document.createElementNS(NS, "circle");
-      circ.setAttribute("cx", "84");
-      circ.setAttribute("cy", "84");
-      circ.setAttribute("r", "66");
-      circ.setAttribute("fill", "none");
-      circ.setAttribute("stroke", DONUT_COLORS[seg.color]);
-      circ.setAttribute("stroke-width", "28");
-      circ.setAttribute("class", "donut-seg");
-      circ.setAttribute("tabindex", "0");
-      circ.setAttribute("role", "button");
-      circ.setAttribute("aria-label", seg.name + " · " + formatCents(seg.cents) + " · " + seg.pct + " del bloque");
-      const titleEl = document.createElementNS(NS, "title");
-      titleEl.textContent = seg.name + " · " + formatCents(seg.cents) + " · " + seg.pct + " del bloque";
-      circ.appendChild(titleEl);
-      circ.addEventListener("mouseenter", () => show(seg, circ));
-      circ.addEventListener("mouseleave", hide);
-      circ.addEventListener("focus", () => show(seg, circ));
-      circ.addEventListener("blur", hide);
-      svg.appendChild(circ);
-      pathEls.push(circ);
-      box.append(svg, center);
-      return;
-    }
     const GAP = 0.035;
     let ang = -Math.PI / 2;
     for (const seg of slices) {
@@ -2229,9 +2227,13 @@
       titleEl.textContent = seg.name + " · " + formatCents(seg.cents) + " · " + seg.pct + " del bloque";
       path.appendChild(titleEl);
       path.addEventListener("mouseenter", () => show(seg, path));
-      path.addEventListener("mouseleave", hide);
+      path.addEventListener("mouseleave", () => { if (pinnedEl !== path) hide(); });
       path.addEventListener("focus", () => show(seg, path));
-      path.addEventListener("blur", hide);
+      path.addEventListener("blur", () => { if (pinnedEl !== path) hide(); });
+      path.addEventListener("click", () => togglePin(seg, path));
+      path.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePin(seg, path); }
+      });
       svg.appendChild(path);
       pathEls.push(path);
       ang += span;
@@ -2295,7 +2297,11 @@
       const signature = JSON.stringify(view);
       if (!force && signature === lastPortfolioSig) return;
       // Poll gate (same as Movimientos): never repaint over an in-progress row edit.
-      if (!force && document.querySelector("#panel-inversiones .edit-input, #panel-inversiones .portfolio-confirm")) return;
+      if (!force) {
+        const ae = document.activeElement;
+        const focusHeld = panelEl && ae && ae !== document.body && panelEl.contains(ae);
+        if (focusHeld || document.querySelector("#panel-inversiones .edit-input, #panel-inversiones .portfolio-confirm")) return;
+      }
       lastPortfolioSig = signature;
       renderPortfolio(view);
     } finally {
@@ -2496,7 +2502,7 @@
       el.appendChild(h("span", null, label));
       el.appendChild(h("span", "num", String(cur)));
       el.appendChild(h("span", "num", String(inc)));
-      const diffCls = diff > 0 ? "num diff-pos" : diff < 0 ? "num diff-neg" : "num";
+      const diffCls = "num diff";
       el.appendChild(h("span", diffCls, diff > 0 ? "+" + diff : diff < 0 ? "−" + Math.abs(diff) : "0"));
     }
   }
@@ -2608,7 +2614,9 @@
       const saved = await invoke("replace_import", { path: importPath });
       const savedText = typeof saved === "string" && saved
         ? " Tu base anterior quedó guardada en «" + saved + "»."
-        : " Tu base anterior quedó guardada junto a la nueva como «pre-import».";
+        : saved === ""
+          ? " No había una base anterior que guardar."
+          : " Tu base anterior quedó guardada junto a la nueva como «pre-import».";
       await afterImportOk("Importado: base de datos reemplazada por la copia." + savedText);
     } catch (e) {
       showError("No se pudo reemplazar la base de datos: " + plainError(e));
@@ -2644,8 +2652,14 @@
   autoOnEl.addEventListener("change", () => { copiaAutoDirty = true; syncAutoForm(); });
   autoDiasEl.addEventListener("input", () => {
     copiaAutoDirty = true;
-    autoDiasEl.removeAttribute("aria-invalid");
-    showAutoError("");
+    const days = Number(autoDiasEl.value);
+    if (!Number.isInteger(days) || days < 1 || days > 365) {
+      showAutoError("Los días entre copias deben estar entre 1 y 365.");
+      autoDiasEl.setAttribute("aria-invalid", "true");
+    } else {
+      autoDiasEl.removeAttribute("aria-invalid");
+      showAutoError("");
+    }
   });
 
   function showAutoError(text) {

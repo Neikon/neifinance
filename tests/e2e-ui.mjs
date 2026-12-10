@@ -260,7 +260,9 @@ try {
 
   // 1b) Donut por bloque: trozos, tooltip al pasar el ratón y centro vivo.
   check("donut de Cartera con 2 trozos", await page.locator("#donut-box-investments .donut-seg").count() === 2);
-  check("donut de Ahorros visible con 1 trozo", await page.locator("#donut-box-savings .donut-seg").count() === 1);
+  check("donut de Ahorros oculto con 1 solo trozo (sin información nueva)",
+    await page.locator("#donut-savings").isHidden() &&
+    await page.locator("#donut-box-savings .donut-seg").count() === 0);
   // Point on the largest slice's ring (svg 168: mid-angle 36°, r=66);
   // a bbox-center hover would land in the donut hole.
   const svgBox = await page.locator("#donut-box-investments svg").boundingBox();
@@ -383,7 +385,7 @@ try {
   await adj.waitForSelector("#import-preview:not([hidden])");
   const warnText = await adj.locator("#import-preview").innerText();
   check("reemplazar avisa parar programas que escriben y la copia pre-import",
-    warnText.includes("Para cualquier programa que esté escribiendo en tu base antes de reemplazar") &&
+    warnText.includes("páralo antes de reemplazar") &&
     warnText.includes("pre-import"));
   await adj.click("#importar-reemplazar");
   await adj.waitForSelector("#replace-confirm:not([hidden])");

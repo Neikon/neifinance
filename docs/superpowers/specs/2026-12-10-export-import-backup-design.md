@@ -185,7 +185,7 @@ ruta) en vez de conceder el home en silencio.
 - `merge_backup(&mut Connection, path: &Path) -> Result<MergeReport, String>`:
   una transacción, semántica de la tabla de arriba; `MergeReport` con
   insertados/saltados por tabla para enseñar el resultado.
-- `replace_backup(path: &Path) -> Result<(), String>`: valida,
+- `replace_backup(path: &Path) -> Result<PathBuf, String>`: valida,
   conserva `pre-import` de la actual y renombra atómicamente sobre
   `db_path()`.
 - `backup_if_due(&Connection, &mut BackupSettings, now) -> Result<BackupOutcome, String>`:

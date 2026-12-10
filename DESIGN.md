@@ -245,6 +245,7 @@ Radio generoso y constante: 14px en tarjetas, 10px en botones y navegación, 8px
 - **Hover / Focus:** el primario oscurece al pasar el ratón (`{components.button-primary-hover}`, salvia más oscuro en claro y más vivo en oscuro); el fantasma se tiñe con la vía. El foco visible es un anillo exterior de 3px en `{colors.focus-ring}` (oscuro) / `{colors.focus-ring-light}` (claro) con 2px de desplazamiento, en todo elemento interactivo.
 - **Ghost:** superficie con borde de línea, para navegación de mes (+ concepto) y acciones secundarias.
 - **Delete (×):** sin fondo ni borde, glifo en terracota, peso 700, padding 6px 10px y altura mínima de 36px como objetivo táctil accesible.
+- **Borrado por radio de impacto:** una sola fila reversible (movimiento, concepto, equivalencia) borra al instante con «Deshacer» en la barra de mensajes; sin undo, varias filas o la base entera exigen confirmación inline con el foco en Cancelar y restauración del foco al volver. El mismo gesto nunca significa dos alcances sin decirlo.
 
 ### Chips
 
