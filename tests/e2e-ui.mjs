@@ -106,7 +106,13 @@ function mockBridge() {
         return {
           month: args.month || "2026-12",
           salary_planned_cents: 0, salary_real_cents: 0, planned_income_cents: 0,
-          items: [], buckets: [bucket("needs"), bucket("wants"), bucket("savings")], unassigned: [],
+          items: [
+            { section: "needs", name: "Exceso", planned_cents: 1000, real_cents: 2500, movements: [
+              { date: "2026-12-02", category: "Exceso", note: "Extra", amount_cents: 2500 } ] },
+            { section: "wants", name: "Ocio", planned_cents: 15000, real_cents: 6590, movements: [
+              { date: "2026-12-06", category: "Ocio", note: "Cine", amount_cents: 2400 },
+              { date: "2026-12-14", category: "Ocio", note: "Terraza", amount_cents: 4190 } ] }],
+          buckets: [bucket("needs"), bucket("wants"), bucket("savings")], unassigned: [],
         };
       default:
         return {};
@@ -126,6 +132,67 @@ try {
 
   await page.goto(url);
   await page.waitForSelector('[data-tab="inversiones"]');
+  check("sin mensaje no hay barra huérfana (#message-bar oculta)",
+    !(await page.locator("#message-bar").isVisible()));
+
+  // 0) Presupuesto denso: ratio Real/Planificado, tooltip de diferencia y
+  // desplegable de movimientos exactos (sin fila de total redundante).
+  const ocioRatio = page.locator(".concept-row", { hasText: "Ocio" }).locator(".ratio");
+  check("ratio Real/Planificado de Ocio",
+    ((await ocioRatio.textContent()).replace(/\s+/g, " ")).includes("65,90 € / 150,00 €"));
+  check("el planificado no se duplica en la fila",
+    ((await page.locator(".concept-row", { hasText: "Ocio" }).innerText()).match(/150,00 €/g) || []).length === 1);
+  check("el lápiz va a la derecha del planificado dentro del ratio",
+    await page.locator(".concept-row", { hasText: "Ocio" }).locator(".ratio .planwrap .pencil-btn").isVisible());
+  check("tooltip de diferencia en el ratio",
+    (await ocioRatio.getAttribute("data-tip")).includes("Diferencia +84,10 €"));
+  const ocioDetail = page.locator(".concept-row", { hasText: "Ocio" }).locator(".detail");
+  check("detalle de movimientos cerrado al inicio", !(await ocioDetail.isVisible()));
+  await page.getByRole("button", { name: "Ver movimientos de Ocio" }).click();
+  await ocioDetail.waitFor({ state: "visible" });
+  const detailText = await ocioDetail.innerText();
+  check("desplegable lista los movimientos exactos",
+    detailText.includes("Cine") && detailText.includes("24,00 €") && detailText.includes("Terraza"));
+  check("sin fila «Total real» redundante", !detailText.includes("Total real"));
+  // Over-plan spending turns the real red and says so in the tooltip.
+  const excesoRatio = page.locator(".concept-row", { hasText: "Exceso" }).locator(".ratio");
+  check("real por encima del plan va en rojo",
+    ((await excesoRatio.locator(".real").getAttribute("class")) || "").includes("bad"));
+  check("tooltip dice que te pasas del plan",
+    (await excesoRatio.getAttribute("data-tip")).includes("Te pasas del plan por 15,00 €"));
+  // Hovering the pencil swaps the planned text for the input box.
+  const ocioWrap = page.locator(".concept-row", { hasText: "Ocio" }).locator(".planwrap");
+  const wrapBox = await ocioWrap.boundingBox();
+  await page.mouse.move(wrapBox.x + wrapBox.width / 2, wrapBox.y + wrapBox.height / 2, { steps: 3 });
+  await page.waitForFunction(() => {
+    const row = [...document.querySelectorAll(".concept-row")].find((r) => r.textContent.includes("Ocio"));
+    return row && row.querySelector(".planwrap").matches(":hover") &&
+      getComputedStyle(row.querySelector(".plan-edit")).display !== "none";
+  });
+  check("al pasar el ratón el lápiz revela el input",
+    await page.locator(".concept-row", { hasText: "Ocio" }).locator(".plan-edit").isVisible());
+  // Keyboard path: focus the real pencil button, Enter enters editing and focuses the input.
+  await page.mouse.move(0, 0);
+  await page.locator(".concept-row", { hasText: "Ocio" }).locator(".pencil-btn").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => {
+    const row = [...document.querySelectorAll(".concept-row")].find((r) => r.textContent.includes("Ocio"));
+    return row && row.querySelector(".planwrap").classList.contains("editing") &&
+      row.querySelector(".planwrap").contains(document.activeElement);
+  });
+  check("Enter en el botón lápiz enfoca el input",
+    await page.locator(".concept-row", { hasText: "Ocio" }).locator(".plan-edit").isVisible());
+  // Salary row follows the same pattern: ratio with pencil right of the planned figure.
+  check("sueldo con lápiz a la derecha del planificado en su ratio",
+    await page.locator("#salary-ratio .planwrap .pencil-btn").isVisible());
+  await page.locator("#salary-ratio").scrollIntoViewIfNeeded();
+  const salaryBox = await page.locator("#salary-ratio .planwrap").boundingBox();
+  await page.mouse.move(salaryBox.x + salaryBox.width / 2, salaryBox.y + salaryBox.height / 2, { steps: 3 });
+  await page.waitForFunction(() =>
+    document.querySelector("#salary-ratio .planwrap").matches(":hover") &&
+    getComputedStyle(document.getElementById("salary-edit")).display !== "none");
+  check("hover en el sueldo revela su input",
+    await page.locator("#salary-input").isVisible());
 
   // 1) Tab switch + populated rendering (amounts and percentages, no NaN).
   await page.click('[data-tab="inversiones"]');
@@ -145,6 +212,19 @@ try {
   check("botón Editar con aria-label por fila", !!editLabel && editLabel.includes("MyInvestor"));
   check("help Cómo funciona en el panel", (await page.locator("#panel-inversiones details.help summary").innerText()).includes("Cómo funciona"));
 
+  // 1b) Donut por bloque: trozos, tooltip al pasar el ratón y centro vivo.
+  check("donut de Cartera con 2 trozos", await page.locator("#donut-box-investments .donut-seg").count() === 2);
+  check("donut de Ahorros visible con 1 trozo", await page.locator("#donut-box-savings .donut-seg").count() === 1);
+  // Point on the largest slice's ring (svg 168: mid-angle 36°, r=66);
+  // a bbox-center hover would land in the donut hole.
+  const svgBox = await page.locator("#donut-box-investments svg").boundingBox();
+  await page.mouse.move(svgBox.x + (137 / 168) * svgBox.width, svgBox.y + (123 / 168) * svgBox.height);
+  await page.waitForFunction(() => document.getElementById("donut-tip-investments").classList.contains("on"));
+  const tipText = await page.locator("#donut-tip-investments").innerText();
+  check("tooltip nombra concepto, importe y %", tipText.includes("Indexa — Renta fija") && tipText.includes("700,00 €") && tipText.includes("70,0 % del bloque"));
+  check("centro del donut cambia al pasar el ratón",
+    (await page.locator("#donut-box-investments .donut-center .v").innerText()).includes("70,0"));
+
   // 2) Add flow in Cartera updates the total.
   await page.fill("#pf-entity-investments", "Trade Republic");
   await page.fill("#pf-concept-investments", "Monetario");
@@ -156,6 +236,8 @@ try {
     (await invList.innerText()).includes("Trade Republic — Monetario"));
   check("eco de alta en #message",
     (await page.locator("#message").innerText()).includes("Añadido «Trade Republic"));
+  check("con mensaje la barra vuelve a verse",
+    await page.locator("#message-bar").isVisible());
 
   // 3) Inline edit moves the item to Ahorros with a new amount.
   const row = page.locator(".concept-row", { hasText: "Trade Republic — Monetario" });

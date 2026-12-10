@@ -122,13 +122,41 @@ test("portfolio delete asks for confirmation and offers undo", () => {
   assert.ok(html.includes('"portfolio"'), "portfolio undo branch must exist");
 });
 
-test("inversiones critique hooks: progressbar, labelled edit, datalists, empty guidance", () => {
-  assert.match(html, /setAttribute\("role",\s*"progressbar"\)/);
+test("inversiones critique hooks: labelled edit, datalists, empty guidance, no per-row bars", () => {
+  const render = html.slice(html.indexOf("function renderPortfolio"), html.indexOf("async function refreshPortfolio"));
+  assert.ok(!render.includes("progressbar"), "the donut replaces the per-row progress bars");
   assert.ok(html.includes('setAttribute("aria-label", "Editar '), "edit buttons need per-row aria-label");
   assert.ok(html.includes('id="pf-entities-list"'));
   assert.ok(html.includes('id="pf-concepts-list"'));
   assert.ok(html.includes("Nada apuntado en este bloque todavía — usa el formulario de este bloque."));
   assert.ok(!html.includes("portfolio-savings-subtotal") && !html.includes("portfolio-investments-subtotal"));
+});
+
+test("portfolio donut ids and slice builder exist, textContent only", () => {
+  for (const id of ["donut-savings", "donut-investments", "donut-box-savings", "donut-box-investments", "donut-tip-savings", "donut-tip-investments"]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.ok(html.includes("function buildDonut"), "buildDonut missing");
+  assert.ok(html.includes('"Otros"'), "grouped slice label missing");
+  const donut = html.slice(html.indexOf("function buildDonut"), html.indexOf("function renderPortfolio"));
+  assert.ok(!donut.includes(".innerHTML"), "donut must paint via DOM/textContent only");
+});
+
+test("presupuesto dense rows: pencil edit, ratio tooltip, movements detail without total row", () => {
+  assert.ok(html.includes('"planwrap"'), "planwrap (pencil/hover input) missing");
+  assert.ok(html.includes('setAttribute("data-tip"'), "ratio difference tooltip missing");
+  assert.ok(html.includes('"Ver movimientos de "'), "movements expander missing");
+  const block = html.slice(html.indexOf("function itemRow"), html.indexOf("function addConceptRow"));
+  assert.ok(!block.includes("Total real"), "detail must not repeat the real total (the ratio already shows it)");
+  assert.ok(!block.includes(".innerHTML"), "budget rows must use textContent only");
+  assert.ok(html.includes('"Sin planificado todavía"'), "zero-plan tooltip text missing");
+  assert.ok(html.includes('"pencil-btn"'), "pencil must be a real button, not a role on the wrapper");
+  assert.ok(!html.includes('planwrap.setAttribute("role"'), "planwrap must carry no role (it only groups button + input)");
+  assert.ok(html.includes('setAttribute("role", "img")'), "ratio needs img role");
+  assert.ok(html.includes("prefers-reduced-motion"), "reduced-motion block missing");
+  assert.ok(html.includes("ensureDetail"), "lazy detail builder missing");
+  assert.ok(html.includes('id="salary-pencil"') && html.includes('id="salary-ratio"'),
+    "salary row must reuse the ratio + pencil pattern");
 });
 
 test("formatCents formats cents as es-ES euros text", () => {

@@ -4,7 +4,7 @@ App personal de finanzas (EUR, UI en español). Este fichero es la memoria
 operativa del repo: léelo entero antes de tocar nada. Si algo aquí contradice
 el código, gana el código — y corrige este fichero en el mismo commit.
 
-## Estado (2026-12-09)
+## Estado (2026-12-10)
 
 - **PoC construida y revisada** en la rama `poc-tauri-mcp`. Revisión final
   de rama limpia, sin Critical/Important; la auditoría posterior (12
@@ -30,6 +30,20 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   el Flatpak instalado vía MCP (altas de prueba, totales por bloque y limpieza
   de filas, 2026-12-09); la comprobación visual de la pestaña seleccionada
   queda pendiente de una mirada del autor.
+- **Repo Flatpak en GitHub Pages publicado (2026-12-10):** el workflow
+  `.github/workflows/flatpak.yml` compila (imagen del devcontainer), ensambla
+  con `flatpak-builder` (`io.github.Neikon.NeiFinance.json` en la raíz: así se
+  genera `share/app-info` y GNOME Software muestra nombre e icono; el
+  ensamblado manual de `packaging/build-flatpak.sh` no lo genera y queda solo
+  para bundles locales), firma con una clave GPG propia de este
+  repo (secretos `FLATPAK_GPG_*`; respaldo en el keyring local del autor,
+  sin passphrase) y despliega en Pages dos páginas: presentación con las
+  instrucciones de instalación (`/`) y el propio repo OSTree (`/repo/`).
+  Remote:
+  `flatpak remote-add --if-not-exists --from neifinance https://neikon.github.io/neifinance/neifinance.flatpakrepo`.
+  Dispara en push a `main`/`presupuesto` y manual; genera las páginas con
+  `scripts/prepare_flatpak_pages.py`. El bundle `.flatpak` también queda
+  en la raíz de Pages y como artefacto del workflow.
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -124,7 +138,7 @@ Transporte stdio. Comando vía Flatpak:
 | `restore_transaction` | `{id, date, kind, amount_cents, category, note?, source, created_at}` (los campos de `delete_transaction`) | `{"ok":true}`; error si ya existe |
 | `list_transactions` | `{limit?=20}` | JSON array de movimientos |
 | `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` |
-| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents), `buckets[]` 50/30/20 (section/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents), `unassigned[]` (category/kind/total_cents/count) |
+| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents/movements[] con date/category/note/amount_cents de los movimientos que suman el real), `buckets[]` 50/30/20 (section/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents), `unassigned[]` (category/kind/total_cents/count) |
 | `set_salary` | `{month, amount}` | `{"ok":true}` |
 | `upsert_budget_item` | `{month, section: "income_extra\|needs\|wants\|savings", name, amount}` | `{"ok":true}` |
 | `delete_budget_item` | `{month, section, name}` | `{"ok":true}` |
@@ -239,9 +253,9 @@ Lo que queda, asumido:
 
 ## Post-PoC (no implementado, no asumas que existe)
 
-- Repo Flatpak publicado en GitHub Pages (`flatpak build-update-repo`,
-  firmado GPG) y manifiesto `flatpak-builder` declarativo con dependencias
-  vendorizadas (hoy: ensamblado manual).
+- Dependencias vendorizadas para compilar dentro del sandbox de
+  `flatpak-builder` en CI (hoy el manifiesto copia los binarios ya
+  compilados en el job previo; el ensamblado local sigue siendo manual).
 - Confirmación humana por lote para importaciones del agente (bandeja de
   propuestas); en la PoC el MCP escribe directo.
 - Importación de CSV bancario con perfil de banco aprendido + clasificación

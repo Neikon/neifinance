@@ -13,6 +13,7 @@
     --track: #e7ece5; --selection: #bfe3d2; --focus-ring: #0d7a4d;
     --nav-selected: #e3efe6; --neutral-bg: #e9ede7;
     --accent-hover: #0a6540; --ok-bg: #dcefe2; --err-bg: #f6ddd5;
+    --chart-1: #0d7a4d; --chart-2: #a9c9b5; --chart-3: #4da077; --chart-4: #b3a284; --chart-5: #7fb294; --chart-6: #68796e;
     --fg: var(--ink); --border: var(--line);
   }
   @media (prefers-color-scheme: dark) {
@@ -21,6 +22,7 @@
       --line: #2b3a31; --accent: #35b57c; --accent-ink: #08130d; --expense: #e0705a; --income: #4cc38a;
       --track: #26332b; --selection: #1d5c3e; --focus-ring: #7cc7a5;
       --accent-hover: #2a9c6a; --ok-bg: #1d3a2a; --err-bg: #3d241e;
+      --chart-1: #35b57c; --chart-2: #9fd0b6; --chart-3: #5cb98f; --chart-4: #c9b18c; --chart-5: #79ac8d; --chart-6: #8fa398;
       --nav-selected: #223129; --neutral-bg: #232b26;
     }
   }
@@ -36,48 +38,99 @@
   }
   .num { font-variant-numeric: tabular-nums; }
   header { background: var(--surface); border-bottom: 1px solid var(--line); }
-  .bar { max-width: 1080px; margin: 0 auto; padding: 14px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .bar { max-width: 1600px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   .logo { font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; }
   .logo span { color: var(--accent); }
   .local { font-size: .82rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
-  nav { display: flex; gap: 6px; margin-left: auto; }
+  nav { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
   nav button { background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; color: var(--muted); font-weight: 600; min-height: 36px; }
   nav button[aria-selected="true"] { background: var(--nav-selected); color: var(--ink); border-color: var(--line); }
   .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; min-height: 36px; }
   .primary:hover { background: var(--accent-hover); }
   .ghost { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-weight: 600; min-height: 36px; }
   .ghost:hover { background: var(--track); }
+  .add-concept { display: block; margin-left: auto; padding-inline: 12px; font-size: 1.05rem; line-height: 1; }
   .del { background: none; border: 0; color: var(--expense); font-weight: 700; padding: 6px 10px; min-height: 36px; min-width: 36px; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  main { max-width: 1080px; margin: 0 auto; padding: 24px 20px 64px; display: grid; gap: 20px; }
+  main { max-width: 1600px; margin: 0 auto; padding: 12px 20px 28px; display: grid; gap: 12px; }
   section[hidden] { display: none; }
-  section { display: grid; gap: 24px; }
+  section { display: grid; gap: 12px; }
+  /* Wide desktop: headline next to the plan, and the two portfolio blocks
+     side by side, so the first screenful carries the whole month. */
+  @media (min-width: 961px) {
+    #panel-presupuesto { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; }
+    #panel-presupuesto > :nth-child(n+3) { grid-column: 1 / -1; }
+    #panel-inversiones { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    #panel-inversiones > :first-child { grid-column: 1 / -1; }
+  }
   details.help { margin-top: 16px; }
   details.help summary { padding: 4px 0; cursor: pointer; }
-  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
   h1 { font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -.02em; }
-  h2 { font-size: 1.05rem; margin: 0 0 14px; }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; }
   .sub { color: var(--muted); font-size: .9rem; margin: 0; }
-  .note { font-size: .88rem; color: var(--muted); }
-  .rows { display: grid; gap: 8px; }
-  .rowline { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 10px; font-size: .95rem; flex-wrap: wrap; }
+  .note { font-size: .88rem; color: var(--muted); margin: 4px 0 0; }
+  .rows { display: grid; gap: 6px; }
+  .rowline { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 6px; font-size: .95rem; flex-wrap: wrap; }
   .concept-row { display: block; }
   .concept-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .concept-figs { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .concept-figs { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .buckets input.amt { width: 6.5rem; }
   .rowline .k { color: var(--muted); }
-  .rowline.secondary { font-size: .82rem; color: var(--muted); }
-  .rowline.secondary .num { color: var(--muted); font-weight: 400; }
   .concept-name { min-width: 0; overflow-wrap: anywhere; }
   .pos { color: var(--income); font-weight: 650; }
   .neg { color: var(--expense); font-weight: 650; }
-  .balance { font-size: 2.1rem; font-weight: 750; letter-spacing: -.03em; margin: 2px 0 12px; }
+  .balance { font-size: 2.1rem; font-weight: 750; letter-spacing: -.03em; margin: 0 0 6px; }
   .balance.guidance { font-size: 1.25rem; letter-spacing: -.02em; color: var(--ink); }
-  .track { height: 10px; background: var(--track); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin: 10px 0; box-sizing: content-box; }
+  .track { height: 8px; background: var(--track); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin: 6px 0; box-sizing: content-box; }
   .fill { height: 100%; background: var(--accent); }
   .fill.hot { background: var(--expense); }
   .tag { font-size: .78rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); }
-  .buckets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-  @media (max-width: 820px) { .buckets { grid-template-columns: 1fr; } }
+  .buckets { display: grid; gap: 12px; grid-template-columns: 1fr; }
+  @media (min-width: 1500px) { .buckets { grid-template-columns: repeat(3, minmax(0, 1fr)); } .buckets .cmovs { display: none; } }
+  .buckets .crow .right { gap: 8px; }
+  .bucket-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .bucket-head h2 { margin: 0; }
+  .bucket-head .obj { color: var(--muted); font-size: .9rem; }
+  .bucket-stats { display: flex; gap: 14px; align-items: center; margin-left: auto; font-size: .9rem; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+  .bucket-stats .k { color: var(--muted); }
+  .bucket-card .track { flex: 1 1 100%; order: 3; margin: 8px 0 0; }
+  .concepts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr)); gap: 6px 24px; margin-top: 10px; }
+  .concepts.single .concept-row, .concepts .concept-row.open { grid-column: 1 / -1; }
+  .concepts .add-row { grid-column: 1 / -1; }
+  .concept-row { border-top: 1px solid var(--line); padding-top: 8px; }
+  .crow { display: flex; align-items: center; gap: 8px; font-size: .95rem; }
+  .crow .right { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: none; }
+  .chev { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; flex: none; cursor: pointer; min-width: 24px; min-height: 24px; align-items: center; justify-content: center; }
+  .chev svg { transition: transform 120ms; }
+  .concept-row.open .chev svg { transform: rotate(90deg); }
+  .chev-spacer { width: 20px; flex: none; }
+  .ratio { position: relative; display: inline-block; padding: 3px 0; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; border-radius: 8px; }
+  .ratio .sep { color: var(--muted); }
+  .ratio .real.ok { color: var(--income); font-weight: 650; }
+  .ratio .real.bad { color: var(--expense); font-weight: 650; }
+  .ratio .real.mut { color: var(--muted); font-weight: 650; }
+  .ratio::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); right: -8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; white-space: nowrap; z-index: 6; opacity: 0; pointer-events: none; transition: opacity 100ms; }
+  .ratio:hover::after, .ratio:focus-visible::after { opacity: 1; }
+  .ratio:has(.planwrap:hover)::after, .ratio:has(.planwrap:focus-within)::after { opacity: 0; }
+  .planwrap { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; border-radius: 8px; }
+  @media (max-width: 560px) { .crow { flex-wrap: wrap; } .crow .right { margin-left: 0; } .cmovs { display: none; } }
+  @media (prefers-reduced-motion: reduce) { button, .chev svg, .donut-seg, .ratio::after, .donut-tip { transition: none; } }
+  .pencil-btn { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; border-radius: 8px; cursor: pointer; flex: none; }
+  .pencil-btn:hover { color: var(--ink); }
+  .plan-edit { display: none; align-items: center; gap: 3px; }
+  .plan-edit input { width: 6.5rem; text-align: right; }
+  .planwrap:hover .plan, .planwrap:hover .pencil-btn,
+  .planwrap.editing .plan, .planwrap.editing .pencil-btn,
+  .planwrap:focus-within .plan { display: none; }
+  .planwrap:hover .plan-edit, .planwrap.editing .plan-edit, .planwrap:focus-within .plan-edit { display: inline-flex; }
+  .cmovs { color: var(--muted); font-size: .82rem; white-space: nowrap; }
+  .detail { display: none; margin: 6px 0 2px 28px; border-left: 2px solid var(--line); padding-left: 12px; max-width: 620px; }
+  .concept-row.open .detail { display: block; }
+  .ghead { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; font-weight: 650; margin-top: 7px; font-variant-numeric: tabular-nums; }
+  .ghead:first-child { margin-top: 0; }
+  .mov { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .mov .amt { color: var(--ink); }
   .monthnav { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .monthnav .mlabel { font-weight: 700; font-size: 1.15rem; min-width: 11rem; text-align: center; }
   .monthnav .ghost { min-width: 40px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
@@ -96,16 +149,18 @@
   button[type="submit"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); min-height: 36px; }
   button[type="submit"]:hover { background: var(--accent-hover); }
   ul { padding-left: 1.25rem; }
-  #message-bar { position: sticky; top: 0; z-index: 20; background: var(--surface); max-width: 1080px; margin: 12px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center; }
-  #message { margin: 0; min-height: 1.4em; font-weight: 600; padding: 6px 12px; border-radius: 10px; flex: 1; }
+  #message-bar { position: sticky; top: 0; z-index: 20; background: var(--surface); max-width: 1600px; margin: 8px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center; }
+  /* No message and no undo/dismiss: the bar takes no space at all. */
+  #message-bar:has(#message:empty):has(#undo-btn[hidden]):has(#message-dismiss[hidden]) { display: none; }
+  #message { margin: 0; font-weight: 600; padding: 6px 12px; border-radius: 10px; flex: 1; }
   #message:empty { padding: 0; }
   #message.is-error { background: var(--err-bg); color: var(--ink); }
   #message.is-ok { background: var(--ok-bg); color: var(--ink); }
   #message.is-neutral { background: var(--neutral-bg); color: var(--ink); }
   .field-error { color: var(--expense); font-size: .82rem; font-weight: 600; display: block; margin-top: 4px; }
   .field-error[hidden] { display: none; }
-  details.help { margin-top: 12px; }
-  details.help summary { cursor: pointer; font-weight: 600; color: var(--muted); min-height: 36px; display: flex; align-items: center; }
+  details.help { margin-top: 6px; }
+  details.help summary { cursor: pointer; font-weight: 600; color: var(--muted); padding: 2px 0; display: flex; align-items: center; }
   .confirm-panel { border: 1px solid var(--expense); border-radius: var(--radius); padding: 16px 20px; margin-top: 16px; background: var(--surface); }
   .confirm-panel[hidden] { display: none; }
   .inline-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
@@ -122,12 +177,33 @@
   .portfolio-edit { display: grid; gap: 8px; margin-top: 4px; }
   .portfolio-edit label { display: grid; grid-template-columns: 6.5rem 1fr auto; align-items: center; gap: 8px; margin-top: 0; }
   .edit-input { max-width: 100%; }
+  /* Row actions (Editar/×) centered against the whole row, not just the name line. */
+  #panel-inversiones .concept-row { position: relative; }
+  #panel-inversiones .concept-row .concept-head { padding-right: 124px; }
+  #panel-inversiones .concept-row .row-actions { position: absolute; right: 0; top: 50%; transform: translateY(-50%); flex-wrap: nowrap; }
+  .portfolio-block { display: flex; gap: 18px; align-items: flex-start; }
+  .portfolio-block .rows { flex: 1; min-width: 0; }
+  @media (max-width: 560px) { .portfolio-block { flex-direction: column; } .donut-wrap { margin: 0 auto; } }
+  .donut-wrap { position: relative; flex: none; }
+  .donut-box { position: relative; width: 168px; height: 168px; }
+  .donut-box svg { width: 100%; height: 100%; display: block; }
+  .donut-seg { cursor: pointer; transition: transform 120ms; transform-box: view-box; transform-origin: center; }
+  .donut-seg:hover, .donut-seg.hot, .donut-seg:focus-visible { transform: scale(1.045); }
+  .donut-seg:focus-visible { outline: none; }
+  .donut-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+  .donut-center .v { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .donut-center .k { color: var(--muted); font-size: .78rem; }
+  .donut-dot { display: inline-block; width: 9px; height: 9px; border-radius: 99px; margin-right: 7px; vertical-align: 1px; }
+  .donut-tip { position: absolute; z-index: 5; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: 13px; pointer-events: none; opacity: 0; transition: opacity 100ms; }
+  .donut-tip.on { opacity: 1; }
+  .donut-tip .t { font-weight: 650; white-space: nowrap; }
+  .donut-tip .s { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   #message-bar button { min-height: 36px; }
   .assign-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
   .assign-row label { display: inline-flex; gap: 4px; align-items: center; margin-top: 0; font-size: .9rem; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-  th { text-align: left; color: var(--muted); font-weight: 600; font-size: .82rem; padding: 8px 6px; border-bottom: 1px solid var(--line); }
-  td { padding: 10px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: .82rem; padding: 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
   td.amt { text-align: right; font-weight: 650; white-space: nowrap; }
   td.date { color: var(--muted); white-space: nowrap; }
 </style>
@@ -180,9 +256,15 @@
       </div>
       <div class="rows" style="margin-top:12px">
         <div class="rowline">
-          <label for="salary-input" class="k">Sueldo (plan)</label>
-          <span><input id="salary-input" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-label="Sueldo planificado"> €
-            · <span class="k">real</span> <span id="salary-real" class="num pos"></span></span>
+          <span class="k">Sueldo (plan)</span>
+          <span class="ratio" id="salary-ratio" role="img" tabindex="0" aria-label="Sueldo: sin datos todavía">
+            <span class="real mut">0,00 €</span><span class="sep"> / </span>
+            <span class="planwrap">
+              <span class="plan">0,00 €</span>
+              <button type="button" class="pencil-btn" id="salary-pencil" aria-label="Editar sueldo planificado" title="Editar sueldo planificado"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M11.3 2.3l2.4 2.4L6 12.4l-3.2.8.8-3.2z"/></svg></button>
+              <span class="plan-edit" id="salary-edit"><input id="salary-input" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-label="Sueldo planificado"> €</span>
+            </span>
+          </span>
         </div>
         <div id="income-extras"></div>
         <div class="rowline">
@@ -190,12 +272,12 @@
           <span id="planned-income" class="num"></span>
         </div>
       </div>
-      <button class="ghost" id="add-income-extra" style="margin-top:12px">+ concepto</button>
+      <button class="ghost add-concept" id="add-income-extra" style="margin-top:12px" aria-label="+ concepto" title="+ concepto">+</button>
     </div>
 
     <div>
       <p class="note" id="objectives-note">Objetivos: 50% necesidades · 30% caprichos · 20% ahorro, sobre tus ingresos planificados</p>
-      <p class="note" style="margin-top:8px">Diferencia (Planificado − Real): positivo = por debajo del plan; en gastos, Real es lo gastado.</p>
+      <p class="note" style="margin-top:8px">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. Pasa el ratón por encima para ver la diferencia, y despliega un concepto para ver sus movimientos.</p>
       <div class="buckets" id="buckets" style="margin-top:12px"></div>
     </div>
 
@@ -229,13 +311,19 @@
       <p class="sub num" id="portfolio-split"></p>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">Entidad es el banco o bróker (p. ej. MyInvestor); Concepto es qué es la partida (p. ej. MSCI World). Total = Ahorros + Cartera. «% del bloque» es la parte de cada fila sobre su bloque, y las barras muestran ese mismo %.</p>
+        <p class="note">Entidad es el banco o bróker (p. ej. MyInvestor); Concepto es qué es la partida (p. ej. MSCI World). Total = Ahorros + Cartera. «% del bloque» es la parte de cada fila sobre su bloque, y el gráfico circular reparte el bloque en esa misma proporción.</p>
       </details>
     </div>
 
     <div class="panel">
       <h2>Ahorros / fondo de emergencia</h2>
-      <div id="portfolio-savings-list" class="rows"></div>
+      <div class="portfolio-block">
+        <div id="portfolio-savings-list" class="rows"></div>
+        <div class="donut-wrap" id="donut-savings" hidden>
+          <div class="donut-box" id="donut-box-savings"></div>
+          <div class="donut-tip" id="donut-tip-savings" role="tooltip"></div>
+        </div>
+      </div>
       <form id="portfolio-add-savings">
         <label>Entidad<input id="pf-entity-savings" type="text" placeholder="Ej.: MyInvestor" list="pf-entities-list" aria-describedby="pf-error-savings" required></label>
         <label>Concepto<input id="pf-concept-savings" type="text" placeholder="Ej.: MSCI World" list="pf-concepts-list" aria-describedby="pf-error-savings" required></label>
@@ -247,7 +335,13 @@
 
     <div class="panel">
       <h2>Cartera</h2>
-      <div id="portfolio-investments-list" class="rows"></div>
+      <div class="portfolio-block">
+        <div id="portfolio-investments-list" class="rows"></div>
+        <div class="donut-wrap" id="donut-investments" hidden>
+          <div class="donut-box" id="donut-box-investments"></div>
+          <div class="donut-tip" id="donut-tip-investments" role="tooltip"></div>
+        </div>
+      </div>
       <form id="portfolio-add-investments">
         <label>Entidad<input id="pf-entity-investments" type="text" placeholder="Ej.: MyInvestor" list="pf-entities-list" aria-describedby="pf-error-investments" required></label>
         <label>Concepto<input id="pf-concept-investments" type="text" placeholder="Ej.: MSCI World" list="pf-concepts-list" aria-describedby="pf-error-investments" required></label>
@@ -764,6 +858,7 @@
     }
   }
   async function removeBudgetItem(item) {
+    openConcepts.delete(item.section + "|" + item.name);
     const payload = { type: "item", month: budgetMonth, section: item.section, name: item.name, amount: centsToText(item.planned_cents) };
     try {
       await invoke("delete_budget_item", { month: budgetMonth, section: item.section, name: item.name });
@@ -775,18 +870,134 @@
     }
   }
 
+  // Concepts the user has expanded; survives poll repaints (key: section|name).
+  const openConcepts = new Set();
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const MONTH_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+  function inlineSvg(cls, d) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", cls);
+    svg.setAttribute("width", "13");
+    svg.setAttribute("height", "13");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.6");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  // Ratio Real/Planificado: real colored by section semantics, difference in the tooltip.
+  // With `edit` ({pencilBtn, planEdit}), the planned figure itself is the editable
+  // one: pencil button right after it, input takes its place on hover/activate.
+  function ratioSpan(realCents, plannedCents, section, realText, edit) {
+    const diff = plannedCents - realCents;
+    let cls, tip;
+    if (section === "savings") {
+      cls = plannedCents > 0 && realCents >= plannedCents ? "ok" : "mut";
+      tip = diff > 0 ? "Faltan " + formatCents(diff) + " para el ahorro previsto"
+        : diff < 0 ? "Superas el ahorro previsto en " + formatCents(-diff)
+        : "Ahorro previsto cumplido";
+    } else if (section === "income_extra") {
+      cls = realCents >= plannedCents ? "ok" : "mut";
+      tip = diff > 0 ? "Faltan " + formatCents(diff) + " por ingresar"
+        : diff < 0 ? "Superas lo previsto en " + formatCents(-diff)
+        : "Ingreso previsto cumplido";
+    } else {
+      cls = realCents > plannedCents ? "bad" : "ok";
+      tip = diff >= 0 ? "Diferencia +" + formatCents(diff) + " · por debajo del plan"
+        : "Te pasas del plan por " + formatCents(-diff);
+    }
+    if (plannedCents === 0) tip = "Sin planificado todavía";
+    const span = h("span", "ratio");
+    span.tabIndex = 0;
+    span.setAttribute("role", "img");
+    span.setAttribute("data-tip", tip);
+    span.setAttribute("aria-label", tip + ": " + realText + " de " + formatCents(plannedCents));
+    const real = h("span", "real " + cls, realText);
+    const sep = h("span", "sep", " / ");
+    let plan;
+    if (edit) {
+      plan = h("span", "planwrap");
+      plan.append(h("span", "plan", formatCents(plannedCents)), edit.pencilBtn, edit.planEdit);
+    } else {
+      plan = h("span", "plan", formatCents(plannedCents));
+    }
+    span.append(real, sep, plan);
+    return span;
+  }
+
+  function movementDate(date) {
+    const m = Number(String(date).slice(5, 7)) - 1;
+    return String(date).slice(8, 10) + " " + (MONTH_SHORT[m] || "");
+  }
+
+  // Exact movements behind an item's real total, grouped by extract category.
+  function detailEl(item, movements) {
+    const det = h("div", "detail");
+    const order = [];
+    const byCat = new Map();
+    for (const mov of movements) {
+      // Same normalization as core matching: trim + lowercase, so case or
+      // spacing variants of one category stay a single group.
+      const key = String(mov.category).trim().toLowerCase();
+      if (!byCat.has(key)) { byCat.set(key, { label: mov.category, movs: [] }); order.push(key); }
+      byCat.get(key).movs.push(mov);
+    }
+    const signed = item.section === "income_extra";
+    for (const cat of order) {
+      const movs = byCat.get(cat).movs;
+      const label = byCat.get(cat).label;
+      const gh = h("div", "ghead");
+      gh.append(h("span", null, label),
+        h("span", "num", formatCents(movs.reduce((s, m) => s + m.amount_cents, 0))));
+      det.appendChild(gh);
+      for (const mov of movs) {
+        const mr = h("div", "mov");
+        mr.append(
+          h("span", null, movementDate(mov.date) + (mov.note ? " · " + mov.note : "")),
+          h("span", "amt num", signed ? signedCents(mov.amount_cents) : formatCents(mov.amount_cents)));
+        det.appendChild(mr);
+      }
+    }
+    return det;
+  }
+
   function itemRow(item) {
-    const row = h("div", "rowline concept-row");
-    const head = h("div", "concept-head");
-    head.appendChild(h("span", "concept-name", item.name));
-    const del = h("button", "del", "×");
-    del.type = "button";
-    del.setAttribute("aria-label", "Borrar " + item.name);
-    del.addEventListener("click", () => removeBudgetItem(item));
-    head.appendChild(del);
-    row.appendChild(head);
-    const figs = h("div", "concept-figs");
-    const planWrap = h("span", null, "Planificado ");
+    const movements = item.movements || [];
+    const row = h("div", "concept-row");
+    const key = item.section + "|" + item.name;
+    const isOpen = openConcepts.has(key);
+    if (isOpen) row.classList.add("open");
+    const crow = h("div", "crow");
+    // Detail DOM is built lazily on first open, not on every repaint.
+    let detailBuilt = false;
+    const ensureDetail = () => {
+      if (!detailBuilt && movements.length) { row.appendChild(detailEl(item, movements)); detailBuilt = true; }
+    };
+    if (movements.length) {
+      const chev = h("button", "chev");
+      chev.type = "button";
+      chev.setAttribute("aria-expanded", String(isOpen));
+      chev.setAttribute("aria-label", "Ver movimientos de " + item.name);
+      chev.appendChild(inlineSvg("", "M6 3l5 5-5 5"));
+      chev.addEventListener("click", () => {
+        const open = row.classList.toggle("open");
+        chev.setAttribute("aria-expanded", String(open));
+        if (open) { ensureDetail(); openConcepts.add(key); } else openConcepts.delete(key);
+      });
+      crow.appendChild(chev);
+    } else {
+      crow.appendChild(h("span", "chev-spacer"));
+    }
+    crow.appendChild(h("span", "concept-name", item.name));
+    const right = h("span", "right");
+    // The planned figure inside the ratio is the editable one: a real pencil
+    // button sits right after it; hover or activating it swaps in the input.
     const input = h("input", "amt num");
     input.type = "text";
     input.inputMode = "decimal";
@@ -797,15 +1008,45 @@
     input.addEventListener("change", () => {
       saveBudgetItem(item.section, item.name, input.value, input);
     });
-    planWrap.appendChild(input);
-    planWrap.appendChild(document.createTextNode(" €"));
-    figs.appendChild(planWrap);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        input.value = centsToText(item.planned_cents);
+        input.closest(".planwrap").classList.remove("editing");
+        input.blur();
+      }
+    });
+    const pencilBtn = h("button", "pencil-btn");
+    pencilBtn.type = "button";
+    pencilBtn.setAttribute("aria-label", "Editar importe planificado de " + item.name);
+    pencilBtn.appendChild(inlineSvg("pencil", "M11.3 2.3l2.4 2.4L6 12.4l-3.2.8.8-3.2z"));
+    pencilBtn.addEventListener("click", () => {
+      pencilBtn.closest(".planwrap").classList.add("editing");
+      input.focus();
+      input.select && input.select();
+    });
+    const planEdit = h("span", "plan-edit");
+    planEdit.append(input, document.createTextNode(" €"));
+    planEdit.addEventListener("focusout", (e) => {
+      const wrap = planEdit.closest(".planwrap");
+      if (!wrap.contains(e.relatedTarget)) wrap.classList.remove("editing");
+    });
     // Expense sections: Real is an unsigned «gastado» magnitude; income keeps its sign.
-    const isExpense = item.section !== "income_extra";
-    figs.appendChild(h("span", "k", "Real " + (isExpense ? formatCents(item.real_cents) : signedCents(item.real_cents))));
-    const diff = item.planned_cents - item.real_cents;
-    figs.appendChild(h("span", diff < 0 ? "num neg" : "num", "Diferencia " + signedCents(diff)));
-    row.appendChild(figs);
+    const realText = item.section === "income_extra"
+      ? signedCents(item.real_cents) : formatCents(item.real_cents);
+    right.appendChild(ratioSpan(item.real_cents, item.planned_cents, item.section, realText,
+      { pencilBtn, planEdit }));
+    if (movements.length) {
+      right.appendChild(h("span", "cmovs",
+        movements.length + (movements.length === 1 ? " mov." : " movs.")));
+    }
+    const del = h("button", "del", "×");
+    del.type = "button";
+    del.setAttribute("aria-label", "Borrar " + item.name);
+    del.addEventListener("click", () => removeBudgetItem(item));
+    right.appendChild(del);
+    crow.appendChild(right);
+    row.appendChild(crow);
+    if (movements.length && isOpen) ensureDetail();
     return row;
   }
 
@@ -850,7 +1091,12 @@
     document.getElementById("month-label").textContent = monthLabel();
     const salaryInput = document.getElementById("salary-input");
     salaryInput.value = centsToText(view.salary_planned_cents);
-    document.getElementById("salary-real").textContent = signedCents(view.salary_real_cents);
+    lastSalaryPlannedCents = view.salary_planned_cents;
+    const salaryRatio = ratioSpan(view.salary_real_cents, view.salary_planned_cents,
+      "income_extra", signedCents(view.salary_real_cents),
+      { pencilBtn: document.getElementById("salary-pencil"), planEdit: document.getElementById("salary-edit") });
+    salaryRatio.id = "salary-ratio";
+    document.getElementById("salary-ratio").replaceWith(salaryRatio);
     document.getElementById("planned-income").textContent = formatCents(view.planned_income_cents);
     document.getElementById("objectives-note").hidden = view.planned_income_cents === 0;
 
@@ -905,51 +1151,51 @@
     const bucketsEl = document.getElementById("buckets");
     bucketsEl.replaceChildren();
     for (const bucket of view.buckets) {
-      const card = h("div", "panel");
-      const head = h("h2", null, SECTION_LABELS[bucket.section] + " · " + (SECTION_PCT[bucket.section] || ""));
-      head.style.marginBottom = "2px";
-      card.appendChild(head);
-      card.appendChild(h("p", "sub num", "Objetivo " + formatCents(bucket.target_cents)));
+      const card = h("div", "panel bucket-card");
+      const bhead = h("div", "bucket-head");
+      bhead.appendChild(h("h2", null, SECTION_LABELS[bucket.section] + " · " + (SECTION_PCT[bucket.section] || "")));
+      bhead.appendChild(h("span", "obj num", "Objetivo " + formatCents(bucket.target_cents)));
       const over = bucket.consumed_pct > 100;
+      const stats = h("div", "bucket-stats");
+      const pctEl = h("span");
+      pctEl.append(h("span", "k", "consumido "),
+        h("span", bucket.target_cents === 0 ? "num" : (over && bucket.section !== "savings" ? "num neg" : "num"),
+          bucket.target_cents === 0 ? "—" : bucket.consumed_pct + " %"));
+      stats.appendChild(pctEl);
+      const remEl = h("span");
+      if (bucket.target_cents === 0) {
+        remEl.append(h("span", "k", bucket.section === "savings" ? "Faltan " : "Quedan "),
+          h("span", "num", "—"));
+      } else if (bucket.remaining_cents >= 0) {
+        remEl.append(h("span", "k", bucket.section === "savings" ? "Faltan " : "Quedan "),
+          h("span", "num pos", formatCents(bucket.remaining_cents)));
+      } else if (bucket.section === "savings") {
+        remEl.append(h("span", "k", "Superado "),
+          h("span", "num pos", formatCents(-bucket.remaining_cents)));
+      } else {
+        remEl.append(h("span", "k", "Exceso "),
+          h("span", "num neg", formatCents(-bucket.remaining_cents)));
+      }
+      stats.appendChild(remEl);
+      stats.appendChild(ratioSpan(bucket.real_cents, bucket.planned_cents, bucket.section,
+        formatCents(bucket.real_cents)));
+      bhead.appendChild(stats);
       const track = h("div", "track");
       const fill = h("div", over && bucket.section !== "savings" ? "fill hot" : "fill");
       fill.style.width = Math.min(Math.max(bucket.consumed_pct, 0), 100) + "%";
       track.appendChild(fill);
-      card.appendChild(track);
-      const stats = h("div", "rows");
-      const line1 = h("div", "rowline");
-      line1.appendChild(h("span", "k", "% consumido"));
-      const pctClass = bucket.target_cents === 0 ? "num" : (over && bucket.section !== "savings" ? "num neg" : "num");
-      line1.appendChild(h("span", pctClass, (bucket.target_cents === 0 ? "—" : bucket.consumed_pct + " %")));
-      stats.appendChild(line1);
-      const line2 = h("div", "rowline");
-      if (bucket.target_cents === 0) {
-        line2.appendChild(h("span", "k", bucket.section === "savings" ? "Faltan" : "Quedan"));
-        line2.appendChild(h("span", "num", "—"));
-      } else if (bucket.remaining_cents >= 0) {
-        line2.appendChild(h("span", "k", bucket.section === "savings" ? "Faltan" : "Quedan"));
-        line2.appendChild(h("span", "num pos", formatCents(bucket.remaining_cents)));
-      } else if (bucket.section === "savings") {
-        line2.appendChild(h("span", "k", "Superado"));
-        line2.appendChild(h("span", "num pos", formatCents(-bucket.remaining_cents)));
-      } else {
-        line2.appendChild(h("span", "k", "Exceso"));
-        line2.appendChild(h("span", "num neg", formatCents(-bucket.remaining_cents)));
-      }
-      stats.appendChild(line2);
-      const line3 = h("div", "rowline secondary");
-      line3.appendChild(h("span", "k", "Planificado / Real"));
-      line3.appendChild(h("span", "num", formatCents(bucket.planned_cents) + " / " + formatCents(bucket.real_cents)));
-      stats.appendChild(line3);
-      card.appendChild(stats);
+      bhead.appendChild(track);
+      card.appendChild(bhead);
 
-      const list = h("div", "rows");
-      list.style.marginTop = "8px";
-      for (const item of view.items.filter((i) => i.section === bucket.section)) {
+      const bucketItems = view.items.filter((i) => i.section === bucket.section);
+      const list = h("div", "concepts" + (bucketItems.length === 1 ? " single" : ""));
+      for (const item of bucketItems) {
         list.appendChild(itemRow(item));
       }
       card.appendChild(list);
-      const addBtn = h("button", "ghost", "+ concepto");
+      const addBtn = h("button", "ghost add-concept", "+");
+      addBtn.setAttribute("aria-label", "+ concepto");
+      addBtn.title = "+ concepto";
       addBtn.type = "button";
       addBtn.style.marginTop = "12px";
       addBtn.addEventListener("click", () => addConceptRow(bucket.section, list));
@@ -1261,7 +1507,25 @@
     if (!e.relatedTarget || !presupuestoPanel.contains(e.relatedTarget)) budgetDirty = false;
   });
 
+  let lastSalaryPlannedCents = 0;
   const salaryInputEl = document.getElementById("salary-input");
+  const salaryEditEl = document.getElementById("salary-edit");
+  document.getElementById("salary-pencil").addEventListener("click", () => {
+    salaryEditEl.closest(".planwrap").classList.add("editing");
+    salaryInputEl.focus();
+    salaryInputEl.select && salaryInputEl.select();
+  });
+  salaryEditEl.addEventListener("focusout", (e) => {
+    const wrap = salaryEditEl.closest(".planwrap");
+    if (!wrap.contains(e.relatedTarget)) wrap.classList.remove("editing");
+  });
+  salaryInputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      salaryInputEl.value = centsToText(lastSalaryPlannedCents);
+      salaryEditEl.closest(".planwrap").classList.remove("editing");
+      salaryInputEl.blur();
+    }
+  });
   salaryInputEl.addEventListener("input", () => salaryInputEl.removeAttribute("aria-invalid"));
   salaryInputEl.addEventListener("change", async (event) => {
     try {
@@ -1277,9 +1541,7 @@
   });
 
   document.getElementById("headline-salary-cta").addEventListener("click", () => {
-    const el = document.getElementById("salary-input");
-    el.focus();
-    el.select();
+    document.getElementById("salary-pencil").click();
   });
 
   document.getElementById("month-prev").addEventListener("click", () => goToMonth(() => shiftMonth(-1)));
@@ -1653,6 +1915,105 @@
     cancelBtn.focus();
   }
 
+  // Donut per block: top 5 items by amount get their own slice,
+  // the rest collapse into one «Otros» slice (color index 5).
+  const DONUT_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)"];
+
+  function donutSlices(items) {
+    const sorted = [...items].sort((a, b) => b.amountCents - a.amountCents);
+    const slices = sorted.slice(0, 5).map((item, i) => ({
+      name: item.entity + " — " + item.concept, cents: item.amountCents, color: i,
+    }));
+    if (sorted.length > 5) {
+      const rest = sorted.slice(5);
+      slices.push({ name: "Otros", cents: rest.reduce((s, i) => s + i.amountCents, 0), color: 5, count: rest.length });
+    }
+    return { slices, colorOf: new Map(sorted.map((item, i) => [item, Math.min(i, 5)])) };
+  }
+
+  function donutSector(cx, cy, r0, r1, a0, a1) {
+    const pt = (r, a) => (cx + r * Math.cos(a)).toFixed(2) + " " + (cy + r * Math.sin(a)).toFixed(2);
+    const large = a1 - a0 > Math.PI ? 1 : 0;
+    return "M" + pt(r1, a0) + " A" + r1 + " " + r1 + " 0 " + large + " 1 " + pt(r1, a1) +
+      " L" + pt(r0, a1) + " A" + r0 + " " + r0 + " 0 " + large + " 0 " + pt(r0, a0) + " Z";
+  }
+
+  function buildDonut(section, items, total) {
+    const wrap = document.getElementById("donut-" + section);
+    const box = document.getElementById("donut-box-" + section);
+    const tip = document.getElementById("donut-tip-" + section);
+    box.replaceChildren();
+    tip.replaceChildren();
+    tip.classList.remove("on");
+    if (!items.length || !total) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    const { slices } = donutSlices(items);
+    const panel = wrap.closest(".panel");
+    const centerV = h("div", "v num", formatCents(total));
+    const centerK = h("div", "k", "del bloque");
+    const center = h("div", "donut-center");
+    center.append(centerV, centerK);
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 168 168");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Gráfico circular del bloque: " +
+      slices.map((s) => s.name + " " + formatCents(s.cents)).join(", "));
+    const pathEls = [];
+    function show(seg, el) {
+      pathEls.forEach((p) => p.classList.toggle("hot", p === el));
+      centerV.textContent = seg.pct;
+      centerK.textContent = formatCents(seg.cents);
+      tip.replaceChildren();
+      const title = h("div", "t");
+      const dot = h("span", "donut-dot");
+      dot.style.background = DONUT_COLORS[seg.color];
+      title.append(dot, document.createTextNode(seg.name));
+      const sub = h("div", "s", (seg.count ? seg.count + " partidas · " : "") +
+        formatCents(seg.cents) + " · " + seg.pct + " del bloque");
+      tip.append(title, sub);
+      tip.classList.add("on");
+      const pr = panel.getBoundingClientRect();
+      const wr = wrap.getBoundingClientRect();
+      const br = box.getBoundingClientRect();
+      const tx = br.left - wr.left + 84 + Math.cos(seg.mid) * 72;
+      const ty = br.top - wr.top + 84 + Math.sin(seg.mid) * 72;
+      const minLeft = pr.left + 8 - wr.left;
+      const maxLeft = Math.max(minLeft, pr.right - 8 - tip.offsetWidth - wr.left);
+      tip.style.left = Math.min(Math.max(tx - tip.offsetWidth / 2, minLeft), maxLeft) + "px";
+      tip.style.top = Math.max(ty - 72, pr.top + 8 - wr.top) + "px";
+    }
+    function hide() {
+      pathEls.forEach((p) => p.classList.remove("hot"));
+      centerV.textContent = formatCents(total);
+      centerK.textContent = "del bloque";
+      tip.classList.remove("on");
+    }
+    const GAP = slices.length > 1 ? 0.035 : 0;
+    let ang = -Math.PI / 2;
+    for (const seg of slices) {
+      const span = (seg.cents / total) * Math.PI * 2;
+      seg.mid = ang + span / 2;
+      seg.pct = portfolioPct(seg.cents, total);
+      const path = document.createElementNS(NS, "path");
+      path.setAttribute("d", donutSector(84, 84, 52, 80, ang + GAP / 2, ang + span - GAP / 2));
+      path.setAttribute("fill", DONUT_COLORS[seg.color]);
+      path.setAttribute("class", "donut-seg");
+      path.setAttribute("tabindex", "0");
+      const titleEl = document.createElementNS(NS, "title");
+      titleEl.textContent = seg.name + " · " + formatCents(seg.cents) + " · " + seg.pct + " del bloque";
+      path.appendChild(titleEl);
+      path.addEventListener("mouseenter", () => show(seg, path));
+      path.addEventListener("mouseleave", hide);
+      path.addEventListener("focus", () => show(seg, path));
+      path.addEventListener("blur", hide);
+      svg.appendChild(path);
+      pathEls.push(path);
+      ang += span;
+    }
+    box.append(svg, center);
+  }
+
   function renderPortfolio(view) {
     lastPortfolioView = view;
     document.getElementById("portfolio-total").textContent = formatCents(view.totalCents);
@@ -1667,14 +2028,20 @@
       const list = document.getElementById("portfolio-" + section + "-list");
       list.replaceChildren();
       const items = view.items.filter((i) => i.section === section);
+      const donut = donutSlices(items);
       if (items.length === 0) {
         list.appendChild(h("p", "note", "Nada apuntado en este bloque todavía — usa el formulario de este bloque."));
+        buildDonut(section, items, blockTotal[section]);
         continue;
       }
       for (const item of items) {
         const row = h("div", "rowline concept-row");
         const head = h("div", "concept-head");
-        head.appendChild(h("span", "concept-name", item.entity + " — " + item.concept));
+        const nameSpan = h("span", "concept-name");
+        const dot = h("span", "donut-dot");
+        dot.style.background = DONUT_COLORS[donut.colorOf.get(item)];
+        nameSpan.append(dot, document.createTextNode(item.entity + " — " + item.concept));
+        head.appendChild(nameSpan);
         const actions = h("div", "row-actions");
         const editBtn = h("button", "ghost", "Editar"); editBtn.type = "button";
         editBtn.setAttribute("aria-label", "Editar " + item.entity + " — " + item.concept);
@@ -1689,18 +2056,9 @@
         figs.appendChild(h("span", "num", formatCents(item.amountCents)));
         figs.appendChild(h("span", "k", "% del bloque " + portfolioPct(item.amountCents, blockTotal[section])));
         row.appendChild(figs);
-        const track = h("div", "track");
-        track.setAttribute("role", "progressbar");
-        track.setAttribute("aria-valuemin", "0");
-        track.setAttribute("aria-valuemax", "100");
-        track.setAttribute("aria-valuenow", blockTotal[section] ? (Math.round((item.amountCents * 1000) / blockTotal[section]) / 10).toFixed(1) : "0.0");
-        track.setAttribute("aria-label", "% del bloque");
-        const fill = h("div", "fill");
-        fill.style.width = (blockTotal[section] ? Math.min((item.amountCents * 100) / blockTotal[section], 100) : 0) + "%";
-        track.appendChild(fill);
-        row.appendChild(track);
         list.appendChild(row);
       }
+      buildDonut(section, items, blockTotal[section]);
     }
   }
 

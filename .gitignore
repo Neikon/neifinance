@@ -3,6 +3,7 @@
 /*.flatpak
 /build-app/
 /repo/
+/flatpak-pages/
 /.superpowers/
 
 /src-tauri/gen/
