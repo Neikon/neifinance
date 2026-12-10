@@ -187,7 +187,7 @@ SQLite en tu equipo; nada sale a ningún servidor.</p>
 <p>Esta página vive dentro del propio repositorio OSTree que sirve
 <code>{esc(repo_url)}</code>: el mismo directorio que lee Flatpak al
 instalar o actualizar. Está firmado con GPG y lo regenera GitHub Actions
-en cada push a <code>main</code>/<code>presupuesto</code>.</p>
+en cada push a <code>main</code>.</p>
 <p>{version_line}</p>
 <div class="grid">
   <div class="card">

@@ -58,7 +58,7 @@ diferencial del producto.
 
 ## Capabilities and Constraints
 
-Confirmado e implementado (rama `presupuesto`, pendiente de merge):
+Confirmado e implementado (rama de desarrollo `development`, ya mergeada en `main`):
 
 - Presupuesto mensual con foto por mes; sueldo como cantidad única mensual
   e ingresos adicionales como conceptos (nombre + cantidad mensual).
