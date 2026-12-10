@@ -9,7 +9,8 @@ use neifinance_core::{
     portfolio_view as core_portfolio_view, set_salary as core_set_salary, summary as core_summary,
     update_portfolio_item as core_update_portfolio_item, upsert_budget_item as core_upsert_item,
     upsert_equivalence as core_upsert_eq, validate_budget_amount, validate_budget_month,
-    validate_budget_section, validate_new_tx, validate_portfolio_item, AddOutcome, ApplySummary,
+    validate_budget_section, validate_concept_name, validate_new_tx, validate_non_empty,
+    validate_portfolio_item, AddOutcome, ApplySummary,
     AssignSummary, BackupInfo, BackupOutcome, BackupSettings, BudgetView, DeletedTx, Equivalence,
     MergeReport, NewTx, PortfolioItem, PortfolioView, Summary, Tx, UnassignedGroup,
 };
@@ -26,6 +27,12 @@ fn list_transactions(limit: i64) -> Result<Vec<Tx>, String> {
 }
 
 #[tauri::command]
+fn list_transaction_months() -> Result<Vec<String>, String> {
+    let conn = open_db(&db_path())?;
+    neifinance_core::list_transaction_months(&conn)
+}
+
+#[tauri::command]
 fn add_transaction(input: NewTx) -> Result<AddOutcome, String> {
     // Validate first: invalid input must not even create the DB file.
     validate_new_tx(&input)?;
@@ -35,7 +42,7 @@ fn add_transaction(input: NewTx) -> Result<AddOutcome, String> {
 
 #[tauri::command]
 fn update_transaction(id: String, input: NewTx) -> Result<Tx, String> {
-    require_non_empty(&id, "transaction id must not be empty")?;
+    validate_non_empty(&id, "transaction id must not be empty")?;
     validate_new_tx(&input)?;
     let conn = open_db(&db_path())?;
     neifinance_core::update_transaction(&conn, &id, &input)
@@ -43,31 +50,14 @@ fn update_transaction(id: String, input: NewTx) -> Result<Tx, String> {
 
 #[tauri::command]
 fn delete_transaction(id: String) -> Result<DeletedTx, String> {
-    require_non_empty(&id, "transaction id must not be empty")?;
+    validate_non_empty(&id, "transaction id must not be empty")?;
     let conn = open_db(&db_path())?;
     neifinance_core::delete_transaction(&conn, &id)
 }
 
 #[tauri::command]
 fn restore_transaction(deleted: DeletedTx) -> Result<(), String> {
-    require_non_empty(&deleted.tx.id, "transaction id must not be empty")?;
-    require_non_empty(&deleted.created_at, "created_at must not be empty")?;
-    require_non_empty(&deleted.tx.source, "source must not be empty")?;
-    if deleted.tx.amount_cents <= 0 {
-        return Err("amount_cents must be positive".into());
-    }
-    let amount = format!(
-        "{}.{:02}",
-        deleted.tx.amount_cents / 100,
-        deleted.tx.amount_cents.rem_euclid(100)
-    );
-    validate_new_tx(&NewTx {
-        date: deleted.tx.date.clone(),
-        kind: deleted.tx.kind.clone(),
-        amount,
-        category: deleted.tx.category.clone(),
-        note: deleted.tx.note.clone(),
-    })?;
+    neifinance_core::validate_deleted_tx(&deleted)?;
     let conn = open_db(&db_path())?;
     neifinance_core::restore_transaction(&conn, &deleted)
 }
@@ -78,29 +68,6 @@ fn get_summary() -> Result<Summary, String> {
     core_summary(&conn)
 }
 
-fn require_non_empty(v: &str, msg: &str) -> Result<(), String> {
-    if v.trim().is_empty() {
-        Err(msg.to_string())
-    } else {
-        Ok(())
-    }
-}
-
-fn require_concept_name(name: &str) -> Result<(), String> {
-    require_non_empty(name, "concept name must not be empty")?;
-    if name.trim().eq_ignore_ascii_case("sueldo") {
-        return Err("concept name must not be 'sueldo'".to_string());
-    }
-    Ok(())
-}
-
-fn require_not_salary_income(section: &str, from_category: &str) -> Result<(), String> {
-    // Mirror core assign_unassigned: income sections are income_extra.
-    if section == "income_extra" && from_category.trim().eq_ignore_ascii_case("sueldo") {
-        return Err("cannot assign salary income ('sueldo') to a concept".to_string());
-    }
-    Ok(())
-}
 
 #[tauri::command]
 fn get_budget(month: String) -> Result<BudgetView, String> {
@@ -126,7 +93,7 @@ fn upsert_budget_item(
 ) -> Result<(), String> {
     validate_budget_month(&month)?;
     validate_budget_section(&section)?;
-    require_concept_name(&name)?;
+    validate_concept_name(&name)?;
     validate_budget_amount(&amount, false)?;
     let conn = open_db(&db_path())?;
     core_upsert_item(&conn, &month, &section, &name, &amount)
@@ -136,7 +103,7 @@ fn upsert_budget_item(
 fn delete_budget_item(month: String, section: String, name: String) -> Result<(), String> {
     validate_budget_month(&month)?;
     validate_budget_section(&section)?;
-    require_non_empty(&name, "concept name must not be empty")?;
+    validate_non_empty(&name, "concept name must not be empty")?;
     let conn = open_db(&db_path())?;
     core_delete_item(&conn, &month, &section, &name)
 }
@@ -196,8 +163,8 @@ fn list_equivalences() -> Result<Vec<Equivalence>, String> {
 #[tauri::command]
 fn upsert_equivalence(pattern: String, concept_name: String, section: String) -> Result<(), String> {
     validate_budget_section(&section)?;
-    require_non_empty(&pattern, "equivalence pattern must not be empty")?;
-    require_concept_name(&concept_name)?;
+    validate_non_empty(&pattern, "equivalence pattern must not be empty")?;
+    validate_concept_name(&concept_name)?;
     let conn = open_db(&db_path())?;
     core_upsert_eq(&conn, &pattern, &concept_name, &section)
 }
@@ -205,7 +172,7 @@ fn upsert_equivalence(pattern: String, concept_name: String, section: String) ->
 #[tauri::command]
 fn delete_equivalence(pattern: String, section: String) -> Result<(), String> {
     validate_budget_section(&section)?;
-    require_non_empty(&pattern, "equivalence pattern must not be empty")?;
+    validate_non_empty(&pattern, "equivalence pattern must not be empty")?;
     let conn = open_db(&db_path())?;
     core_delete_eq(&conn, &pattern, &section)
 }
@@ -224,11 +191,7 @@ fn assign_unassigned(
     concept_name: String,
     section: String,
 ) -> Result<AssignSummary, String> {
-    validate_budget_month(&month)?;
-    validate_budget_section(&section)?;
-    require_non_empty(&from_category, "from_category must not be empty")?;
-    require_concept_name(&concept_name)?;
-    require_not_salary_income(&section, &from_category)?;
+    neifinance_core::validate_assign_unassigned(&month, &from_category, &concept_name, &section)?;
     let conn = open_db(&db_path())?;
     core_assign(&conn, &month, &from_category, &concept_name, &section)
 }
@@ -247,7 +210,7 @@ fn run_due_backup() -> Result<BackupOutcome, String> {
 
 #[tauri::command]
 fn export_backup(dest: String) -> Result<String, String> {
-    require_non_empty(&dest, "destination must not be empty")?;
+    validate_non_empty(&dest, "destination must not be empty")?;
     let conn = open_db(&db_path())?;
     neifinance_core::export_db(&conn, Path::new(&dest))?;
     let mut settings = neifinance_core::load_backup_settings()?;
@@ -257,7 +220,7 @@ fn export_backup(dest: String) -> Result<String, String> {
 
 #[tauri::command]
 fn import_preview(path: String) -> Result<ImportPreview, String> {
-    require_non_empty(&path, "backup path must not be empty")?;
+    validate_non_empty(&path, "backup path must not be empty")?;
     let conn = open_db(&db_path())?;
     Ok(ImportPreview {
         current: neifinance_core::db_counts(&conn)?,
@@ -267,14 +230,14 @@ fn import_preview(path: String) -> Result<ImportPreview, String> {
 
 #[tauri::command]
 fn merge_import(path: String) -> Result<MergeReport, String> {
-    require_non_empty(&path, "backup path must not be empty")?;
+    validate_non_empty(&path, "backup path must not be empty")?;
     let conn = open_db(&db_path())?;
     neifinance_core::merge_backup(&conn, Path::new(&path))
 }
 
 #[tauri::command]
 fn replace_import(path: String) -> Result<String, String> {
-    require_non_empty(&path, "backup path must not be empty")?;
+    validate_non_empty(&path, "backup path must not be empty")?;
     let saved = neifinance_core::replace_backup(Path::new(&path))?;
     Ok(saved.display().to_string())
 }
@@ -300,6 +263,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             list_transactions,
+            list_transaction_months,
             add_transaction,
             update_transaction,
             delete_transaction,
