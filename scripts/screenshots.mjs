@@ -87,31 +87,36 @@ const browser = await chromium.launch({
   args: ["--no-sandbox", "--disable-dev-shm-usage"],
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
-  page.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
-  await page.addInitScript(mockBridge);
-  await page.goto(url);
-  await page.waitForSelector('[data-tab="presupuesto"]');
-
   const shots = [
     ["presupuesto", "Supermercado"],
     ["inversiones", "MSCI World"],
     ["equivalencias", "MERCADONA"],
     ["movimientos", "Vivienda"],
   ];
-  for (const [tab, marker] of shots) {
-    await page.click(`[data-tab="${tab}"]`);
-    await page.waitForFunction(
-      ([t, m]) => {
-        const panel = document.getElementById("panel-" + t);
-        return panel && !panel.hidden && panel.textContent.includes(m);
-      },
-      [tab, marker],
-    );
-    await page.waitForTimeout(300); // let the poll repaint settle
-    const file = path.join(outDir, `${tab}.png`);
-    await page.screenshot({ path: file });
-    console.log("screenshot:", path.relative(root, file));
+  // Light variants, then dark ones (same media emulation as tests/e2e-ui.mjs).
+  for (const suffix of ["", "-dark"]) {
+    const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+    page.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
+    if (suffix === "-dark") await page.emulateMedia({ colorScheme: "dark" });
+    await page.addInitScript(mockBridge);
+    await page.goto(url);
+    await page.waitForSelector('[data-tab="presupuesto"]');
+
+    for (const [tab, marker] of shots) {
+      await page.click(`[data-tab="${tab}"]`);
+      await page.waitForFunction(
+        ([t, m]) => {
+          const panel = document.getElementById("panel-" + t);
+          return panel && !panel.hidden && panel.textContent.includes(m);
+        },
+        [tab, marker],
+      );
+      await page.waitForTimeout(300); // let the poll repaint settle
+      const file = path.join(outDir, `${tab}${suffix}.png`);
+      await page.screenshot({ path: file });
+      console.log("screenshot:", path.relative(root, file));
+    }
+    await page.close();
   }
 } finally {
   await browser.close();

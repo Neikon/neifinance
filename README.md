@@ -45,17 +45,25 @@ automatically.
 
 ![Budget tab](docs/screenshots/presupuesto.png)
 
+![Budget tab, dark mode](docs/screenshots/presupuesto-dark.png)
+
 **Investments (Inversiones)**
 
 ![Investments tab](docs/screenshots/inversiones.png)
+
+![Investments tab, dark mode](docs/screenshots/inversiones-dark.png)
 
 **Equivalences (Equivalencias)**
 
 ![Equivalences tab](docs/screenshots/equivalencias.png)
 
+![Equivalences tab, dark mode](docs/screenshots/equivalencias-dark.png)
+
 **Transactions (Movimientos)**
 
 ![Transactions tab](docs/screenshots/movimientos.png)
+
+![Transactions tab, dark mode](docs/screenshots/movimientos-dark.png)
 
 ## Installation
 
