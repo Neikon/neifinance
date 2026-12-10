@@ -1611,17 +1611,99 @@ pub struct MergeReport {
     pub portfolio_items_skipped: i64,
 }
 
-/// `<YYYYMMDD-HHMMSS>` UTC, for the `pre-import` snapshot name. Task 3 will
-/// derive this from a shared ISO-8601 helper without changing the format.
+/// Current UTC instant as `YYYY-MM-DDTHH:MM:SSZ`.
+pub fn now_iso8601() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    format_iso8601(secs)
+}
+
+/// `<YYYYMMDD-HHMMSS>` UTC, for the `pre-import` snapshot name; derived
+/// from `now_iso8601()` so the format stays exactly as before.
 fn now_stamp() -> String {
-    let fallback = || "19700101-000000".to_string();
-    let Ok(conn) = Connection::open_in_memory() else {
-        return fallback();
+    let iso = now_iso8601();
+    format!(
+        "{}{}{}-{}{}{}",
+        &iso[0..4], &iso[5..7], &iso[8..10], &iso[11..13], &iso[14..16], &iso[17..19]
+    )
+}
+
+/// Formats epoch seconds as UTC `YYYY-MM-DDTHH:MM:SSZ` (Howard Hinnant's
+/// civil-from-days algorithm; no date dependency).
+fn format_iso8601(secs: i64) -> String {
+    let days = secs.div_euclid(86_400);
+    let tod = secs.rem_euclid(86_400);
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097; // [0, 146096]
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
+    let mut y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
+    let mp = (5 * doy + 2) / 153; // [0, 11]
+    let d = doy - (153 * mp + 2) / 5 + 1; // [1, 31]
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }; // [1, 12]
+    if m <= 2 {
+        y += 1;
+    }
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        tod / 3600,
+        (tod % 3600) / 60,
+        tod % 60
+    )
+}
+
+fn is_leap_year(y: i64) -> bool {
+    (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+}
+
+/// Parses a strict `YYYY-MM-DDTHH:MM:SSZ` timestamp to epoch seconds (the
+/// inverse of `format_iso8601`); anything else is `None`.
+fn parse_iso8601(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    if b.len() != 20
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || b[10] != b'T'
+        || b[13] != b':'
+        || b[16] != b':'
+        || b[19] != b'Z'
+    {
+        return None;
+    }
+    let num = |lo: usize, hi: usize| -> Option<i64> {
+        let t = &s[lo..hi];
+        if t.bytes().all(|c| c.is_ascii_digit()) {
+            t.parse().ok()
+        } else {
+            None
+        }
     };
-    conn.query_row("SELECT strftime('%Y%m%d-%H%M%S','now')", [], |r| {
-        r.get::<_, String>(0)
-    })
-    .unwrap_or_else(|_| fallback())
+    let (y, mo, d) = (num(0, 4)?, num(5, 7)?, num(8, 10)?);
+    let (h, mi, sec) = (num(11, 13)?, num(14, 16)?, num(17, 19)?);
+    if !(1..=12).contains(&mo) || h > 23 || mi > 59 || sec > 59 {
+        return None;
+    }
+    let dim = match mo {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if is_leap_year(y) => 29,
+        _ => 28,
+    };
+    if d < 1 || d > dim {
+        return None;
+    }
+    // Days-from-civil (Hinnant), the inverse of `format_iso8601`.
+    let y_adj = if mo <= 2 { y - 1 } else { y };
+    let era = y_adj.div_euclid(400);
+    let yoe = y_adj - era * 400; // [0, 399]
+    let mp = if mo > 2 { mo - 3 } else { mo + 9 }; // [0, 11]
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400 + h * 3_600 + mi * 60 + sec)
 }
 
 /// Rows read from a backup file before the destination transaction opens.
@@ -1913,6 +1995,167 @@ fn replace_backup_inner(target: &Path, source: &Path, between: impl FnOnce()) ->
     rename_into_place(&tmp, target).inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
     })
+}
+
+/// Automatic-backup configuration, persisted as `backup-settings.json`
+/// beside the DB file.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct BackupSettings {
+    pub enabled: bool,
+    pub destination: Option<String>,
+    pub interval_days: u32,
+    pub last_success: Option<String>,
+}
+
+impl Default for BackupSettings {
+    fn default() -> Self {
+        BackupSettings {
+            enabled: false,
+            destination: None,
+            interval_days: 7,
+            last_success: None,
+        }
+    }
+}
+
+/// Outcome of `backup_if_due`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub enum BackupOutcome {
+    Done,
+    NotDue,
+    NotConfigured,
+    Failed(String),
+}
+
+pub fn backup_settings_path() -> PathBuf {
+    backup_settings_path_from(&db_path())
+}
+
+fn backup_settings_path_from(db: &Path) -> PathBuf {
+    match db.parent().filter(|p| !p.as_os_str().is_empty()) {
+        Some(parent) => parent.join("backup-settings.json"),
+        None => PathBuf::from("backup-settings.json"),
+    }
+}
+
+pub fn load_backup_settings() -> Result<BackupSettings, String> {
+    load_backup_settings_from(&backup_settings_path())
+}
+
+/// Missing file ⇒ defaults; a corrupt file is a legible `Err` and is never
+/// silently reset or overwritten.
+pub fn load_backup_settings_from(path: &Path) -> Result<BackupSettings, String> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text)
+            .map_err(|e| format!("invalid backup settings in {}: {e}", path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(BackupSettings::default()),
+        Err(e) => Err(format!("cannot read {}: {e}", path.display())),
+    }
+}
+
+pub fn save_backup_settings(settings: &BackupSettings) -> Result<(), String> {
+    save_backup_settings_to(&backup_settings_path(), settings)
+}
+
+/// Validates `interval_days ∈ 1..=365` (outside ⇒ `Err`, nothing written),
+/// normalizes an empty/whitespace destination to `None`, and writes via a
+/// sibling temp file renamed into place.
+pub fn save_backup_settings_to(path: &Path, settings: &BackupSettings) -> Result<(), String> {
+    if !(1..=365).contains(&settings.interval_days) {
+        return Err(format!(
+            "interval_days must be between 1 and 365, got {}",
+            settings.interval_days
+        ));
+    }
+    let normalized = BackupSettings {
+        destination: settings
+            .destination
+            .as_deref()
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .map(str::to_string),
+        ..settings.clone()
+    };
+    let text = serde_json::to_string_pretty(&normalized)
+        .map_err(|e| format!("cannot serialize backup settings: {e}"))?;
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+    }
+    let tmp = with_suffix(path, &format!(".tmp-{}", std::process::id()));
+    let result = (|| -> Result<(), String> {
+        std::fs::write(&tmp, format!("{text}\n"))
+            .map_err(|e| format!("cannot write {}: {e}", tmp.display()))?;
+        rename_into_place(&tmp, path)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
+}
+
+/// Records a successful backup at `now_iso` and persists the settings
+/// (used by the manual export).
+pub fn mark_backup_success(settings: &mut BackupSettings, now_iso: &str) -> Result<(), String> {
+    mark_backup_success_inner(settings, now_iso, &backup_settings_path())
+}
+
+fn mark_backup_success_inner(
+    settings: &mut BackupSettings,
+    now_iso: &str,
+    path: &Path,
+) -> Result<(), String> {
+    settings.last_success = Some(now_iso.to_string());
+    save_backup_settings_to(path, settings)
+}
+
+pub fn backup_if_due(
+    conn: &Connection,
+    settings: &mut BackupSettings,
+    now_iso: &str,
+) -> Result<BackupOutcome, String> {
+    backup_if_due_inner(conn, settings, now_iso, &backup_settings_path())
+}
+
+/// `!enabled` or no destination ⇒ `NotConfigured`; a parseable
+/// `last_success` less than `interval_days` ago ⇒ `NotDue` (no
+/// `last_success` ⇒ due); otherwise exports, updating `last_success` only
+/// on full success and reporting `Failed(msg)` without touching it.
+fn backup_if_due_inner(
+    conn: &Connection,
+    settings: &mut BackupSettings,
+    now_iso: &str,
+    settings_path: &Path,
+) -> Result<BackupOutcome, String> {
+    if !settings.enabled {
+        return Ok(BackupOutcome::NotConfigured);
+    }
+    let dest = match settings
+        .destination
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+    {
+        Some(d) => d.to_string(),
+        None => return Ok(BackupOutcome::NotConfigured),
+    };
+    if let Some(last) = settings.last_success.as_deref() {
+        if let (Some(now), Some(last_secs)) = (parse_iso8601(now_iso), parse_iso8601(last)) {
+            let interval =
+                (settings.interval_days as i64).checked_mul(86_400).unwrap_or(i64::MAX);
+            if now - last_secs < interval {
+                return Ok(BackupOutcome::NotDue);
+            }
+        }
+    }
+    match export_db(conn, Path::new(&dest)) {
+        Ok(()) => {
+            mark_backup_success_inner(settings, now_iso, settings_path)?;
+            Ok(BackupOutcome::Done)
+        }
+        Err(e) => Ok(BackupOutcome::Failed(e)),
+    }
 }
 
 #[cfg(test)]
@@ -3255,6 +3498,154 @@ mod tests {
             .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().contains(".pre-import-")))
             .collect();
         assert!(stray.is_empty(), "{stray:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn settings_roundtrip_and_missing_file_defaults() {
+        let dir = backup_temp_dir("settings-roundtrip");
+        let path = dir.join("backup-settings.json");
+        // Settings file is a sibling of the DB file.
+        assert_eq!(
+            backup_settings_path_from(Path::new("/x/y/neifinance.db")),
+            PathBuf::from("/x/y/backup-settings.json")
+        );
+        // Missing file ⇒ defaults, no error.
+        let missing = load_backup_settings_from(&path).unwrap();
+        assert_eq!(
+            missing,
+            BackupSettings {
+                enabled: false,
+                destination: None,
+                interval_days: 7,
+                last_success: None,
+            }
+        );
+        // Save + load roundtrips.
+        let settings = BackupSettings {
+            enabled: true,
+            destination: Some(dir.join("copy.db").to_string_lossy().into_owned()),
+            interval_days: 7,
+            last_success: Some("2026-12-10T00:00:00Z".into()),
+        };
+        save_backup_settings_to(&path, &settings).unwrap();
+        assert_eq!(load_backup_settings_from(&path).unwrap(), settings);
+        // mark_backup_success updates and persists last_success.
+        let mut loaded = load_backup_settings_from(&path).unwrap();
+        mark_backup_success_inner(&mut loaded, "2026-12-11T00:00:00Z", &path).unwrap();
+        assert_eq!(loaded.last_success.as_deref(), Some("2026-12-11T00:00:00Z"));
+        assert_eq!(load_backup_settings_from(&path).unwrap(), loaded);
+        // Whitespace-only destination normalizes to None on save.
+        let blank = BackupSettings {
+            destination: Some("   ".into()),
+            ..loaded.clone()
+        };
+        save_backup_settings_to(&path, &blank).unwrap();
+        assert_eq!(load_backup_settings_from(&path).unwrap().destination, None);
+        // Intervals 0 and 366 are rejected and the file is not written.
+        let before = std::fs::read(&path).unwrap();
+        for bad in [0, 366] {
+            let s = BackupSettings {
+                interval_days: bad,
+                ..loaded.clone()
+            };
+            assert!(save_backup_settings_to(&path, &s).is_err(), "interval {bad}");
+            assert_eq!(std::fs::read(&path).unwrap(), before);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn corrupt_settings_file_is_an_error_not_a_reset() {
+        let dir = backup_temp_dir("settings-corrupt");
+        let path = dir.join("backup-settings.json");
+        std::fs::write(&path, b"{ not json").unwrap();
+        assert!(load_backup_settings_from(&path).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"{ not json");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn iso8601_format_parse_roundtrip() {
+        assert_eq!(format_iso8601(0), "1970-01-01T00:00:00Z");
+        assert_eq!(parse_iso8601("1970-01-01T00:00:00Z"), Some(0));
+        for secs in [1_i64, 86_399, 86_400, -1, -86_400, 1_700_000_000, 1_767_225_600] {
+            assert_eq!(parse_iso8601(&format_iso8601(secs)), Some(secs), "{secs}");
+        }
+        // Leap day and a pre-epoch instant format back to the same text.
+        let leap = parse_iso8601("2024-02-29T12:34:56Z").unwrap();
+        assert_eq!(format_iso8601(leap), "2024-02-29T12:34:56Z");
+        assert_eq!(format_iso8601(-1), "1969-12-31T23:59:59Z");
+        for garbage in [
+            "",
+            "garbage",
+            "2024-13-01T00:00:00Z",
+            "2024-02-30T00:00:00Z",
+            "2023-02-29T00:00:00Z",
+            "2024-01-01T24:00:00Z",
+            "2024-01-01 00:00:00",
+            "2024-01-01T00:00:00Zjunk",
+        ] {
+            assert_eq!(parse_iso8601(garbage), None, "{garbage}");
+        }
+    }
+
+    #[test]
+    fn backup_if_due_decides_by_injected_now() {
+        let dir = backup_temp_dir("backup-if-due");
+        let dest = dir.join("copy.db");
+        let settings_path = dir.join("backup-settings.json");
+        let c = open_db_in_memory();
+        add_transaction(&c, &tx("2026-12-09", "expense", "12,50", "Comida"), "manual").unwrap();
+        let now0 = "2026-12-10T00:00:00Z";
+        // Never configured (disabled / no destination) ⇒ NotConfigured.
+        let mut s = BackupSettings::default();
+        assert_eq!(
+            backup_if_due_inner(&c, &mut s, now0, &settings_path).unwrap(),
+            BackupOutcome::NotConfigured
+        );
+        s.enabled = true;
+        assert_eq!(
+            backup_if_due_inner(&c, &mut s, now0, &settings_path).unwrap(),
+            BackupOutcome::NotConfigured
+        );
+        // Configured, no last success ⇒ due: Done, counts match, persisted.
+        s.destination = Some(dest.to_string_lossy().into_owned());
+        assert_eq!(
+            backup_if_due_inner(&c, &mut s, now0, &settings_path).unwrap(),
+            BackupOutcome::Done
+        );
+        assert_eq!(inspect_backup(&dest).unwrap(), db_counts(&c).unwrap());
+        assert_eq!(s.last_success.as_deref(), Some(now0));
+        assert_eq!(load_backup_settings_from(&settings_path).unwrap(), s);
+        // now+1d with a 7-day interval ⇒ NotDue, last_success untouched.
+        assert_eq!(
+            backup_if_due_inner(&c, &mut s, "2026-12-11T00:00:00Z", &settings_path).unwrap(),
+            BackupOutcome::NotDue
+        );
+        assert_eq!(s.last_success.as_deref(), Some(now0));
+        // Exactly now+7d ⇒ due again.
+        assert_eq!(
+            backup_if_due_inner(&c, &mut s, "2026-12-17T00:00:00Z", &settings_path).unwrap(),
+            BackupOutcome::Done
+        );
+        assert_eq!(s.last_success.as_deref(), Some("2026-12-17T00:00:00Z"));
+        // Unparseable last_success is never "not due": it is due.
+        s.last_success = Some("garbage".into());
+        assert_eq!(
+            backup_if_due_inner(&c, &mut s, "2026-12-17T01:00:00Z", &settings_path).unwrap(),
+            BackupOutcome::Done
+        );
+        // Destination in a missing directory ⇒ Failed, last_success intact.
+        let missing = dir.join("no-such-dir").join("copy.db");
+        s.destination = Some(missing.to_string_lossy().into_owned());
+        s.last_success = Some("2026-12-10T00:00:00Z".into());
+        match backup_if_due_inner(&c, &mut s, "2026-12-24T00:00:00Z", &settings_path).unwrap() {
+            BackupOutcome::Failed(msg) => assert!(!msg.is_empty()),
+            other => panic!("expected Failed, got {other:?}"),
+        }
+        assert_eq!(s.last_success.as_deref(), Some("2026-12-10T00:00:00Z"));
+        assert!(!missing.exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
