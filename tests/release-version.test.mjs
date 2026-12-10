@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -60,4 +60,21 @@ test("release version: Madrid date, first tag bare, second gets suffix a", () =>
     version: "26.12.10",
     tag: "v26.12.10a",
   });
+});
+
+test("release workflow stamps the app version into both binary builds", () => {
+  // The version job computes YY.MM.DD once; Linux (build-binaries) and
+  // Windows (build-windows) must both stamp it into tauri.conf.json before
+  // compiling, or the About version (getVersion) drifts from the release.
+  const yml = readFileSync(
+    new URL("../.github/workflows/flatpak.yml", import.meta.url),
+    "utf8",
+  );
+  const linuxJob = yml.slice(yml.indexOf("build-binaries:"), yml.indexOf("build-flatpak:"));
+  assert.match(linuxJob, /needs: version/);
+  const stampAt = linuxJob.indexOf("Stamp app version");
+  const buildAt = linuxJob.indexOf("Build release binaries");
+  assert.ok(stampAt > -1, "build-binaries has no Stamp app version step");
+  assert.ok(stampAt < buildAt, "stamp must run before compiling the binaries");
+  assert.equal(yml.split("Stamp app version").length - 1, 2);
 });

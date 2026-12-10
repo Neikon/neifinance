@@ -62,7 +62,7 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   (2026-12-10):** pestaña Ajustes (Acerca de, exportar, importar con vista
   previa y «Fusionar»/«Reemplazar» con copia `pre-import`, y copia automática
   configurable con temporizador en core); el contrato MCP no cambia (21
-  herramientas). Verificado: suite completa en devcontainer (47 tests en
+  herramientas). Verificado: suite completa en devcontainer (48 tests en
   core), tests de node, e2e-ui, smoke del MCP y smoke contra el Flatpak
   reinstalado con DB fresca, además de arranque de la app en vivo sin
   crash. Queda **pendiente de una mirada del autor**: el flujo interactivo
@@ -273,7 +273,7 @@ categoría vacía y año `0000` rechazados, validación antes de abrir la DB
 de miles (`1.234,56`), tipos serde en core sin espejos en Tauri, schemas
 generados fuera de git, CSP mínima, icono en `scalable/apps/`, imagen
 pinneada por digest, artefactos web movidos a `docs/history/`. Tests:
-47 en core (incl. presupuesto/equivalencias y backup) + contrato MCP
+48 en core (incl. presupuesto/equivalencias y backup) + contrato MCP
 (`crates/neifinance-mcp/tests/contract.rs`) + `node --test tests/` para la UI.
 
 Lo que queda, asumido:
@@ -295,6 +295,12 @@ Lo que queda, asumido:
   visible y la app abrirá normal: habrá que re-elegir la ruta en Ajustes.
   En Windows/Linux nativo la ruta elegida vale tal cual. No conceder
   `filesystem=home` para esto sin decisión expresa del autor.
+- Versión visible en «Acerca de» (`getVersion()`): sale del `version` de
+  `tauri.conf.json` grabado al compilar. En release, CI lo sella con la
+  `YY.MM.DD` calculada en los dos jobs que compilan la app (`build-binaries`
+  Linux y `build-windows`), la misma del tag y Pages. En builds locales
+  (devcontainer/bundle manual) queda el placeholder comiteado `0.1.0`:
+  sellarlo exigiría estampar antes de `cargo build` en el flujo local.
 
 ## Post-PoC (no implementado, no asumas que existe)
 
