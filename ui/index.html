@@ -221,6 +221,7 @@
       <button role="tab" id="tab-inversiones" data-tab="inversiones" aria-selected="false" aria-controls="panel-inversiones" tabindex="-1">Inversiones</button>
       <button role="tab" id="tab-equivalencias" data-tab="equivalencias" aria-selected="false" aria-controls="panel-equivalencias" tabindex="-1">Equivalencias</button>
       <button role="tab" id="tab-movimientos" data-tab="movimientos" aria-selected="false" aria-controls="panel-movimientos" tabindex="-1">Movimientos</button>
+      <button role="tab" id="tab-ajustes" data-tab="ajustes" aria-selected="false" aria-controls="panel-ajustes" tabindex="-1">Ajustes</button>
     </nav>
   </div>
 </header>
@@ -428,6 +429,48 @@
         <summary>Cómo funciona</summary>
         <p class="note">La lista carga los movimientos más recientes; «Cargar más» amplía la página. Puedes filtrar por mes y buscar por categoría o nota. Cada fila se puede editar o borrar; al borrar, «Deshacer» restaura el movimiento tal cual. El resumen de arriba siempre es global (todos los meses).</p>
       </details>
+    </div>
+  </section>
+
+  <section id="panel-ajustes" role="tabpanel" aria-labelledby="tab-ajustes" hidden>
+    <div class="panel">
+      <h2>Acerca de</h2>
+      <p>NeiFinance — versión <span id="about-version">—</span>. Tus datos viven en una base de datos SQLite en tu equipo; sin cuenta y sin nube.</p>
+      <p class="note"><a href="https://github.com/Neikon/neifinance" target="_blank" rel="noopener">Repositorio en GitHub</a> · <a href="https://github.com/Neikon/neifinance/releases" target="_blank" rel="noopener">Descargas (releases)</a></p>
+    </div>
+
+    <div class="panel">
+      <h2>Copia de seguridad</h2>
+      <p class="note">Exportar guarda una copia completa de tu base de datos en el fichero que elijas. Importar abre una copia existente: primero verás qué contiene la copia y qué contiene tu base actual; luego podrás fusionarla (se añade lo que falta, sin tocar lo que ya tienes) o reemplazarlo todo.</p>
+      <div class="inline-actions">
+        <button class="ghost" id="exportar" type="button">Exportar copia…</button>
+        <button class="ghost" id="importar" type="button">Importar copia…</button>
+      </div>
+      <div id="import-preview" class="confirm-panel" style="border-color:var(--line)" hidden>
+        <h2>Vista previa de la importación</h2>
+        <div id="import-preview-current"></div>
+        <div id="import-preview-incoming"></div>
+        <div class="inline-actions">
+          <button class="primary" id="importar-fusionar" type="button">Fusionar</button>
+          <button class="ghost" id="importar-reemplazar" type="button">Reemplazar todo</button>
+          <button class="ghost" id="importar-cancelar" type="button">Cancelar</button>
+        </div>
+        <p class="note">Para el agente/MCP antes de reemplazar. Se guardará antes una copia pre-import de tu base actual.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Copia automática</h2>
+      <p id="backup-notice" class="field-error" hidden></p>
+      <label><input type="checkbox" id="copia-auto-activada"> Activar copia automática</label>
+      <p>Ruta de destino: <span id="copia-auto-ruta">Sin ruta elegida</span>
+        <button class="ghost" id="copia-auto-elegir" type="button">Elegir ruta…</button></p>
+      <label>Días entre copias <input id="copia-auto-dias" class="amt num" type="number" min="1" max="365" step="1" aria-describedby="copia-auto-error"></label>
+      <span class="field-error" id="copia-auto-error" hidden></span>
+      <p class="note" id="copia-auto-ultima">Última copia: nunca</p>
+      <div class="inline-actions">
+        <button class="primary" id="copia-auto-guardar" type="button">Guardar copia automática</button>
+      </div>
     </div>
   </section>
 </main>
@@ -2129,6 +2172,194 @@
     }
   }
 
+  // ---------- Ajustes ----------
+  const FILE_FILTERS = [{ name: "Base de datos SQLite", extensions: ["db"] }];
+  const aboutVersionEl = document.getElementById("about-version");
+  const backupNoticeEl = document.getElementById("backup-notice");
+  const importPreviewEl = document.getElementById("import-preview");
+  const autoOnEl = document.getElementById("copia-auto-activada");
+  const autoRutaEl = document.getElementById("copia-auto-ruta");
+  const autoDiasEl = document.getElementById("copia-auto-dias");
+  const autoUltimaEl = document.getElementById("copia-auto-ultima");
+  const autoErrorEl = document.getElementById("copia-auto-error");
+  let importPath = null;
+  let backupSettings = { enabled: false, destination: null, interval_days: 7, last_success: null };
+
+  async function loadAboutVersion() {
+    try {
+      aboutVersionEl.textContent = await window.__TAURI__.app.getVersion();
+    } catch {
+      aboutVersionEl.textContent = "—";
+    }
+  }
+
+  function showBackupNotice(text) {
+    backupNoticeEl.textContent = text;
+    backupNoticeEl.hidden = !text;
+  }
+
+  // BackupOutcome serializes externally tagged: "Done" | "NotDue" |
+  // "NotConfigured" | { Failed: "mensaje" }.
+  async function runDueBackupOnLoad() {
+    try {
+      const outcome = await invoke("maybe_run_due_backup");
+      const failed = outcome && typeof outcome === "object" ? outcome.Failed : null;
+      if (failed) showBackupNotice("La copia automática ha fallado: " + failed);
+    } catch (e) {
+      showBackupNotice("No se pudo comprobar la copia automática: " + String(e));
+    }
+  }
+
+  function paintBackupSettings(s) {
+    backupSettings = {
+      enabled: !!s.enabled,
+      destination: s.destination ?? null,
+      interval_days: s.interval_days ?? 7,
+      last_success: s.last_success ?? null,
+    };
+    autoOnEl.checked = backupSettings.enabled;
+    autoRutaEl.textContent = backupSettings.destination || "Sin ruta elegida";
+    autoDiasEl.value = String(backupSettings.interval_days);
+    autoUltimaEl.textContent = "Última copia: " + (backupSettings.last_success || "nunca");
+  }
+
+  async function refreshBackupSettings() {
+    try {
+      paintBackupSettings(await invoke("get_backup_settings"));
+    } catch (e) {
+      showBackupNotice("No se pudieron leer los ajustes de copia: " + String(e));
+    }
+  }
+
+  document.getElementById("exportar").addEventListener("click", async () => {
+    try {
+      const dest = await window.__TAURI__.dialog.save({ defaultPath: "neifinance.db", filters: FILE_FILTERS });
+      if (!dest) return;
+      await invoke("export_backup", { dest });
+      refreshBackupSettings();
+      showOk("Copia exportada a " + dest);
+    } catch (e) {
+      showError("No se pudo exportar la copia: " + String(e));
+    }
+  });
+
+  function paintCounts(el, title, info) {
+    el.replaceChildren(h("div", "ghead", title));
+    const range = info.tx_min_date && info.tx_max_date
+      ? " (" + info.tx_min_date + " – " + info.tx_max_date + ")" : "";
+    const rows = [
+      ["Movimientos", String(info.transactions) + range],
+      ["Salarios (meses)", String(info.budget_months)],
+      ["Conceptos del presupuesto", String(info.budget_items)],
+      ["Equivalencias", String(info.equivalences)],
+      ["Partidas de la cartera", String(info.portfolio_items)],
+    ];
+    for (const [label, value] of rows) {
+      const row = h("div", "mov");
+      row.append(h("span", null, label), h("span", "amt num", value));
+      el.appendChild(row);
+    }
+  }
+
+  document.getElementById("importar").addEventListener("click", async () => {
+    try {
+      const path = await window.__TAURI__.dialog.open({ multiple: false, filters: FILE_FILTERS });
+      if (!path) return;
+      const preview = await invoke("import_preview", { path });
+      importPath = path;
+      paintCounts(document.getElementById("import-preview-current"), "Base de datos actual", preview.current);
+      paintCounts(document.getElementById("import-preview-incoming"), "Copia a importar", preview.incoming);
+      importPreviewEl.hidden = false;
+    } catch (e) {
+      showError("No se pudo abrir la copia: " + String(e));
+    }
+  });
+
+  document.getElementById("importar-cancelar").addEventListener("click", () => {
+    importPath = null;
+    importPreviewEl.hidden = true;
+  });
+
+  async function afterImportOk(text) {
+    importPath = null;
+    importPreviewEl.hidden = true;
+    lastSignature = null;
+    lastBudgetSig = null;
+    lastEqSig = null;
+    lastPortfolioSig = null;
+    await refresh(true).catch(() => {});
+    await refreshBudget(true).catch(() => {});
+    await refreshPortfolio(true).catch(() => {});
+    await refreshEquivalences().catch(() => {});
+    showOk(text);
+  }
+
+  document.getElementById("importar-fusionar").addEventListener("click", async () => {
+    if (!importPath) return;
+    try {
+      const report = await invoke("merge_import", { path: importPath });
+      await afterImportOk("Importado: fusionada la copia (" + report.transactions_inserted + " movimientos nuevos)");
+    } catch (e) {
+      showError("No se pudo fusionar la copia: " + String(e));
+    }
+  });
+
+  document.getElementById("importar-reemplazar").addEventListener("click", async () => {
+    if (!importPath) return;
+    try {
+      await invoke("replace_import", { path: importPath });
+      await afterImportOk("Importado: base de datos reemplazada por la copia");
+    } catch (e) {
+      showError("No se pudo reemplazar la base de datos: " + String(e));
+    }
+  });
+
+  document.getElementById("copia-auto-elegir").addEventListener("click", async () => {
+    try {
+      const dest = await window.__TAURI__.dialog.save({ defaultPath: "neifinance.db", filters: FILE_FILTERS });
+      if (!dest) return;
+      backupSettings.destination = dest;
+      autoRutaEl.textContent = dest;
+    } catch (e) {
+      showError("No se pudo elegir la ruta: " + String(e));
+    }
+  });
+
+  function showAutoError(text) {
+    autoErrorEl.textContent = text;
+    autoErrorEl.hidden = !text;
+  }
+
+  document.getElementById("copia-auto-guardar").addEventListener("click", async () => {
+    showAutoError("");
+    autoDiasEl.removeAttribute("aria-invalid");
+    const days = Number(autoDiasEl.value);
+    if (!Number.isInteger(days) || days < 1 || days > 365) {
+      showAutoError("Los días entre copias deben estar entre 1 y 365.");
+      autoDiasEl.setAttribute("aria-invalid", "true");
+      autoDiasEl.focus();
+      return;
+    }
+    if (autoOnEl.checked && !backupSettings.destination) {
+      showAutoError("Elige una ruta de destino antes de activar la copia automática.");
+      document.getElementById("copia-auto-elegir").focus();
+      return;
+    }
+    const settings = {
+      enabled: autoOnEl.checked,
+      destination: backupSettings.destination || null,
+      interval_days: days,
+      last_success: backupSettings.last_success || null,
+    };
+    try {
+      paintBackupSettings(await invoke("save_backup_settings", { settings }));
+      showOk("Copia automática guardada");
+    } catch (e) {
+      showAutoError("No se pudo guardar: " + String(e));
+      showError("No se pudo guardar: " + String(e));
+    }
+  });
+
   // ---------- Tabs ----------
   const tabButtons = [...document.querySelectorAll("[data-tab]")];
   function showTab(tab, focusBtn) {
@@ -2150,6 +2381,8 @@
       refreshEquivalences().catch(showError);
     } else if (tab === "movimientos") {
       refresh().catch(showError);
+    } else if (tab === "ajustes") {
+      refreshBackupSettings();
     }
   }
   for (const btn of tabButtons) {
@@ -2170,6 +2403,8 @@
 
   // ---------- Polling: only the active tab, repaint only on change ----------
   refreshBudget().catch(showError);
+  loadAboutVersion();
+  runDueBackupOnLoad();
 
   let refreshing = false;
   async function pollActive() {

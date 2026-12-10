@@ -66,8 +66,32 @@ function mockBridge() {
   const bucket = (section) => ({
     section, target_cents: 0, planned_cents: 0, real_cents: 0, consumed_pct: 0, remaining_cents: 0,
   });
+  let backupSettings = { enabled: false, destination: null, interval_days: 7, last_success: null };
+  window.__invokeCalls = [];
   async function invoke(cmd, args = {}) {
+    window.__invokeCalls.push({ cmd, args });
     switch (cmd) {
+      case "export_backup":
+        return args.dest;
+      case "import_preview":
+        return {
+          current: { transactions: 3, tx_min_date: "2026-01-01", tx_max_date: "2026-12-01", budget_months: 2, budget_items: 5, equivalences: 1, portfolio_items: 2 },
+          incoming: { transactions: 10, tx_min_date: "2025-06-15", tx_max_date: "2026-11-20", budget_months: 4, budget_items: 9, equivalences: 3, portfolio_items: 7 },
+        };
+      case "merge_import":
+        return { transactions_inserted: 10, transactions_skipped: 0, budget_months_inserted: 4, budget_months_skipped: 0, budget_items_inserted: 9, budget_items_skipped: 0, equivalences_inserted: 3, equivalences_skipped: 0, portfolio_items_inserted: 7, portfolio_items_skipped: 0 };
+      case "replace_import":
+        return null;
+      case "get_backup_settings":
+        return { ...backupSettings };
+      case "save_backup_settings": {
+        const s = args.settings;
+        if (!(s.interval_days >= 1 && s.interval_days <= 365)) throw "interval_days must be between 1 and 365";
+        backupSettings = { ...s };
+        return { ...backupSettings };
+      }
+      case "maybe_run_due_backup":
+        return "NotConfigured";
       case "list_portfolio":
         return view();
       case "add_portfolio_item": {
@@ -118,7 +142,14 @@ function mockBridge() {
         return {};
     }
   }
-  window.__TAURI__ = { core: { invoke } };
+  window.__TAURI__ = {
+    core: { invoke },
+    dialog: {
+      save: async () => "/tmp/export.db",
+      open: async () => "/tmp/copia.db",
+    },
+    app: { getVersion: async () => "0.0.0-test" },
+  };
 }
 
 const browser = await chromium.launch({
@@ -298,7 +329,94 @@ try {
   console.log("screenshot: e2e-inversiones.png");
   await page.close();
 
-  // 6) Dark mode: same seeded data, prefers-color-scheme: dark emulated.
+  // 6) Ajustes: versión, exportar, importar (cancelar/fusionar/reemplazar)
+  // y copia automática con validación de días.
+  const adj = await browser.newPage({ viewport: { width: 900, height: 900 } });
+  adj.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
+  await adj.addInitScript(mockBridge);
+  await adj.goto(url);
+  await adj.waitForSelector('[data-tab="ajustes"]');
+  await adj.click('[data-tab="ajustes"]');
+  await adj.waitForFunction(() =>
+    document.getElementById("about-version")?.textContent.includes("0.0.0-test"));
+  check("Acerca de muestra la versión", true);
+  const calls = () => adj.evaluate(() => window.__invokeCalls);
+  // Exportar: aviso con la ruta y export_backup llamado con ella.
+  await adj.click("#exportar");
+  await adj.waitForFunction(() =>
+    document.getElementById("message")?.textContent.includes("/tmp/export.db"));
+  check("exportar avisa con la ruta destino",
+    (await calls()).some((c) => c.cmd === "export_backup" && c.args.dest === "/tmp/export.db"));
+  // Importar ⇒ vista previa con conteos actual/copia y rango de fechas.
+  await adj.click("#importar");
+  await adj.waitForSelector("#import-preview:not([hidden])");
+  const previewText = await adj.locator("#import-preview").innerText();
+  check("vista previa muestra conteos de la copia y rango de fechas",
+    previewText.includes("2025-06-15") && previewText.includes("2026-11-20") && /\b10\b/.test(previewText));
+  check("vista previa muestra conteos actuales",
+    (await adj.locator("#import-preview-current").innerText()).includes("2026-12-01"));
+  // Cancelar: cero invokes de escritura.
+  await adj.click("#importar-cancelar");
+  await adj.waitForFunction(() => document.getElementById("import-preview")?.hidden);
+  let list = await calls();
+  check("importar-cancelar no llama merge ni replace",
+    !list.some((c) => c.cmd === "merge_import" || c.cmd === "replace_import"));
+  // Fusionar llama merge_import una vez con la ruta elegida.
+  await adj.click("#importar");
+  await adj.waitForSelector("#import-preview:not([hidden])");
+  await adj.click("#importar-fusionar");
+  await adj.waitForFunction(() =>
+    window.__invokeCalls.some((c) => c.cmd === "merge_import"));
+  list = await calls();
+  check("fusionar llama merge_import una vez con /tmp/copia.db",
+    list.filter((c) => c.cmd === "merge_import").length === 1 &&
+    list.find((c) => c.cmd === "merge_import").args.path === "/tmp/copia.db");
+  // Reemplazar: el aviso «Para el agente/MCP» se ve antes de llamar.
+  await adj.click("#importar");
+  await adj.waitForSelector("#import-preview:not([hidden])");
+  const warnText = await adj.locator("#import-preview").innerText();
+  check("reemplazar avisa «Para el agente/MCP» y la copia pre-import",
+    warnText.includes("Para el agente/MCP antes de reemplazar") &&
+    warnText.includes("copia pre-import"));
+  await adj.click("#importar-reemplazar");
+  await adj.waitForFunction(() =>
+    window.__invokeCalls.some((c) => c.cmd === "replace_import"));
+  list = await calls();
+  check("reemplazar llama replace_import con /tmp/copia.db",
+    list.filter((c) => c.cmd === "replace_import").length === 1 &&
+    list.find((c) => c.cmd === "replace_import").args.path === "/tmp/copia.db");
+  // Copia automática: 0 días muestra error y no invoca save con ese valor.
+  await adj.fill("#copia-auto-dias", "0");
+  await adj.click("#copia-auto-guardar");
+  await adj.waitForFunction(() => {
+    const e = document.getElementById("copia-auto-error");
+    return e && !e.hidden && e.textContent.length > 0;
+  });
+  list = await calls();
+  check("0 días muestra error y no invoca save_backup_settings",
+    !list.some((c) => c.cmd === "save_backup_settings"));
+  // Camino feliz: elegir ruta, activar y guardar 7 días.
+  await adj.click("#copia-auto-elegir");
+  await adj.waitForFunction(() =>
+    document.getElementById("copia-auto-ruta")?.textContent.includes("/tmp/export.db"));
+  check("elegir ruta pinta la ruta elegida", true);
+  await adj.check("#copia-auto-activada");
+  await adj.fill("#copia-auto-dias", "7");
+  await adj.click("#copia-auto-guardar");
+  await adj.waitForFunction(() =>
+    window.__invokeCalls.some((c) => c.cmd === "save_backup_settings"));
+  list = await calls();
+  const saved = list.find((c) => c.cmd === "save_backup_settings");
+  check("guardar envía settings snake_case",
+    saved.args.settings.enabled === true &&
+    saved.args.settings.destination === "/tmp/export.db" &&
+    saved.args.settings.interval_days === 7 &&
+    saved.args.settings.last_success === null);
+  check("última copia sin fecha muestra «nunca»",
+    (await adj.locator("#copia-auto-ultima").innerText()).includes("nunca"));
+  await adj.close();
+
+  // 7) Dark mode: same seeded data, prefers-color-scheme: dark emulated.
   //    The app must repaint with dark surfaces (media query, no JS toggle)
   //    and render the same amounts/percentages legibly.
   const dark = await browser.newPage({ viewport: { width: 900, height: 900 } });

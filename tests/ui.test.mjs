@@ -163,6 +163,59 @@ test("presupuesto dense rows: pencil edit, ratio tooltip, movements detail witho
     "month controls must live in the headline card, before the income card");
 });
 
+test("ajustes tab after movimientos with about, backup and auto-backup ids", () => {
+  const iM = html.indexOf('data-tab="movimientos"');
+  const iA = html.indexOf('data-tab="ajustes"');
+  assert.ok(iM >= 0 && iA > iM, "Ajustes tab must follow Movimientos");
+  assert.match(html, /id="panel-ajustes"[^>]*role="tabpanel"/);
+  for (const id of [
+    "about-version",
+    "exportar",
+    "importar",
+    "import-preview",
+    "import-preview-current",
+    "import-preview-incoming",
+    "importar-fusionar",
+    "importar-reemplazar",
+    "importar-cancelar",
+    "copia-auto-activada",
+    "copia-auto-ruta",
+    "copia-auto-elegir",
+    "copia-auto-dias",
+    "copia-auto-guardar",
+    "copia-auto-ultima",
+    "copia-auto-error",
+    "backup-notice",
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.ok(html.includes('href="https://github.com/Neikon/neifinance"'));
+  assert.ok(html.includes('href="https://github.com/Neikon/neifinance/releases"'));
+  assert.ok(html.includes('target="_blank" rel="noopener"'));
+  assert.ok(html.includes("Para el agente/MCP antes de reemplazar. Se guardará antes una copia pre-import de tu base actual."));
+});
+
+test("ajustes invokes the seven backup commands and dialog/app APIs", () => {
+  for (const cmd of [
+    "export_backup", "import_preview", "merge_import", "replace_import",
+    "get_backup_settings", "save_backup_settings", "maybe_run_due_backup",
+  ]) {
+    assert.ok(html.includes(`"${cmd}"`), `missing invoke "${cmd}"`);
+  }
+  assert.ok(html.includes("window.__TAURI__.dialog.save"));
+  assert.ok(html.includes("window.__TAURI__.dialog.open"));
+  assert.ok(html.includes("window.__TAURI__.app.getVersion"));
+  // Settings/preview serde field names are snake_case verbatim.
+  for (const field of ["enabled", "destination", "interval_days", "last_success"]) {
+    assert.ok(html.includes(field), `missing settings field ${field}`);
+  }
+  for (const field of ["transactions", "tx_min_date", "tx_max_date", "budget_months", "budget_items", "equivalences", "portfolio_items"]) {
+    assert.ok(html.includes(field), `missing BackupInfo field ${field}`);
+  }
+  const block = html.slice(html.indexOf("panel-ajustes"), html.indexOf("</main>"));
+  assert.ok(!block.includes(".innerHTML"), "ajustes panel must not paint data as HTML");
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");
