@@ -139,8 +139,10 @@ por semana/día.
 
 ## Accessibility & Inclusion
 
-- Contraste AA en tema claro y oscuro (tokens del mockup) y modo oscuro
-  automático siguiendo al sistema, sin interruptor ni persistencia.
+- Contraste AA en tema claro y oscuro; modo oscuro automático siguiendo
+  al sistema por defecto, con forzado claro/oscuro, densidad y escala de
+  texto guardados en el backend (`ui-settings.json` vía core, decisión
+  del autor 2026-12-10; nada en el webview).
 - Sin necesidades de accesibilidad específicas declaradas por el autor más
   allá de esto; foco visible y blancos táctiles correctos quedan como
   exigencia de las revisiones UI (pendiente cerrar finding de foco claro).

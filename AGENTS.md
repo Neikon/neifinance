@@ -143,8 +143,11 @@ App Tauri ───────┘        misma lógica, mismas reglas
    herramienta (`isError` + mensaje legible), nunca panic ni error de protocolo.
 7. **UI segura y sin rastro web.** Datos de usuario solo vía `textContent`
    (prohibido `innerHTML` con datos). Sin `localStorage`, sin cookies, sin
-   analytics, sin CDNs. Tema oscuro automático solo por
-   `@media (prefers-color-scheme: dark)` (CSS, sin JS ni persistencia).
+   analytics, sin CDNs. Tema por defecto el del sistema
+   (`@media (prefers-color-scheme: dark)`); la preferencia claro/oscuro,
+   la densidad, la escala de texto y la pestaña restaurada se guardan en
+   el backend (`ui-settings.json` junto a la DB, vía core), nunca en el
+   webview (sin storage web).
 8. **Flatpak con permisos mínimos**: wayland, fallback-x11, dri, ipc. Nada de
    `filesystem=home` ni `share=network` sin justificar. No añadir remotes ni
    publicar nada sin que el autor lo pida expresamente.
@@ -186,7 +189,8 @@ API pública de core (consumir tal cual, no renombrar):
 `add_transaction(&Connection, &NewTx, source) -> AddOutcome::{Inserted,Duplicate}`,
 `list_transactions(&Connection, limit)`, `summary(&Connection)`,
 `validate_new_tx(&NewTx)`, `validate_non_empty`, `validate_concept_name`,
-`validate_deleted_tx`, `validate_assign_unassigned`, `list_transaction_months`, `validate_budget_month/section/amount(...)`,
+`validate_deleted_tx`, `validate_assign_unassigned`, `list_transaction_months`,
+`load/save_ui_settings[_from/to]`, `validate_ui_settings` (tipos `UiSettings`), `validate_budget_month/section/amount(...)`,
 `budget_view(&Connection, month)`, `current_month(&Connection)`,
 `set_salary`, `upsert_budget_item`, `delete_budget_item`,
 `apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
