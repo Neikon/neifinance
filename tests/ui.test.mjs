@@ -157,6 +157,10 @@ test("presupuesto dense rows: pencil edit, ratio tooltip, movements detail witho
   assert.ok(html.includes("ensureDetail"), "lazy detail builder missing");
   assert.ok(html.includes('id="salary-pencil"') && html.includes('id="salary-ratio"'),
     "salary row must reuse the ratio + pencil pattern");
+  assert.ok(html.includes('id="income-ratio"') && html.includes('id="income-fill"'),
+    "income card must reuse the bucket header pattern");
+  assert.ok(html.indexOf('id="monthnav"') === -1 && html.indexOf('class="monthnav"') < html.indexOf('id="income-ratio"'),
+    "month controls must live in the headline card, before the income card");
 });
 
 test("formatCents formats cents as es-ES euros text", () => {

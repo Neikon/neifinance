@@ -193,6 +193,15 @@ try {
     getComputedStyle(document.getElementById("salary-edit")).display !== "none");
   check("hover en el sueldo revela su input",
     await page.locator("#salary-input").isVisible());
+  check("tarjeta de ingresos con ratio total estilo bucket",
+    ((await page.locator("#income-ratio").textContent()).replace(/\s+/g, " ")).includes("0,00 € / 0,00 €"));
+  check("controles del mes en la tarjeta del titular",
+    await page.evaluate(() => {
+      const label = document.getElementById("month-label");
+      return !!label && label.closest(".panel") === document.querySelector("#panel-presupuesto .panel");
+    }));
+  check("botón Convertir a plan con tooltip explicativo",
+    ((await page.locator("#apply-actuals").getAttribute("data-tip")) || "").includes("totales reales de este mes"));
 
   // 1) Tab switch + populated rendering (amounts and percentages, no NaN).
   await page.click('[data-tab="inversiones"]');
