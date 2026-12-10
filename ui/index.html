@@ -13,7 +13,7 @@
     --track: #e7ece5; --selection: #bfe3d2; --focus-ring: #0d7a4d;
     --nav-selected: #e3efe6; --neutral-bg: #e9ede7;
     --accent-hover: #0a6540; --ok-bg: #dcefe2; --err-bg: #f6ddd5;
-    --chart-1: #0d7a4d; --chart-2: #a9c9b5; --chart-3: #4da077; --chart-4: #b3a284; --chart-5: #7fb294; --chart-6: #68796e;
+    --chart-1: #0d7a4d; --chart-2: #74a98c; --chart-3: #4da077; --chart-4: #b3a284; --chart-5: #7fb294; --chart-6: #68796e;
     --fg: var(--ink); --border: var(--line);
   }
   @media (prefers-color-scheme: dark) {
@@ -39,19 +39,30 @@
   .num { font-variant-numeric: tabular-nums; }
   header { background: var(--surface); border-bottom: 1px solid var(--line); }
   .bar { max-width: 1600px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-  .logo { font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; }
+  .logo { font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; margin: 0; }
   .logo span { color: var(--accent); }
   .local { font-size: .82rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
   nav { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
   nav button { background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; color: var(--muted); font-weight: 600; min-height: 36px; }
   nav button[aria-selected="true"] { background: var(--nav-selected); color: var(--ink); border-color: var(--line); }
+  @media (max-width: 1180px) { nav button { padding: 8px 10px; font-size: .92rem; } }
+  @media (max-width: 900px) { .local { display: none; } .bar { gap: 10px; padding: 8px 12px; } nav button { padding: 8px 9px; } }
   .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; min-height: 36px; }
   .primary:hover { background: var(--accent-hover); }
   .ghost { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-weight: 600; min-height: 36px; }
   .ghost:hover { background: var(--track); }
-  .add-concept { display: block; margin-left: auto; padding-inline: 12px; font-size: 1.05rem; line-height: 1; }
+  .add-concept { display: block; margin-left: auto; padding-inline: 12px; font-size: .95rem; line-height: 1.2; }
   .del { background: none; border: 0; color: var(--expense); font-weight: 700; padding: 6px 10px; min-height: 36px; min-width: 36px; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:visited { color: var(--accent); }
+  #backup-notice { color: var(--expense); font-weight: 600; }
+  #copia-auto-ruta { overflow-wrap: anywhere; }
+  .preview-table { display: grid; grid-template-columns: minmax(8rem, 1.4fr) 1fr 1fr 1fr; gap: 6px 12px; font-size: .9rem; font-variant-numeric: tabular-nums; margin-top: 10px; }
+  .preview-table .hd { font-weight: 650; color: var(--muted); }
+  .preview-table .num { text-align: right; }
+  .preview-table .diff-pos { color: var(--income); font-weight: 650; }
+  .preview-table .diff-neg { color: var(--expense); font-weight: 650; }
   main { max-width: 1600px; margin: 0 auto; padding: 12px 20px 28px; display: grid; gap: 12px; }
   section[hidden] { display: none; }
   section { display: grid; gap: 12px; }
@@ -87,7 +98,7 @@
   .fill.hot { background: var(--expense); }
   .tag { font-size: .78rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); }
   .buckets { display: grid; gap: 12px; grid-template-columns: 1fr; }
-  @media (min-width: 1500px) { .buckets { grid-template-columns: repeat(3, minmax(0, 1fr)); } .buckets .cmovs { display: none; } }
+  @media (min-width: 1280px) { .buckets { grid-template-columns: repeat(3, minmax(0, 1fr)); } .buckets .cmovs { display: none; } }
   .buckets .crow .right { gap: 8px; }
   .bucket-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .bucket-head h2 { margin: 0; }
@@ -101,30 +112,31 @@
   .concept-row { border-top: 1px solid var(--line); padding-top: 8px; }
   .crow { display: flex; align-items: center; gap: 8px; font-size: .95rem; }
   .crow .right { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: none; }
-  .chev { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; flex: none; cursor: pointer; min-width: 24px; min-height: 24px; align-items: center; justify-content: center; }
+  .chev { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; flex: none; cursor: pointer; min-width: 36px; min-height: 36px; align-items: center; justify-content: center; }
   .chev svg { transition: transform 120ms; }
   .concept-row.open .chev svg { transform: rotate(90deg); }
-  .chev-spacer { width: 20px; flex: none; }
+  .chev-spacer { width: 36px; flex: none; }
   .ratio { position: relative; display: inline-block; padding: 3px 0; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; border-radius: 8px; }
   .ratio .sep { color: var(--muted); }
   .ratio .real.ok { color: var(--income); font-weight: 650; }
   .ratio .real.bad { color: var(--expense); font-weight: 650; }
   .ratio .real.mut { color: var(--muted); font-weight: 650; }
   .ratio::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); right: -8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; white-space: nowrap; z-index: 6; opacity: 0; pointer-events: none; transition: opacity 100ms; }
-  .ratio:hover::after, .ratio:focus-visible::after { opacity: 1; }
+  .ratio:hover::after, .ratio:focus-within::after { opacity: 1; }
   .has-tip { position: relative; }
   .has-tip::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); right: -8px; width: max-content; max-width: 260px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; font-weight: 400; text-align: left; white-space: normal; opacity: 0; pointer-events: none; transition: opacity 100ms; z-index: 6; }
   .has-tip:hover::after, .has-tip:focus-visible::after { opacity: 1; }
   .ratio:has(.planwrap:hover)::after, .ratio:has(.planwrap:focus-within)::after { opacity: 0; }
-  .planwrap { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; border-radius: 8px; }
+  .planwrap { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; border-radius: 8px; }
   @media (max-width: 560px) { .crow { flex-wrap: wrap; } .crow .right { margin-left: 0; } .cmovs { display: none; } }
   @media (prefers-reduced-motion: reduce) { button, .chev svg, .donut-seg, .ratio::after, .donut-tip { transition: none; } }
-  .pencil-btn { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; border-radius: 8px; cursor: pointer; flex: none; }
+  .pencil-btn { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border-radius: 8px; cursor: pointer; flex: none; opacity: .55; }
   .pencil-btn:hover { color: var(--ink); }
+  .planwrap:hover .pencil-btn, .planwrap:focus-within .pencil-btn { opacity: 1; }
   .plan-edit { display: none; align-items: center; gap: 3px; }
   .plan-edit input { width: 6.5rem; text-align: right; }
-  .planwrap:hover .plan, .planwrap:hover .pencil-btn,
-  .planwrap.editing .plan, .planwrap.editing .pencil-btn,
+  .planwrap:hover .plan,
+  .planwrap.editing .plan,
   .planwrap:focus-within .plan { display: none; }
   .planwrap:hover .plan-edit, .planwrap.editing .plan-edit, .planwrap:focus-within .plan-edit { display: inline-flex; }
   .cmovs { color: var(--muted); font-size: .82rem; white-space: nowrap; }
@@ -149,8 +161,7 @@
   input.cname { flex: 1; min-width: 8rem; }
   #salary-input { font-weight: 700; }
   input[aria-invalid="true"] { border-color: var(--expense); }
-  button[type="submit"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); min-height: 36px; }
-  button[type="submit"]:hover { background: var(--accent-hover); }
+  button[type="submit"] { min-height: 36px; }
   ul { padding-left: 1.25rem; }
   #message-bar { position: sticky; top: 0; z-index: 20; background: var(--surface); max-width: 1600px; margin: 8px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center; }
   /* No message and no undo/dismiss: the bar takes no space at all. */
@@ -169,14 +180,13 @@
   .inline-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
   #bulk-bar[hidden] { display: none; }
   .row-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  #portfolio-add-investments button[type="submit"] { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
   #panel-inversiones input::placeholder { color: var(--muted); opacity: 1; }
   #panel-inversiones form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-top: 12px; }
   #panel-inversiones form label { grid-column: 1 / -1; display: grid; grid-template-columns: 6.5rem 1fr auto; align-items: center; gap: 8px; margin-top: 0; }
   #panel-inversiones form label.amt-row, .portfolio-edit label.amt-row { grid-template-columns: 6.5rem 7.5rem auto; }
   #panel-inversiones form button[type="submit"] { grid-column: 2; justify-self: end; }
   #panel-inversiones form .field-error { grid-column: 1 / -1; }
-  .portfolio-confirm .del-confirm { color: var(--expense); border-color: var(--expense); background: var(--surface); }
+  .confirm-panel .del-confirm { color: var(--expense); border-color: var(--expense); background: var(--surface); }
   .portfolio-edit { display: grid; gap: 8px; margin-top: 4px; }
   .portfolio-edit label { display: grid; grid-template-columns: 6.5rem 1fr auto; align-items: center; gap: 8px; margin-top: 0; }
   .edit-input { max-width: 100%; }
@@ -192,7 +202,7 @@
   .donut-box svg { width: 100%; height: 100%; display: block; }
   .donut-seg { cursor: pointer; transition: transform 120ms; transform-box: view-box; transform-origin: center; }
   .donut-seg:hover, .donut-seg.hot, .donut-seg:focus-visible { transform: scale(1.045); }
-  .donut-seg:focus-visible { outline: none; }
+  .donut-seg:focus-visible { outline: none; stroke: var(--focus-ring); stroke-width: 2.5; }
   .donut-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
   .donut-center .v { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
   .donut-center .k { color: var(--muted); font-size: .78rem; }
@@ -212,16 +222,18 @@
 </style>
 </head>
 <body>
+<h1 class="sr-only">NeiFinance</h1>
 <header>
   <div class="bar">
     <div class="logo">Nei<span>Finance</span></div>
     <span class="local">Datos en tu equipo · sin cuenta</span>
-    <nav role="tablist" aria-label="Vistas" id="tablist">
+    <nav role="tablist" aria-label="Vistas" id="tablist" aria-describedby="tabs-hint">
       <button role="tab" id="tab-presupuesto" data-tab="presupuesto" aria-selected="true" aria-controls="panel-presupuesto" tabindex="0">Presupuesto</button>
       <button role="tab" id="tab-inversiones" data-tab="inversiones" aria-selected="false" aria-controls="panel-inversiones" tabindex="-1">Inversiones</button>
       <button role="tab" id="tab-equivalencias" data-tab="equivalencias" aria-selected="false" aria-controls="panel-equivalencias" tabindex="-1">Equivalencias</button>
       <button role="tab" id="tab-movimientos" data-tab="movimientos" aria-selected="false" aria-controls="panel-movimientos" tabindex="-1">Movimientos</button>
       <button role="tab" id="tab-ajustes" data-tab="ajustes" aria-selected="false" aria-controls="panel-ajustes" tabindex="-1">Ajustes</button>
+      <span id="tabs-hint" class="sr-only">Alt+1 a Alt+5 cambian de pestaña; las flechas también, con una pestaña seleccionada.</span>
     </nav>
   </div>
 </header>
@@ -245,6 +257,7 @@
           <button class="ghost" id="apply-cancel-btn" type="button">Cancelar</button>
         </div>
       </div>
+      <p class="sub" id="headline-caption">Saldo del mes, antes de ahorrar</p>
       <div class="balance num" id="headline-balance" style="margin-top:10px">0,00 €</div>
       <p class="sub num" id="headline-sub"></p>
       <button class="ghost" id="headline-salary-cta" type="button" hidden>Escribir sueldo</button>
@@ -252,6 +265,8 @@
       <details class="help">
         <summary>Cómo funciona</summary>
         <p class="note">El plan es tu foto de este mes (sueldo y conceptos con importe previsto). Lo real viene de tus movimientos. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos 50/30/20 se calculan sobre los ingresos planificados. El saldo grande es el saldo antes de ahorrar, contando TODO lo real del mes; lo sin asignar se muestra aparte, nunca escondido en la cifra.</p>
+        <p class="note" id="objectives-note">Objetivos: 50% necesidades · 30% caprichos · 20% ahorro, sobre tus ingresos planificados</p>
+        <p class="note">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. Pasa el ratón por encima para ver la diferencia, y despliega un concepto para ver sus movimientos.</p>
       </details>
     </div>
 
@@ -260,14 +275,14 @@
         <h2>Ingresos</h2>
         <span class="obj num">Planificado <span id="planned-income">0,00 €</span></span>
         <div class="bucket-stats">
-          <span class="ratio" id="income-ratio" role="img" tabindex="0" aria-label="Ingresos: sin datos todavía"><span class="real mut">0,00 €</span><span class="sep"> / </span><span class="plan">0,00 €</span></span>
+          <span class="ratio" id="income-ratio"><span class="real mut">0,00 €</span><span class="sep"> / </span><span class="plan">0,00 €</span></span>
         </div>
         <div class="track"><div class="fill" id="income-fill" style="width:0%"></div></div>
       </div>
       <div class="rows" style="margin-top:12px">
         <div class="rowline">
           <span class="k">Sueldo (plan)</span>
-          <span class="ratio" id="salary-ratio" role="img" tabindex="0" aria-label="Sueldo: sin datos todavía">
+          <span class="ratio" id="salary-ratio">
             <span class="real mut">0,00 €</span><span class="sep"> / </span>
             <span class="planwrap">
               <span class="plan">0,00 €</span>
@@ -278,14 +293,10 @@
         </div>
         <div id="income-extras"></div>
       </div>
-      <button class="ghost add-concept" id="add-income-extra" style="margin-top:12px" aria-label="+ concepto" title="+ concepto">+</button>
+      <button class="ghost add-concept" id="add-income-extra" style="margin-top:12px" aria-label="+ concepto" title="+ concepto">+ concepto</button>
     </div>
 
-    <div>
-      <p class="note" id="objectives-note">Objetivos: 50% necesidades · 30% caprichos · 20% ahorro, sobre tus ingresos planificados</p>
-      <p class="note" style="margin-top:8px">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. Pasa el ratón por encima para ver la diferencia, y despliega un concepto para ver sus movimientos.</p>
-      <div class="buckets" id="buckets" style="margin-top:12px"></div>
-    </div>
+    <div class="buckets" id="buckets"></div>
 
     <div class="panel">
       <h2>Sin asignar</h2>
@@ -303,11 +314,12 @@
           </select>
         </span>
         <button class="ghost" id="bulk-apply" type="button">Asignar seleccionados</button>
+        <span class="note" id="bulk-hint" hidden></span>
       </div>
       <p class="note">Asignar mueve los movimientos de este mes a un concepto, crea el concepto en el plan si falta y guarda la equivalencia para la próxima vez.</p>
       <div id="unassigned"><p class="note">Nada sin asignar.</p></div>
     </div>
-    <p class="note">Enter añade · Esc cancela · ←/→ cambian de pestaña</p>
+    <p class="note">Enter añade · Esc cancela · Alt+1…5 cambian de pestaña · ←/→ con una pestaña seleccionada</p>
   </section>
 
   <section id="panel-inversiones" role="tabpanel" aria-labelledby="tab-inversiones" hidden>
@@ -335,7 +347,7 @@
         <label>Concepto<input id="pf-concept-savings" type="text" placeholder="Ej.: MSCI World" list="pf-concepts-list" aria-describedby="pf-error-savings" required></label>
         <label class="amt-row">Importe (€)<input id="pf-amount-savings" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-describedby="pf-error-savings" required><span>€</span></label>
         <span class="field-error" id="pf-error-savings" hidden></span>
-        <button class="primary" type="submit">Añadir</button>
+        <button class="ghost" type="submit">Añadir</button>
       </form>
     </div>
 
@@ -353,7 +365,7 @@
         <label>Concepto<input id="pf-concept-investments" type="text" placeholder="Ej.: MSCI World" list="pf-concepts-list" aria-describedby="pf-error-investments" required></label>
         <label class="amt-row">Importe (€)<input id="pf-amount-investments" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-describedby="pf-error-investments" required><span>€</span></label>
         <span class="field-error" id="pf-error-investments" hidden></span>
-        <button class="primary" type="submit">Añadir</button>
+        <button class="ghost" type="submit">Añadir</button>
       </form>
     </div>
     <datalist id="pf-entities-list"></datalist>
@@ -383,7 +395,7 @@
             <option value="income_extra">Ingreso extra</option>
           </select>
         </label>
-        <button class="primary" type="submit">Añadir</button>
+        <button class="ghost" type="submit">Añadir</button>
       </form>
       <datalist id="eq-pattern-list"></datalist>
       <datalist id="eq-concept-list"></datalist>
@@ -407,7 +419,7 @@
         <label>Categoría del extracto <input id="category" type="text" required list="category-list"></label>
         <span class="field-error" id="add-error" hidden></span>
         <label>Nota <input id="note" type="text"></label>
-        <button class="primary" type="submit">Añadir</button>
+        <button class="ghost" type="submit">Añadir</button>
         <button type="button" id="refresh" class="ghost">Actualizar</button>
       </form>
       <datalist id="category-list"></datalist>
@@ -436,7 +448,7 @@
     <div class="panel">
       <h2>Acerca de</h2>
       <p>NeiFinance — versión <span id="about-version">—</span>. Tus datos viven en una base de datos SQLite en tu equipo; sin cuenta y sin nube.</p>
-      <p class="note"><a href="https://github.com/Neikon/neifinance" target="_blank" rel="noopener">Repositorio en GitHub</a> · <a href="https://github.com/Neikon/neifinance/releases" target="_blank" rel="noopener">Descargas (releases)</a></p>
+      <p class="note"><a href="https://github.com/Neikon/neifinance" target="_blank" rel="noopener">Repositorio en GitHub</a> · <a href="https://github.com/Neikon/neifinance/releases" target="_blank" rel="noopener">Descargas en GitHub</a></p>
     </div>
 
     <div class="panel">
@@ -446,23 +458,36 @@
         <button class="ghost" id="exportar" type="button">Exportar copia…</button>
         <button class="ghost" id="importar" type="button">Importar copia…</button>
       </div>
+      <details class="help">
+        <summary>Cómo funciona la copia de seguridad</summary>
+        <p class="note">Exportar guarda una copia completa de tu base de datos (movimientos, presupuesto, equivalencias y cartera) en el fichero que elijas. Importar abre una copia y te enseña su contenido antes de tocar nada: «Fusionar» añade lo que falta sin borrar ni pisar lo que ya tienes (lo repetido no se duplica); «Reemplazar todo» sustituye tu base actual por la copia — antes guarda una copia de seguridad de la actual junto a ella, con un nombre que empieza por «neifinance.db.pre-import», para que puedas recuperarla importando ese fichero. Si el agente (MCP) está escribiendo en tu base, páralo antes de reemplazar.</p>
+      </details>
       <div id="import-preview" class="confirm-panel" style="border-color:var(--line)" hidden>
-        <h2>Vista previa de la importación</h2>
-        <div id="import-preview-current"></div>
-        <div id="import-preview-incoming"></div>
+        <h2 id="import-preview-title" tabindex="-1">Vista previa de la importación</h2>
+        <p class="note" id="import-file-name"></p>
+        <div id="import-preview-table" class="preview-table"></div>
+        <p class="note" style="margin-top:10px">Fusionar no borra nada: solo añade lo que falta. Reemplazar borra tu base actual; antes se guarda una copia de seguridad de ella (fichero «pre-import») junto a la base. Para el agente/MCP antes de reemplazar.</p>
         <div class="inline-actions">
           <button class="primary" id="importar-fusionar" type="button">Fusionar</button>
           <button class="ghost" id="importar-reemplazar" type="button">Reemplazar todo</button>
           <button class="ghost" id="importar-cancelar" type="button">Cancelar</button>
         </div>
-        <p class="note">Para el agente/MCP antes de reemplazar. Se guardará antes una copia pre-import de tu base actual.</p>
+        <div id="replace-confirm" class="confirm-panel" hidden>
+          <p id="replace-confirm-text" style="margin:0"></p>
+          <div class="inline-actions">
+            <button class="ghost del-confirm" id="replace-confirm-btn" type="button">Sí, reemplazar todo</button>
+            <button class="ghost" id="replace-cancel-btn" type="button">Cancelar</button>
+          </div>
+        </div>
       </div>
+      <p class="sr-only" role="status" id="backup-live"></p>
     </div>
 
     <div class="panel">
       <h2>Copia automática</h2>
-      <p id="backup-notice" class="field-error" hidden></p>
+      <p id="backup-notice" class="note" hidden></p>
       <label><input type="checkbox" id="copia-auto-activada"> Activar copia automática</label>
+      <p class="note" id="copia-auto-hint" hidden>Primero elige una ruta con «Elegir ruta…».</p>
       <p>Ruta de destino: <span id="copia-auto-ruta">Sin ruta elegida</span>
         <button class="ghost" id="copia-auto-elegir" type="button">Elegir ruta…</button></p>
       <label>Días entre copias <input id="copia-auto-dias" class="amt num" type="number" min="1" max="365" step="1" aria-describedby="copia-auto-error"></label>
@@ -493,6 +518,7 @@
   let lastDeleted = null;
   let undoTimer = null;
   let undoTick = null;
+  let undoRemaining = 0;
   let undoText = "";
   function setMessage(kind, text) {
     messageEl.className = kind ? "is-" + kind : "";
@@ -516,9 +542,12 @@
     setMessage("error", String(e));
   }
   let okTimer = null;
-  function showOk(text) {
+  function showOk(text, opts) {
     setMessage("ok", text);
     if (okTimer) clearTimeout(okTimer);
+    // Sticky messages (e.g. an export path) stay until dismissed with ×:
+    // losing the destination path to a 6 s timer would strand the user.
+    if (opts && opts.sticky) return;
     const shown = text;
     okTimer = setTimeout(() => {
       if (messageEl.textContent === shown) setMessage("", "");
@@ -528,30 +557,49 @@
     setMessage("neutral", text);
   }
   function showDeleted(text, payload) {
+    const hadPending = !!lastDeleted;
     clearUndo();
     lastDeleted = payload;
-    undoText = text;
-    let remaining = 10;
+    undoText = hadPending ? text + " · El «Deshacer» anterior se ha sustituido" : text;
+    undoRemaining = 10;
     // Countdown lives in the undo button's own label: intervening messages
     // in #message must not kill it (undo survival semantics unchanged).
-    setMessage("ok", text);
-    undoBtn.textContent = "Deshacer (" + remaining + " s)";
+    setMessage("ok", undoText);
+    undoBtn.textContent = "Deshacer (" + undoRemaining + " s)";
     undoBtn.hidden = false;
+    startUndoCountdown();
+  }
+  function startUndoCountdown() {
+    if (undoTick) clearInterval(undoTick);
+    if (undoTimer) clearTimeout(undoTimer);
     undoTick = setInterval(() => {
-      remaining -= 1;
-      if (remaining <= 0) {
+      undoRemaining -= 1;
+      if (undoRemaining <= 0) {
         clearUndo();
         if (messageEl.textContent === undoText) setMessage("", "");
         return;
       }
-      if (lastDeleted) undoBtn.textContent = "Deshacer (" + remaining + " s)";
+      if (lastDeleted) undoBtn.textContent = "Deshacer (" + undoRemaining + " s)";
     }, 1000);
     undoTimer = setTimeout(() => {
       clearUndo();
       if (messageEl.textContent === undoText) setMessage("", "");
-    }, 10000);
+    }, undoRemaining * 1000);
+  }
+  function pauseUndoCountdown() {
+    if (undoTick) { clearInterval(undoTick); undoTick = null; }
+    if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
   }
   messageDismissBtn.addEventListener("click", clearMessage);
+  const messageBarEl = document.getElementById("message-bar");
+  messageBarEl.addEventListener("mouseenter", pauseUndoCountdown);
+  messageBarEl.addEventListener("mouseleave", () => { if (lastDeleted && !undoTick) startUndoCountdown(); });
+  messageBarEl.addEventListener("focusin", pauseUndoCountdown);
+  messageBarEl.addEventListener("focusout", (e) => {
+    if (!e.relatedTarget || !messageBarEl.contains(e.relatedTarget)) {
+      if (lastDeleted && !undoTick) startUndoCountdown();
+    }
+  });
   undoBtn.addEventListener("click", async () => {
     const payload = lastDeleted;
     if (!payload) return;
@@ -672,11 +720,14 @@
     amtIn.value = centsToText(tx.amount_cents);
     amtIn.setAttribute("aria-label", "Importe en euros");
     const errSpan = h("span", "field-error"); errSpan.hidden = true;
+    const errTr = document.createElement("tr");
+    const errTd = h("td", null); errTd.colSpan = 6; errTd.appendChild(errSpan);
+    errTr.appendChild(errTd);
+    tr.after(errTr);
     tdDate.replaceChildren(dateIn);
     tdCat.replaceChildren(catIn);
     tdNote.replaceChildren(noteIn);
     tdAmt.replaceChildren(kindSel, document.createTextNode(" "), amtIn, document.createTextNode(" €"));
-    tdSrc.replaceChildren(errSpan);
     const save = h("button", "primary", "Guardar"); save.type = "button";
     const cancel = h("button", "ghost", "Cancelar"); cancel.type = "button";
     cancel.addEventListener("click", () => renderMovements());
@@ -699,13 +750,14 @@
         showOk("Guardado");
       } catch (e) {
         const msg = String(e);
-        errSpan.textContent = "No se pudo guardar: " + msg;
+        const shown = plainError(e);
+        errSpan.textContent = "No se pudo guardar: " + shown;
         errSpan.hidden = false;
         const bad = /amount/i.test(msg) ? amtIn : /date/i.test(msg) ? dateIn
           : /category/i.test(msg) ? catIn : /kind/i.test(msg) ? kindSel : amtIn;
         bad.setAttribute("aria-invalid", "true");
         bad.focus();
-        showError("No se pudo guardar: " + msg);
+        showError("No se pudo guardar: " + shown);
       }
     });
     tdAct.replaceChildren(save, cancel);
@@ -744,6 +796,25 @@
       tr.append(tdDate, tdCat, tdNote, tdAmt, tdSrc, tdAct);
       listEl.appendChild(tr);
     }
+    if (!visible.length) {
+      const tr = document.createElement("tr");
+      const td = h("td", null, movTxs.length
+        ? "Sin movimientos con este filtro."
+        : "Todavía no hay movimientos: añade el primero con el formulario de arriba.");
+      td.colSpan = 6;
+      tr.appendChild(td);
+      if (movTxs.length && (movMonth || q)) {
+        const clearBtn = h("button", "ghost", "Quitar filtros"); clearBtn.type = "button";
+        clearBtn.addEventListener("click", () => {
+          monthFilterEl.value = ""; movMonth = "";
+          searchEl.value = ""; movSearch = "";
+          renderMovements();
+        });
+        td.appendChild(document.createTextNode(" "));
+        td.appendChild(clearBtn);
+      }
+      listEl.appendChild(tr);
+    }
     const noteEl = document.getElementById("movements-note");
     const parts = [];
     if (movTxs.length >= movLimit) parts.push("Mostrando los " + movLimit + " más recientes");
@@ -778,7 +849,8 @@
     const allOpt = h("option", null, "Todos"); allOpt.value = "";
     monthFilterEl.appendChild(allOpt);
     for (const m of months) {
-      const o = h("option", null, m); o.value = m;
+      const label = (MONTH_NAMES[Number(m.slice(5, 7)) - 1] || m.slice(5, 7)) + " " + m.slice(0, 4);
+      const o = h("option", null, label); o.value = m;
       monthFilterEl.appendChild(o);
     }
     monthFilterEl.value = months.includes(prev) ? prev : "";
@@ -845,13 +917,14 @@
       }
     } catch (e) {
       const msg = String(e);
-      addErrorEl.textContent = "No se pudo guardar: " + msg;
+      const shown = plainError(e);
+      addErrorEl.textContent = "No se pudo guardar: " + shown;
       addErrorEl.hidden = false;
       const bad = /amount/i.test(msg) ? addFieldEls.amount : /date/i.test(msg) ? addFieldEls.date
         : /category/i.test(msg) ? addFieldEls.category : /kind/i.test(msg) ? addFieldEls.kind : addFieldEls.amount;
       bad.setAttribute("aria-invalid", "true");
       bad.focus();
-      showError("No se pudo guardar: " + msg);
+      showError("No se pudo guardar: " + shown);
     }
   });
 
@@ -902,7 +975,7 @@
       showOk("Guardado");
     } catch (e) {
       if (inputEl) { inputEl.setAttribute("aria-invalid", "true"); inputEl.focus(); }
-      showError("No se pudo guardar: " + String(e));
+      showError("No se pudo guardar: " + plainError(e));
     }
   }
   async function removeBudgetItem(item) {
@@ -962,10 +1035,7 @@
     }
     if (plannedCents === 0) tip = "Sin planificado todavía";
     const span = h("span", "ratio");
-    span.tabIndex = 0;
-    span.setAttribute("role", "img");
     span.setAttribute("data-tip", tip);
-    span.setAttribute("aria-label", tip + ": " + realText + " de " + formatCents(plannedCents));
     const real = h("span", "real " + cls, realText);
     const sep = h("span", "sep", " / ");
     let plan;
@@ -975,7 +1045,11 @@
     } else {
       plan = h("span", "plan", formatCents(plannedCents));
     }
-    span.append(real, sep, plan);
+    // Text alternative lives in a visually-hidden span: the container holds
+    // a real button/input when editable, so it must never be role="img".
+    const alt = h("span", "sr-only",
+      tip + ": " + realText + " de " + formatCents(plannedCents));
+    span.append(real, sep, plan, alt);
     return span;
   }
 
@@ -1112,7 +1186,7 @@
     amountInput.value = "";
     amountInput.setAttribute("aria-label", "Importe del concepto");
     amountInput.addEventListener("input", () => amountInput.removeAttribute("aria-invalid"));
-    const add = h("button", "primary", "Añadir");
+    const add = h("button", "ghost", "Añadir");
     add.type = "button";
     const submit = () => saveBudgetItem(section, nameInput.value, amountInput.value, amountInput);
     add.addEventListener("click", submit);
@@ -1183,6 +1257,7 @@
     const headlineEl = document.getElementById("headline-balance");
     const subEl = document.getElementById("headline-sub");
     const ctaEl = document.getElementById("headline-salary-cta");
+    document.getElementById("headline-caption").hidden = isGuidance;
     if (isGuidance) {
       headlineEl.textContent = "Pon tu sueldo para activar los objetivos 50/30/20";
       headlineEl.className = "balance num guidance";
@@ -1251,7 +1326,7 @@
         list.appendChild(itemRow(item));
       }
       card.appendChild(list);
-      const addBtn = h("button", "ghost add-concept", "+");
+      const addBtn = h("button", "ghost add-concept", "+ concepto");
       addBtn.setAttribute("aria-label", "+ concepto");
       addBtn.title = "+ concepto";
       addBtn.type = "button";
@@ -1275,6 +1350,7 @@
       const checkbox = h("input");
       checkbox.type = "checkbox";
       checkbox.setAttribute("aria-label", "Seleccionar «" + group.category + "» para asignar en lote");
+      checkbox.addEventListener("change", () => syncBulkHint());
       const label = h("span", "concept-name");
       label.appendChild(checkbox);
       label.appendChild(document.createTextNode(" " + group.category + " "));
@@ -1466,20 +1542,38 @@
     return null;
   }
 
+  function syncBulkHint() {
+    const hint = document.getElementById("bulk-hint");
+    const dest = resolveBulkDest();
+    if (!dest) { hint.hidden = true; hint.textContent = ""; return; }
+    const skippedNames = assignGroups
+      .filter((g) => g.checkbox.checked && !g.coherent.includes(dest.section))
+      .map((g) => "«" + g.group.category + "»");
+    hint.textContent = skippedNames.length
+      ? "Se omitirán por tipo (ingreso/gasto): " + skippedNames.join(", ")
+      : "";
+    hint.hidden = !skippedNames.length;
+  }
+
   document.getElementById("bulk-picker").addEventListener("change", (e) => {
     document.getElementById("bulk-new-wrap").hidden = e.target.value !== "__new__";
+    syncBulkHint();
   });
+  document.getElementById("bulk-new-name").addEventListener("input", syncBulkHint);
+  document.getElementById("bulk-new-section").addEventListener("change", syncBulkHint);
   document.getElementById("bulk-select-all").addEventListener("change", (e) => {
     for (const g of assignGroups) g.checkbox.checked = e.target.checked;
+    syncBulkHint();
   });
   document.getElementById("bulk-apply").addEventListener("click", async () => {
     const dest = resolveBulkDest();
     if (!dest) { showError("Elige un destino para la asignación en lote"); return; }
     const checked = assignGroups.filter((g) => g.checkbox.checked);
     if (!checked.length) { showError("Selecciona al menos un grupo sin asignar"); return; }
-    let groups = 0, movs = 0, skipped = 0;
+    let groups = 0, movs = 0;
+    const skippedNames = [];
     for (const g of checked) {
-      if (!g.coherent.includes(dest.section)) { skipped += 1; continue; }
+      if (!g.coherent.includes(dest.section)) { skippedNames.push("«" + g.group.category + "»"); continue; }
       try {
         const r = await invoke("assign_unassigned", {
           month: budgetMonth,
@@ -1498,7 +1592,7 @@
     budgetDirty = false;
     await refreshBudget(true).catch(() => {});
     let txt = "Asignados " + groups + " grupos (" + movs + " movimientos) a «" + dest.conceptName + "»";
-    if (skipped > 0) txt += " · omitidos " + skipped + " por tipo (ingreso/gasto)";
+    if (skippedNames.length) txt += " · omitidos por tipo (ingreso/gasto): " + skippedNames.join(", ");
     showOk(txt);
   });
 
@@ -1594,7 +1688,7 @@
     } catch (e) {
       salaryInputEl.setAttribute("aria-invalid", "true");
       salaryInputEl.focus();
-      showError("No se pudo guardar: " + String(e));
+      showError("No se pudo guardar: " + plainError(e));
     }
   });
 
@@ -1621,6 +1715,7 @@
     applyBtnEl.classList.remove("ghost");
     applyBtnEl.classList.add("primary");
     applyBtnEl.disabled = false;
+    applyBtnEl.focus();
   }
   function openApplyConfirm() {
     const view = currentBudgetView;
@@ -1633,15 +1728,18 @@
     if (changing.length === 0 && !salaryClause) {
       text = "El plan de este mes ya coincide con los totales reales: no cambiará nada.";
     } else {
+      const lines = changing.map((i) =>
+        "«" + i.name + "» " + formatCents(i.planned_cents) + " → " + formatCents(i.real_cents));
       text = "Se sobrescribirán " + salaryClause + changing.length +
-        " conceptos de este mes con los totales reales.";
+        " conceptos de este mes con los totales reales: " + lines.join("; ") +
+        ". Podrás deshacerlo durante 10 s.";
     }
     document.getElementById("apply-confirm-text").textContent = text;
     applyConfirmEl.hidden = false;
     applyBtnEl.classList.remove("primary");
     applyBtnEl.classList.add("ghost");
     applyBtnEl.disabled = true;
-    document.getElementById("apply-confirm-btn").focus();
+    document.getElementById("apply-cancel-btn").focus();
   }
   document.getElementById("apply-actuals").addEventListener("click", openApplyConfirm);
   document.getElementById("apply-cancel-btn").addEventListener("click", hideApplyConfirm);
@@ -1734,16 +1832,15 @@
       });
       label.appendChild(document.createTextNode(" · " + (SECTION_LABELS[g.section] || g.section)));
       row.appendChild(label);
-      const warn = g.rows.length > 1
-        ? h("span", "note", "Borrará " + g.rows.length + " destinos")
-        : null;
-      if (warn) row.appendChild(warn);
-      const del = h("button", "del", "×");
+      // One delete affordance per scope: each destination has its own ×
+      // above; the whole pattern+section group gets a single labelled
+      // button, and only when it actually holds several destinations.
+      if (g.rows.length > 1) {
+      const del = h("button", "ghost", "Borrar todo (" + g.rows.length + ")");
       del.type = "button";
       del.setAttribute("aria-label",
         "Borrar equivalencia " + g.pattern + " (" + (SECTION_LABELS[g.section] || g.section) + ")" +
-        (g.rows.length > 1 ? ", borrará " + g.rows.length + " destinos" : ""));
-      del.title = g.rows.length > 1 ? "Borrará " + g.rows.length + " destinos" : "";
+        ", borrará " + g.rows.length + " destinos");
       del.addEventListener("click", async () => {
         try {
           const payload = {
@@ -1759,6 +1856,7 @@
         }
       });
       row.appendChild(del);
+      }
       listEl2.appendChild(row);
     }
   }
@@ -1890,11 +1988,10 @@
         focusPortfolioRow({ entity: entity.trim(), concept: concept.trim(), section });
       } catch (e) {
         const msg = String(e);
-        errSpan.textContent = "No se pudo guardar: " + msg;
+        errSpan.textContent = "No se pudo guardar: " + plainError(e);
         errSpan.hidden = false;
         const bad = /section|bloque/i.test(msg) ? sectionSel : /entity|entidad/i.test(msg) ? entityIn
           : /concept/i.test(msg) ? conceptIn : /amount|importe|inválido|invalid/i.test(msg) ? amtIn : amtIn;
-        if (bad === amtIn) errSpan.textContent += " — usa formato 1.234,56";
         bad.setAttribute("aria-invalid", "true");
         bad.focus();
       }
@@ -2047,7 +2144,34 @@
       centerK.textContent = "del bloque";
       tip.classList.remove("on");
     }
-    const GAP = slices.length > 1 ? 0.035 : 0;
+    // A single 100% sector has identical arc endpoints and collapses to
+    // nothing; render it as a full stroked circle instead.
+    if (slices.length === 1) {
+      const seg = slices[0];
+      seg.mid = 0;
+      seg.pct = portfolioPct(seg.cents, total);
+      const circ = document.createElementNS(NS, "circle");
+      circ.setAttribute("cx", "84");
+      circ.setAttribute("cy", "84");
+      circ.setAttribute("r", "66");
+      circ.setAttribute("fill", "none");
+      circ.setAttribute("stroke", DONUT_COLORS[seg.color]);
+      circ.setAttribute("stroke-width", "28");
+      circ.setAttribute("class", "donut-seg");
+      circ.setAttribute("tabindex", "0");
+      const titleEl = document.createElementNS(NS, "title");
+      titleEl.textContent = seg.name + " · " + formatCents(seg.cents) + " · " + seg.pct + " del bloque";
+      circ.appendChild(titleEl);
+      circ.addEventListener("mouseenter", () => show(seg, circ));
+      circ.addEventListener("mouseleave", hide);
+      circ.addEventListener("focus", () => show(seg, circ));
+      circ.addEventListener("blur", hide);
+      svg.appendChild(circ);
+      pathEls.push(circ);
+      box.append(svg, center);
+      return;
+    }
+    const GAP = 0.035;
     let ang = -Math.PI / 2;
     for (const seg of slices) {
       const span = (seg.cents / total) * Math.PI * 2;
@@ -2158,11 +2282,10 @@
         entityEl.focus();
       } catch (e) {
         const msg = String(e);
-        errEl.textContent = "No se pudo guardar: " + msg;
+        errEl.textContent = "No se pudo guardar: " + plainError(e);
         errEl.hidden = false;
         const bad = /section|bloque/i.test(msg) ? amountEl : /entity|entidad/i.test(msg) ? entityEl
           : /concept/i.test(msg) ? conceptEl : /amount|importe|inválido|invalid/i.test(msg) ? amountEl : amountEl;
-        if (bad === amountEl) errEl.textContent += " — usa formato 1.234,56";
         bad.setAttribute("aria-invalid", "true");
         bad.focus();
       }
@@ -2186,13 +2309,48 @@
   const fusionarBtn = document.getElementById("importar-fusionar");
   const reemplazarBtn = document.getElementById("importar-reemplazar");
   let importPath = null;
+  let importOpener = null;
+  let copiaAutoDirty = false;
   let backupSettings = { enabled: false, destination: null, interval_days: 7, last_success: null };
+  const backupLiveEl = document.getElementById("backup-live");
+  const autoHintEl = document.getElementById("copia-auto-hint");
+  const replaceConfirmEl = document.getElementById("replace-confirm");
+  const replaceConfirmBtn = document.getElementById("replace-confirm-btn");
+  const replaceCancelBtn = document.getElementById("replace-cancel-btn");
+
+  function basenameOf(path) {
+    const parts = String(path).split(/[\\/]/).filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : String(path);
+  }
+  function formatDateLong(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    if (!m) return String(iso || "");
+    const mon = MONTH_SHORT[Number(m[2]) - 1] || "";
+    return Number(m[3]) + " " + mon + " " + m[1];
+  }
+  function formatTimestampEs(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || ""));
+    if (!m) return formatDateLong(iso);
+    return formatDateLong(iso) + ", " + m[4] + ":" + m[5];
+  }
+  // Backend errors arrive in English; the known ones become plain Spanish,
+  // the rest pass through untouched (never hide a real failure).
+  function plainError(e) {
+    const msg = String(e);
+    if (/amount/i.test(msg)) return "Importe no válido: usa formato 1.234,56 (p. ej. 12,50).";
+    if (/date|fecha/i.test(msg)) return "Fecha no válida.";
+    if (/category|categor/i.test(msg)) return "La categoría no puede estar vacía.";
+    return msg;
+  }
+  function announceBackup(text) {
+    backupLiveEl.textContent = text;
+  }
 
   async function loadAboutVersion() {
     try {
       aboutVersionEl.textContent = await window.__TAURI__.app.getVersion();
     } catch {
-      aboutVersionEl.textContent = "—";
+      aboutVersionEl.textContent = "no disponible";
     }
   }
 
@@ -2207,10 +2365,20 @@
     try {
       const outcome = await invoke("maybe_run_due_backup");
       const failed = outcome && typeof outcome === "object" ? outcome.Failed : null;
-      if (failed) showBackupNotice("La copia automática ha fallado: " + failed);
+      if (failed) {
+        showError("La copia automática ha fallado: " + failed);
+        announceBackup("La copia automática ha fallado: " + failed);
+      } else if (outcome === "Done") {
+        showNeutral("Se ha guardado la copia automática de seguridad.");
+      }
     } catch (e) {
-      showBackupNotice("No se pudo comprobar la copia automática: " + String(e));
+      showError("No se pudo comprobar la copia automática: " + plainError(e));
     }
+  }
+
+  function syncAutoForm() {
+    autoDiasEl.disabled = !autoOnEl.checked;
+    autoHintEl.hidden = !(autoOnEl.checked && !backupSettings.destination);
   }
 
   function paintBackupSettings(s) {
@@ -2220,114 +2388,186 @@
       interval_days: s.interval_days ?? 7,
       last_success: s.last_success ?? null,
     };
+    copiaAutoDirty = false;
     autoOnEl.checked = backupSettings.enabled;
     autoRutaEl.textContent = backupSettings.destination || "Sin ruta elegida";
     autoDiasEl.value = String(backupSettings.interval_days);
-    autoUltimaEl.textContent = "Última copia: " + (backupSettings.last_success || "nunca");
+    autoUltimaEl.textContent = "Última copia: " + (backupSettings.last_success ? formatTimestampEs(backupSettings.last_success) : "nunca");
+    syncAutoForm();
   }
 
   async function refreshBackupSettings() {
+    // Never repaint over edits the user has not saved yet (a chosen ruta or
+    // toggled days live only here until Guardar persists them).
+    if (copiaAutoDirty) return;
     try {
       paintBackupSettings(await invoke("get_backup_settings"));
     } catch (e) {
-      showBackupNotice("No se pudieron leer los ajustes de copia: " + String(e));
+      showBackupNotice("No se pudieron leer los ajustes de copia: " + plainError(e));
     }
   }
 
   document.getElementById("exportar").addEventListener("click", async () => {
     if (exportBtn.disabled) return;
+    const exportLabel = exportBtn.textContent;
     exportBtn.disabled = true;
+    exportBtn.textContent = "Exportando…";
+    announceBackup("Exportando la copia…");
     try {
       const dest = await window.__TAURI__.dialog.save({ defaultPath: "neifinance.db", filters: FILE_FILTERS });
       if (!dest) return;
       await invoke("export_backup", { dest });
       refreshBackupSettings();
-      showOk("Copia exportada a " + dest);
+      showOk("Copia exportada a " + dest, { sticky: true });
+      announceBackup("Copia exportada a " + dest);
     } catch (e) {
-      showError("No se pudo exportar la copia: " + String(e));
+      showError("No se pudo exportar la copia: " + plainError(e));
     } finally {
       exportBtn.disabled = false;
+      exportBtn.textContent = exportLabel;
     }
   });
 
-  function paintCounts(el, title, info) {
-    el.replaceChildren(h("div", "ghead", title));
-    const range = info.tx_min_date && info.tx_max_date
-      ? " (" + info.tx_min_date + " – " + info.tx_max_date + ")" : "";
+  function paintPreviewTable(current, incoming) {
+    const el = document.getElementById("import-preview-table");
+    el.replaceChildren();
+    const head = ["", "Actual", "Copia", "Diferencia"];
+    head.forEach((t, i) => el.appendChild(h("span", i === 0 ? "hd" : "hd num", t)));
+    const range = incoming.tx_min_date && incoming.tx_max_date
+      ? " (" + formatDateLong(incoming.tx_min_date) + " – " + formatDateLong(incoming.tx_max_date) + ")" : "";
     const rows = [
-      ["Movimientos", String(info.transactions) + range],
-      ["Salarios (meses)", String(info.budget_months)],
-      ["Conceptos del presupuesto", String(info.budget_items)],
-      ["Equivalencias", String(info.equivalences)],
-      ["Partidas de la cartera", String(info.portfolio_items)],
+      ["Movimientos", current.transactions, incoming.transactions, range],
+      ["Salarios (meses)", current.budget_months, incoming.budget_months, ""],
+      ["Conceptos del presupuesto", current.budget_items, incoming.budget_items, ""],
+      ["Equivalencias", current.equivalences, incoming.equivalences, ""],
+      ["Partidas de la cartera", current.portfolio_items, incoming.portfolio_items, ""],
     ];
-    for (const [label, value] of rows) {
-      const row = h("div", "mov");
-      row.append(h("span", null, label), h("span", "amt num", value));
-      el.appendChild(row);
+    for (const [label, cur, inc, suffix] of rows) {
+      const diff = inc - cur;
+      el.appendChild(h("span", null, label));
+      el.appendChild(h("span", "num", String(cur)));
+      el.appendChild(h("span", "num", String(inc) + suffix));
+      const diffCls = diff > 0 ? "num diff-pos" : diff < 0 ? "num diff-neg" : "num";
+      el.appendChild(h("span", diffCls, diff > 0 ? "+" + diff : diff < 0 ? "−" + Math.abs(diff) : "0"));
     }
   }
 
-  document.getElementById("importar").addEventListener("click", async () => {
+  let lastPreview = null;
+  function cancelImport() {
+    importPath = null;
+    lastPreview = null;
+    replaceConfirmEl.hidden = true;
+    importPreviewEl.hidden = true;
+    announceBackup("");
+    if (importOpener) importOpener.focus();
+  }
+
+  const importarBtn = document.getElementById("importar");
+  importarBtn.addEventListener("click", async () => {
     try {
       const path = await window.__TAURI__.dialog.open({ multiple: false, filters: FILE_FILTERS });
       if (!path) return;
       const preview = await invoke("import_preview", { path });
       importPath = path;
-      paintCounts(document.getElementById("import-preview-current"), "Base de datos actual", preview.current);
-      paintCounts(document.getElementById("import-preview-incoming"), "Copia a importar", preview.incoming);
+      importOpener = importarBtn;
+      lastPreview = preview;
+      document.getElementById("import-file-name").textContent = "Copia elegida: «" + basenameOf(path) + "»";
+      paintPreviewTable(preview.current, preview.incoming);
+      replaceConfirmEl.hidden = true;
       importPreviewEl.hidden = false;
+      document.getElementById("import-preview-title").focus();
     } catch (e) {
-      showError("No se pudo abrir la copia: " + String(e));
+      showError("No se pudo abrir la copia: " + plainError(e));
     }
   });
 
-  document.getElementById("importar-cancelar").addEventListener("click", () => {
-    importPath = null;
-    importPreviewEl.hidden = true;
-  });
+  document.getElementById("importar-cancelar").addEventListener("click", cancelImport);
 
   async function afterImportOk(text) {
     importPath = null;
+    lastPreview = null;
+    replaceConfirmEl.hidden = true;
     importPreviewEl.hidden = true;
     lastSignature = null;
     lastBudgetSig = null;
     lastEqSig = null;
     lastPortfolioSig = null;
-    await refresh(true).catch(() => {});
-    await refreshBudget(true).catch(() => {});
-    await refreshPortfolio(true).catch(() => {});
-    await refreshEquivalences().catch(() => {});
-    showOk(text);
+    let refreshFailed = false;
+    await refresh(true).catch(() => { refreshFailed = true; });
+    await refreshBudget(true).catch(() => { refreshFailed = true; });
+    await refreshPortfolio(true).catch(() => { refreshFailed = true; });
+    await refreshEquivalences().catch(() => { refreshFailed = true; });
+    if (refreshFailed) {
+      showError("Importado, pero la pantalla no se pudo actualizar: cambia de pestaña y vuelve.");
+    } else {
+      showOk(text, { sticky: true });
+    }
+    if (importOpener) importOpener.focus();
+  }
+
+  function setImportBusy(busy, label) {
+    fusionarBtn.disabled = busy;
+    reemplazarBtn.disabled = busy;
+    replaceConfirmBtn.disabled = busy;
+    replaceCancelBtn.disabled = busy;
+    if (label) fusionarBtn.textContent = label;
   }
 
   document.getElementById("importar-fusionar").addEventListener("click", async () => {
     if (!importPath || fusionarBtn.disabled) return;
-    fusionarBtn.disabled = true;
-    reemplazarBtn.disabled = true;
+    const fusionarLabel = fusionarBtn.textContent;
+    setImportBusy(true, "Fusionando…");
+    announceBackup("Fusionando la copia en tu base de datos…");
     try {
       const report = await invoke("merge_import", { path: importPath });
       await afterImportOk("Importado: fusionada la copia (" + report.transactions_inserted + " movimientos nuevos)");
     } catch (e) {
-      showError("No se pudo fusionar la copia: " + String(e));
+      showError("No se pudo fusionar la copia: " + plainError(e));
     } finally {
-      fusionarBtn.disabled = false;
-      reemplazarBtn.disabled = false;
+      setImportBusy(false, fusionarLabel);
     }
   });
 
-  document.getElementById("importar-reemplazar").addEventListener("click", async () => {
-    if (!importPath || reemplazarBtn.disabled) return;
-    fusionarBtn.disabled = true;
-    reemplazarBtn.disabled = true;
+  reemplazarBtn.addEventListener("click", () => {
+    if (!importPath || reemplazarBtn.disabled || !lastPreview) return;
+    const cur = lastPreview.current, inc = lastPreview.incoming;
+    document.getElementById("replace-confirm-text").textContent =
+      "Vas a reemplazar tu base actual (" + cur.transactions + " movimientos) por la copia elegida (" +
+      inc.transactions + " movimientos). Antes se guarda una copia de seguridad de la actual junto a ella " +
+      "(nombre «neifinance.db.pre-import-…»); podrás recuperarla importando ese fichero. Esta acción no se puede deshacer.";
+    replaceConfirmEl.hidden = false;
+    replaceCancelBtn.focus();
+  });
+
+  replaceCancelBtn.addEventListener("click", () => {
+    replaceConfirmEl.hidden = true;
+    reemplazarBtn.focus();
+  });
+
+  replaceConfirmBtn.addEventListener("click", async () => {
+    if (!importPath || replaceConfirmBtn.disabled) return;
+    const confirmLabel = replaceConfirmBtn.textContent;
+    setImportBusy(true);
+    replaceConfirmBtn.textContent = "Reemplazando…";
+    announceBackup("Reemplazando tu base de datos: primero se guarda la copia de seguridad de la actual…");
     try {
       await invoke("replace_import", { path: importPath });
-      await afterImportOk("Importado: base de datos reemplazada por la copia");
+      await afterImportOk("Importado: base de datos reemplazada por la copia. Tu base anterior quedó guardada junto a ella como «pre-import».");
     } catch (e) {
-      showError("No se pudo reemplazar la base de datos: " + String(e));
+      showError("No se pudo reemplazar la base de datos: " + plainError(e));
     } finally {
-      fusionarBtn.disabled = false;
-      reemplazarBtn.disabled = false;
+      setImportBusy(false, "Fusionar");
+      replaceConfirmBtn.textContent = confirmLabel;
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || importPreviewEl.hidden) return;
+    if (!replaceConfirmEl.hidden) {
+      replaceConfirmEl.hidden = true;
+      reemplazarBtn.focus();
+    } else {
+      cancelImport();
     }
   });
 
@@ -2336,11 +2576,16 @@
       const dest = await window.__TAURI__.dialog.save({ defaultPath: "neifinance.db", filters: FILE_FILTERS });
       if (!dest) return;
       backupSettings.destination = dest;
+      copiaAutoDirty = true;
       autoRutaEl.textContent = dest;
+      syncAutoForm();
     } catch (e) {
-      showError("No se pudo elegir la ruta: " + String(e));
+      showError("No se pudo elegir la ruta: " + plainError(e));
     }
   });
+
+  autoOnEl.addEventListener("change", () => { copiaAutoDirty = true; syncAutoForm(); });
+  autoDiasEl.addEventListener("input", () => { copiaAutoDirty = true; });
 
   function showAutoError(text) {
     autoErrorEl.textContent = text;
@@ -2372,8 +2617,7 @@
       paintBackupSettings(await invoke("save_backup_settings", { settings }));
       showOk("Copia automática guardada");
     } catch (e) {
-      showAutoError("No se pudo guardar: " + String(e));
-      showError("No se pudo guardar: " + String(e));
+      showAutoError("No se pudo guardar: " + plainError(e));
     }
   });
 
@@ -2405,6 +2649,13 @@
   for (const btn of tabButtons) {
     btn.addEventListener("click", () => showTab(btn.dataset.tab));
   }
+  document.addEventListener("keydown", (e) => {
+    if (!e.altKey || !/^[1-5]$/.test(e.key)) return;
+    const t = e.target;
+    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    e.preventDefault();
+    showTab(tabButtons[Number(e.key) - 1].dataset.tab, true);
+  });
   document.getElementById("tablist").addEventListener("keydown", (e) => {
     const idx = tabButtons.findIndex((b) => b.dataset.tab === activeTab);
     let next = null;

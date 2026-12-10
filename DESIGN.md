@@ -163,7 +163,7 @@ El sistema es deliberadamente mínimo: una fuente del sistema, dos temas (claro 
 - Papel y tinta: fondos verdosos casi blancos en claro, verdes-tinta en oscuro; un solo acento verde.
 - Cifras protagonistas: numerales tabulares, formato es-ES (1.500,00 €) en todas partes.
 - Tarjetas planas con borde fino y radio generoso (14px); sin sombras en el CSS actual (ver Elevation).
-- Densidad de herramienta de escritorio: contenedor de 1080px máximo, filas compactas, todo escaneable sin scroll horizontal.
+- Densidad de herramienta de escritorio: contenedor de 1600px máximo, filas compactas, todo escaneable sin scroll horizontal.
 - Texto siempre en español, directo, sin jerga bancaria ni marketing.
 
 ## Colors
@@ -222,7 +222,7 @@ Un verde y un terracota hacen todo el trabajo semántico; el resto es papel, tin
 
 ## Layout
 
-Contenedor centrado de máximo 1080px con 20px laterales; la cabecera es una barra de superficie a todo ancho con el wordmark a la izquierda y la navegación a la derecha. El contenido es una pila vertical con hueco de 20px entre secciones y 24px (`xl`) entre paneles dentro de cada sección. Presupuesto usa una rejilla de tres tarjetas (Necesidades/Caprichos/Ahorro) que colapsa a una columna bajo 820px — único breakpoint del sistema. La ventana de escritorio por defecto es 800×600 (Tauri), así que el diseño debe respirar a ese ancho: tarjetas estrechas pero legibles, filas con wrap permitido. Ritmo de espaciado: 8px base (filas), 16–20px entre bloques, 24px entre paneles de una sección, 20px de padding en tarjetas.
+Contenedor centrado de máximo 1600px con 20px laterales; la cabecera es una barra de superficie a todo ancho con el wordmark a la izquierda y la navegación a la derecha (a una fila también a 800px: navegación compacta bajo 1180px y píldora «Datos en tu equipo» oculta bajo 900px). El contenido es una pila vertical con hueco de 12px entre paneles. Presupuesto pone el titular junto al plan desde 961px y las tres tarjetas de objetivos (Necesidades/Caprichos/Ahorro) en tres columnas desde 1280px (a menos anchura partirían los nombres de concepto), una columna bajo eso. La ventana de escritorio por defecto es 800×600 (Tauri), así que el diseño debe respirar a ese ancho: tarjetas estrechas pero legibles, filas con wrap permitido. Ritmo de espaciado: 8px base (filas), 12px entre bloques y paneles, 14px vertical / 16px horizontal de padding en tarjetas.
 
 ## Elevation & Depth
 
@@ -241,10 +241,10 @@ Radio generoso y constante: 14px en tarjetas, 10px en botones y navegación, 8px
 ### Buttons
 
 - **Shape:** radio medio (10px), sin sombra, texto heredado con peso 600–700.
-- **Primary:** fondo salvia, texto blanco (tinta oscura en modo oscuro), padding 10px 18px. Es el botón «Convertir datos reales en plan» y el submit del formulario de movimientos. Debe ser escaso: una sola acción primaria visible por pantalla.
+- **Primary:** fondo salvia, texto blanco (tinta oscura en modo oscuro), padding 10px 18px. Es el verbo principal de cada pantalla: «Convertir a plan» (Presupuesto), «Fusionar» y «Guardar copia automática» (Ajustes), «Guardar» en las ediciones inline. Los submits de alta («Añadir») son ghost. Debe ser escaso: una sola acción primaria visible por pantalla.
 - **Hover / Focus:** el primario oscurece al pasar el ratón (`{components.button-primary-hover}`, salvia más oscuro en claro y más vivo en oscuro); el fantasma se tiñe con la vía. El foco visible es un anillo exterior de 3px en `{colors.focus-ring}` (oscuro) / `{colors.focus-ring-light}` (claro) con 2px de desplazamiento, en todo elemento interactivo.
 - **Ghost:** superficie con borde de línea, para navegación de mes (+ concepto) y acciones secundarias.
-- **Delete (×):** sin fondo ni borde, glifo en terracota, peso 700, padding 6px 10px y altura mínima de 32px como objetivo táctil accesible.
+- **Delete (×):** sin fondo ni borde, glifo en terracota, peso 700, padding 6px 10px y altura mínima de 36px como objetivo táctil accesible.
 
 ### Chips
 
@@ -257,7 +257,7 @@ Radio generoso y constante: 14px en tarjetas, 10px en botones y navegación, 8px
 - **Background:** superficie sobre papel en ambos temas.
 - **Shadow Strategy:** ninguna (plano por tono/borde; ver Elevation).
 - **Border:** 1px sólido en color de línea.
-- **Internal Padding:** 20px.
+- **Internal Padding:** 14px vertical / 16px horizontal.
 
 ### Progress Bars (componente firma)
 

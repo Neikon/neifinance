@@ -174,8 +174,11 @@ try {
   const ocioRatio = page.locator(".concept-row", { hasText: "Ocio" }).locator(".ratio");
   check("ratio Real/Planificado de Ocio",
     ((await ocioRatio.textContent()).replace(/\s+/g, " ")).includes("65,90 € / 150,00 €"));
-  check("el planificado no se duplica en la fila",
-    ((await page.locator(".concept-row", { hasText: "Ocio" }).innerText()).match(/150,00 €/g) || []).length === 1);
+  const ocioRow = page.locator(".concept-row", { hasText: "Ocio" });
+  const ocioAlt = (await ocioRow.locator(".sr-only").first().textContent()) || "";
+  const ocioVisibleText = (await ocioRow.innerText()).split(ocioAlt).join("");
+  check("el planificado no se duplica en la fila (fuera del texto alternativo sr-only)",
+    (ocioVisibleText.match(/150,00 €/g) || []).length === 1);
   check("el lápiz va a la derecha del planificado dentro del ratio",
     await page.locator(".concept-row", { hasText: "Ocio" }).locator(".ratio .planwrap .pencil-btn").isVisible());
   check("tooltip de diferencia en el ratio",
@@ -355,9 +358,10 @@ try {
   await adj.waitForSelector("#import-preview:not([hidden])");
   const previewText = await adj.locator("#import-preview").innerText();
   check("vista previa muestra conteos de la copia y rango de fechas",
-    previewText.includes("2025-06-15") && previewText.includes("2026-11-20") && /\b10\b/.test(previewText));
-  check("vista previa muestra conteos actuales",
-    (await adj.locator("#import-preview-current").innerText()).includes("2026-12-01"));
+    previewText.includes("15 jun 2025") && previewText.includes("20 nov 2026") && /\b10\b/.test(previewText));
+  check("vista previa nombra la copia elegida y compara actual/copia",
+    previewText.includes("copia.db") &&
+    (await adj.locator("#import-preview-table").innerText()).includes("Actual"));
   // Cancelar: cero invokes de escritura.
   await adj.click("#importar-cancelar");
   await adj.waitForFunction(() => document.getElementById("import-preview")?.hidden);
@@ -380,8 +384,13 @@ try {
   const warnText = await adj.locator("#import-preview").innerText();
   check("reemplazar avisa «Para el agente/MCP» y la copia pre-import",
     warnText.includes("Para el agente/MCP antes de reemplazar") &&
-    warnText.includes("copia pre-import"));
+    warnText.includes("pre-import"));
   await adj.click("#importar-reemplazar");
+  await adj.waitForSelector("#replace-confirm:not([hidden])");
+  const confirmText = await adj.locator("#replace-confirm").innerText();
+  check("reemplazar pide confirmación con los totales antes de llamar",
+    confirmText.includes("reemplazar tu base actual"));
+  await adj.click("#replace-confirm-btn");
   await adj.waitForFunction(() =>
     window.__invokeCalls.some((c) => c.cmd === "replace_import"));
   list = await calls();
@@ -389,6 +398,7 @@ try {
     list.filter((c) => c.cmd === "replace_import").length === 1 &&
     list.find((c) => c.cmd === "replace_import").args.path === "/tmp/copia.db");
   // Copia automática: 0 días muestra error y no invoca save con ese valor.
+  await adj.check("#copia-auto-activada");
   await adj.fill("#copia-auto-dias", "0");
   await adj.click("#copia-auto-guardar");
   await adj.waitForFunction(() => {

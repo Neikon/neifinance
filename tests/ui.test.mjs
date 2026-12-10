@@ -53,12 +53,12 @@ test("round-2 fix ids: bulk bar, headline cta, apply confirm, filters, help", ()
   for (const cmd of ["update_transaction", "delete_transaction", "restore_transaction"]) {
     assert.ok(html.includes(`"${cmd}"`), `missing invoke "${cmd}"`);
   }
-  // Help expanders in all four panels; panels carry no tabindex stops.
-  assert.equal((html.match(/<details class="help">/g) || []).length, 4);
+  // Help expanders in all five panels; panels carry no tabindex stops.
+  assert.equal((html.match(/<details class="help">/g) || []).length, 5);
   assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-presupuesto" tabindex'));
   assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-equivalencias" tabindex'));
   assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-movimientos" tabindex'));
-  assert.ok(!html.includes("<h1>"));
+  assert.ok(html.includes('<h1 class="sr-only">NeiFinance</h1>'), "document carries a single sr-only h1");
   // Bridge headline vocabulary.
   assert.ok(html.includes("Ahorrado ") && html.includes("sin asignar este mes"));
 });
@@ -152,7 +152,8 @@ test("presupuesto dense rows: pencil edit, ratio tooltip, movements detail witho
   assert.ok(html.includes('"Sin planificado todavía"'), "zero-plan tooltip text missing");
   assert.ok(html.includes('"pencil-btn"'), "pencil must be a real button, not a role on the wrapper");
   assert.ok(!html.includes('planwrap.setAttribute("role"'), "planwrap must carry no role (it only groups button + input)");
-  assert.ok(html.includes('setAttribute("role", "img")'), "ratio needs img role");
+  assert.ok(!html.includes('span.setAttribute("role", "img")'), "ratio must not wrap controls in role=img");
+  assert.ok(html.includes('"sr-only"'), "ratio needs a visually-hidden text alternative");
   assert.ok(html.includes("prefers-reduced-motion"), "reduced-motion block missing");
   assert.ok(html.includes("ensureDetail"), "lazy detail builder missing");
   assert.ok(html.includes('id="salary-pencil"') && html.includes('id="salary-ratio"'),
@@ -173,11 +174,18 @@ test("ajustes tab after movimientos with about, backup and auto-backup ids", () 
     "exportar",
     "importar",
     "import-preview",
-    "import-preview-current",
-    "import-preview-incoming",
+    "import-preview-title",
+    "import-preview-table",
+    "import-file-name",
+    "replace-confirm",
+    "replace-confirm-text",
+    "replace-confirm-btn",
+    "replace-cancel-btn",
+    "backup-live",
     "importar-fusionar",
     "importar-reemplazar",
     "importar-cancelar",
+    "copia-auto-hint",
     "copia-auto-activada",
     "copia-auto-ruta",
     "copia-auto-elegir",
@@ -192,7 +200,8 @@ test("ajustes tab after movimientos with about, backup and auto-backup ids", () 
   assert.ok(html.includes('href="https://github.com/Neikon/neifinance"'));
   assert.ok(html.includes('href="https://github.com/Neikon/neifinance/releases"'));
   assert.ok(html.includes('target="_blank" rel="noopener"'));
-  assert.ok(html.includes("Para el agente/MCP antes de reemplazar. Se guardará antes una copia pre-import de tu base actual."));
+  assert.ok(html.includes("Para el agente/MCP antes de reemplazar."));
+  assert.ok(html.includes("copia de seguridad de ella (fichero «pre-import»)"));
 });
 
 test("ajustes invokes the seven backup commands and dialog/app APIs", () => {
@@ -218,12 +227,11 @@ test("ajustes invokes the seven backup commands and dialog/app APIs", () => {
 
 test("ajustes disables export/import buttons while their invoke is in flight", () => {
   assert.ok(html.includes("exportBtn.disabled = true"), "export must disable its button");
-  assert.ok(html.includes("fusionarBtn.disabled = true"), "import must disable Fusionar");
-  assert.ok(html.includes("reemplazarBtn.disabled = true"), "import must disable Reemplazar");
+  assert.ok(html.includes("function setImportBusy(busy"), "import actions share one busy guard");
+  assert.ok(html.includes("setImportBusy(true"), "import must disable Fusionar/Reemplazar while invoking");
+  assert.ok(html.includes("setImportBusy(false"), "import buttons re-enable after invoking");
   assert.ok((html.match(/finally \{/g) || []).length >= 3, "guards must re-enable in finally");
   assert.ok(html.includes("exportBtn.disabled = false"));
-  assert.ok(html.includes("fusionarBtn.disabled = false"));
-  assert.ok(html.includes("reemplazarBtn.disabled = false"));
 });
 
 test("formatCents formats cents as es-ES euros text", () => {
