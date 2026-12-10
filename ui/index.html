@@ -13,8 +13,7 @@
     --track: #e7ece5; --selection: #bfe3d2; --focus-ring: #0d7a4d;
     --nav-selected: #e3efe6; --neutral-bg: #e9ede7;
     --accent-hover: #0a6540; --ok-bg: #dcefe2; --err-bg: #f6ddd5;
-    --chart-1: #0d7a4d; --chart-2: #74a98c; --chart-3: #4da077; --chart-4: #b3a284; --chart-5: #7fb294; --chart-6: #68796e;
-    --fg: var(--ink); --border: var(--line);
+    --chart-1: #0d7a4d; --chart-2: #5b8a6e; --chart-3: #4da077; --chart-4: #8a7455; --chart-5: #679c7c; --chart-6: #68796e;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -42,12 +41,12 @@
   .bar { max-width: 1600px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   .logo { font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; margin: 0; }
   .logo span { color: var(--accent); }
-  .local { font-size: .82rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+  .local { font-size: .82rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; }
   nav { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
   nav button { background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; color: var(--muted); font-weight: 600; min-height: 36px; }
   nav button[aria-selected="true"] { background: var(--nav-selected); color: var(--ink); border-color: var(--line); }
   @media (max-width: 1180px) { nav button { padding: 8px 10px; font-size: .92rem; } }
-  @media (max-width: 900px) { .local { display: none; } .bar { gap: 10px; padding: 8px 12px; } nav button { padding: 8px 9px; } }
+  @media (max-width: 900px) { .trust-long { display: none; } .bar { gap: 10px; padding: 8px 12px; } nav button { padding: 8px 9px; } }
   .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; min-height: 36px; }
   .primary:hover { background: var(--accent-hover); }
   .ghost { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-weight: 600; min-height: 36px; }
@@ -74,8 +73,6 @@
     #panel-inversiones { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
     #panel-inversiones > :first-child { grid-column: 1 / -1; }
   }
-  details.help { margin-top: 16px; }
-  details.help summary { padding: 4px 0; cursor: pointer; }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
   h1 { font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -.02em; }
   h2 { font-size: 1.05rem; margin: 0 0 8px; }
@@ -83,7 +80,6 @@
   .note { font-size: .88rem; color: var(--muted); margin: 4px 0 0; }
   .rows { display: grid; gap: 6px; }
   .rowline { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 6px; font-size: .95rem; flex-wrap: wrap; }
-  .concept-row { display: block; }
   .concept-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .concept-figs { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 4px; font-variant-numeric: tabular-nums; }
   .buckets input.amt { width: 6.5rem; }
@@ -110,7 +106,7 @@
   .concepts .concept-row.open { grid-column: 1 / -1; }
   .concepts.single { grid-template-columns: minmax(min(430px, 100%), 430px); }
   .concepts .add-row { grid-column: 1 / -1; }
-  .concept-row { border-top: 1px solid var(--line); padding-top: 8px; }
+  .concept-row { display:block; border-top: 1px solid var(--line); padding-top: 8px; }
   .crow { display: flex; align-items: center; gap: 8px; font-size: .95rem; }
   .crow .right { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: none; }
   .chev { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; flex: none; cursor: pointer; min-width: 36px; min-height: 36px; align-items: center; justify-content: center; }
@@ -119,10 +115,14 @@
   .chev-spacer { width: 36px; flex: none; }
   .ratio { position: relative; display: inline-block; padding: 3px 0; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; border-radius: 8px; }
   .ratio .sep { color: var(--muted); }
+  .ratio .diff { font-size: .82rem; margin-left: 7px; white-space: nowrap; }
+  .ratio .diff.ok { color: var(--income); font-weight: 650; }
+  .ratio .diff.bad { color: var(--expense); font-weight: 650; }
+  .ratio .diff.mut { color: var(--muted); }
   .ratio .real.ok { color: var(--income); font-weight: 650; }
   .ratio .real.bad { color: var(--expense); font-weight: 650; }
   .ratio .real.mut { color: var(--muted); font-weight: 650; }
-  .ratio::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); right: -8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; white-space: nowrap; z-index: 6; opacity: 0; pointer-events: none; transition: opacity 100ms; }
+  .ratio::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); right: -8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; white-space: normal; width: max-content; max-width: min(260px, 90vw); text-align: left; z-index: 6; opacity: 0; pointer-events: none; transition: opacity 100ms; }
   .ratio:hover::after, .ratio:focus-within::after { opacity: 1; }
   .has-tip { position: relative; }
   .has-tip::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); right: -8px; width: max-content; max-width: 260px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; font-weight: 400; text-align: left; white-space: normal; opacity: 0; pointer-events: none; transition: opacity 100ms; z-index: 6; }
@@ -130,9 +130,12 @@
 
   .planwrap { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-height: 36px; min-width: 8rem; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; border-radius: 8px; }
   @media (max-width: 560px) { .crow { flex-wrap: wrap; } .crow .right { margin-left: 0; } .cmovs { display: none; } }
-  @media (prefers-reduced-motion: reduce) { button, .chev svg, .donut-seg, .ratio::after, .donut-tip { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { button, .chev svg, .donut-seg, .ratio::after, .has-tip::after, .donut-tip { transition: none; } }
   .pencil-btn { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border-radius: 8px; cursor: pointer; flex: none; }
   .pencil-btn:hover { color: var(--ink); }
+  .pencil-btn::after { content: "Editar"; font-size: .78rem; margin-left: 2px; }
+  .planwrap .plan { border-bottom: 1px dashed var(--muted); padding-bottom: 1px; }
+  .plan-edit::after { content: "Enter guarda · Esc cancela"; font-size: .78rem; color: var(--muted); margin-left: 6px; white-space: nowrap; }
   .plan-edit { display: none; align-items: center; gap: 3px; }
   .plan-edit input { width: 6.5rem; text-align: right; }
   .planwrap:hover .plan,
@@ -147,7 +150,7 @@
   .mov { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
   .mov .amt { color: var(--ink); }
   .monthnav { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  .monthnav .mlabel { font-weight: 700; font-size: 1.15rem; min-width: 11rem; text-align: center; }
+  .monthnav .mlabel { margin: 0; font-weight: 700; font-size: 1.15rem; min-width: 11rem; text-align: center; }
   .monthnav .ghost { min-width: 40px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
   .monthnav .ghost:disabled { opacity: .5; cursor: wait; }
   label { display: block; margin-top: 0.75rem; }
@@ -164,15 +167,15 @@
     background: var(--surface); border: 1px solid var(--line);
     padding: 0.35rem 0.5rem; border-radius: 8px;
   }
-  input.amt { width: 7.5rem; text-align: right; border-color: var(--muted); }
+  input.amt { width: 7.5rem; text-align: right; }
+  input, select { border-color: var(--muted); }
   input.cname { flex: 1; min-width: 8rem; }
   #salary-input { font-weight: 700; }
   input[aria-invalid="true"] { border-color: var(--expense); }
   button[type="submit"] { min-height: 36px; }
   ul { padding-left: 1.25rem; }
-  #message-bar { position: sticky; top: 0; z-index: 20; background: var(--surface); max-width: 1600px; margin: 8px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center; min-height: 48px; }
-  /* Empty bar keeps its height (invisible) so toasts never shift the layout. */
-  #message-bar:has(#message:empty):has(#undo-btn[hidden]):has(#message-dismiss[hidden]) { visibility: hidden; }
+  #message-bar { position: sticky; top: 0; z-index: 20; background: var(--surface); max-width: 1600px; margin: 8px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center;  }
+  #message-bar.is-empty { display: none; }
   #message { margin: 0; font-weight: 600; padding: 6px 12px; border-radius: 10px; flex: 1; }
   #message:empty { padding: 0; }
   #message.is-error { background: var(--err-bg); color: var(--ink); }
@@ -181,7 +184,7 @@
   .field-error { color: var(--expense); font-size: .82rem; font-weight: 600; display: block; margin-top: 4px; }
   .field-error[hidden] { display: none; }
   details.help { margin-top: 6px; }
-  details.help summary { cursor: pointer; font-weight: 600; color: var(--muted); padding: 2px 0; display: flex; align-items: center; }
+  details.help summary { cursor: pointer; font-weight: 600; color: var(--muted); padding: 8px 0; display: flex; align-items: center; }
   .confirm-panel { border: 1px solid var(--expense); border-radius: var(--radius); padding: 16px 20px; margin-top: 16px; background: var(--surface); }
   .confirm-panel[hidden] { display: none; }
   .inline-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
@@ -198,9 +201,7 @@
   .portfolio-edit label { display: grid; grid-template-columns: 6.5rem 1fr auto; align-items: center; gap: 8px; margin-top: 0; }
   .edit-input { max-width: 100%; }
   /* Row actions (Editar/×) centered against the whole row, not just the name line. */
-  #panel-inversiones .concept-row { position: relative; }
   #panel-inversiones .concept-row .row-actions { margin-left: auto; flex-wrap: nowrap; }
-  #panel-inversiones .concept-row { position: static; }
   .portfolio-block { display: flex; gap: 18px; align-items: flex-start; }
   .portfolio-block .rows { flex: 1; min-width: 0; }
   @media (max-width: 560px) { .portfolio-block { flex-direction: column; } .donut-wrap { margin: 0 auto; } }
@@ -209,7 +210,7 @@
   .donut-box svg { width: 100%; height: 100%; display: block; }
   .donut-seg { cursor: pointer; transition: transform 120ms; transform-box: view-box; transform-origin: center; }
   .donut-seg:hover, .donut-seg.hot, .donut-seg:focus-visible { transform: scale(1.045); }
-  .donut-seg:focus-visible { outline: none; stroke: var(--focus-ring); stroke-width: 2.5; }
+  .donut-seg:focus-visible { outline: none; stroke: var(--focus-ring); stroke-width: 4; }
   .donut-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
   .donut-center .v { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
   .donut-center .k { color: var(--muted); font-size: .78rem; }
@@ -226,6 +227,12 @@
   td { padding: 7px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
   td.amt { text-align: right; font-weight: 650; white-space: nowrap; }
   td.date { color: var(--muted); white-space: nowrap; }
+  .table-scroll { overflow-x: auto; }
+  @media (max-width: 900px) {
+    #movements-table th:nth-child(5), #movements-table td:nth-child(5) { display: none; }
+  }
+  input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); vertical-align: -3px; }
+  .rowline label:has(> input[type="checkbox"]) { min-height: 36px; display: inline-flex; align-items: center; }
 </style>
 </head>
 <body>
@@ -233,28 +240,29 @@
 <header>
   <div class="bar">
     <div class="logo">Nei<span>Finance</span></div>
-    <span class="local">Datos en tu equipo · sin cuenta</span>
+    <span class="local"><span class="trust-long">Datos en tu equipo · </span>sin cuenta</span>
     <nav role="tablist" aria-label="Vistas" id="tablist" aria-describedby="tabs-hint">
-      <button role="tab" id="tab-presupuesto" data-tab="presupuesto" aria-selected="true" aria-controls="panel-presupuesto" tabindex="0">Presupuesto</button>
-      <button role="tab" id="tab-inversiones" data-tab="inversiones" aria-selected="false" aria-controls="panel-inversiones" tabindex="-1">Inversiones</button>
-      <button role="tab" id="tab-equivalencias" data-tab="equivalencias" aria-selected="false" aria-controls="panel-equivalencias" tabindex="-1">Equivalencias</button>
-      <button role="tab" id="tab-movimientos" data-tab="movimientos" aria-selected="false" aria-controls="panel-movimientos" tabindex="-1">Movimientos</button>
-      <button role="tab" id="tab-ajustes" data-tab="ajustes" aria-selected="false" aria-controls="panel-ajustes" tabindex="-1">Ajustes</button>
-      <span id="tabs-hint" class="sr-only">Alt+1 a Alt+5 cambian de pestaña, excepto dentro de campos de texto; las flechas también, con una pestaña seleccionada.</span>
+      <button role="tab" id="tab-presupuesto" data-tab="presupuesto" title="Alt+1" aria-selected="true" aria-controls="panel-presupuesto" tabindex="0">Presupuesto</button>
+      <button role="tab" id="tab-inversiones" data-tab="inversiones" title="Alt+2" aria-selected="false" aria-controls="panel-inversiones" tabindex="-1">Inversiones</button>
+      <button role="tab" id="tab-equivalencias" data-tab="equivalencias" title="Alt+3" aria-selected="false" aria-controls="panel-equivalencias" tabindex="-1">Equivalencias</button>
+      <button role="tab" id="tab-movimientos" data-tab="movimientos" title="Alt+4" aria-selected="false" aria-controls="panel-movimientos" tabindex="-1">Movimientos</button>
+      <button role="tab" id="tab-ajustes" data-tab="ajustes" title="Alt+5" aria-selected="false" aria-controls="panel-ajustes" tabindex="-1">Ajustes</button>
+      <span id="tabs-hint" class="sr-only">Alt+1 a Alt+5 cambian de pestaña; las flechas también, con una pestaña seleccionada.</span>
     </nav>
   </div>
 </header>
 
-<div id="message-bar"><p id="message" role="status"></p><button id="undo-btn" class="ghost" type="button" hidden>Deshacer</button><button id="message-dismiss" class="ghost" type="button" aria-label="Cerrar aviso" hidden>×</button></div>
+<div id="message-bar" class="is-empty"><p id="message" role="status"></p><button id="undo-btn" class="ghost" type="button" hidden>Deshacer</button><button id="message-dismiss" class="ghost" type="button" aria-label="Cerrar aviso" hidden>×</button></div>
 
 <main>
   <section id="panel-presupuesto" role="tabpanel" aria-labelledby="tab-presupuesto">
     <div class="panel">
       <div class="monthnav">
         <button class="ghost" id="month-prev" aria-label="Mes anterior">‹</button>
-        <span class="mlabel num" id="month-label"></span>
+        <h2 class="mlabel num" id="month-label" role="status"></h2>
         <button class="ghost" id="month-next" aria-label="Mes siguiente">›</button>
         <button class="ghost" id="month-today" type="button">Hoy</button>
+        <button class="ghost" id="quick-add" type="button" title="Añadir un movimiento en Movimientos">+ Movimiento</button>
         <button class="primary has-tip" id="apply-actuals" style="margin-left:auto" aria-label="Convertir a plan: copia los totales reales de este mes sobre el sueldo y los conceptos del plan. Podrás deshacerlo." data-tip="Copia los totales reales de este mes sobre el sueldo y los conceptos del plan. Podrás deshacerlo.">Convertir a plan</button>
       </div>
       <div class="confirm-panel" id="apply-confirm" hidden>
@@ -273,7 +281,7 @@
         <summary>Cómo funciona</summary>
         <p class="note">El plan es tu foto de este mes (sueldo y conceptos con importe previsto). Lo real viene de tus movimientos. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos 50/30/20 se calculan sobre los ingresos planificados. El saldo grande es el saldo antes de ahorrar, contando TODO lo real del mes; lo sin asignar se muestra aparte, nunca escondido en la cifra.</p>
         <p class="note" id="objectives-note">Objetivos: 50% necesidades · 30% caprichos · 20% ahorro, sobre tus ingresos planificados</p>
-        <p class="note">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. Pasa el ratón por encima para ver la diferencia, y despliega un concepto para ver sus movimientos.</p>
+        <p class="note">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. La diferencia respecto al plan se muestra al final de cada fila (pasa el ratón para verla en frase completa), y puedes desplegar un concepto para ver sus movimientos.</p>
       </details>
     </div>
 
@@ -294,10 +302,11 @@
             <span class="planwrap">
               <span class="plan">0,00 €</span>
               <button type="button" class="pencil-btn" id="salary-pencil" aria-label="Editar sueldo planificado" title="Editar sueldo planificado"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M11.3 2.3l2.4 2.4L6 12.4l-3.2.8.8-3.2z"/></svg></button>
-              <span class="plan-edit" id="salary-edit"><input id="salary-input" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-label="Sueldo planificado"> €</span>
+              <span class="plan-edit" id="salary-edit"><input id="salary-input" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-label="Sueldo planificado" aria-describedby="salary-error"> €</span>
             </span>
           </span>
         </div>
+        <span class="field-error" id="salary-error" hidden></span>
         <div id="income-extras"></div>
       </div>
       <button class="ghost add-concept" id="add-income-extra" style="margin-top:12px" aria-label="+ concepto" title="+ concepto">+ concepto</button>
@@ -326,7 +335,7 @@
       <p class="note">Asignar mueve los movimientos de este mes a un concepto, crea el concepto en el plan si falta y guarda la equivalencia para la próxima vez.</p>
       <div id="unassigned"><p class="note">Nada sin asignar.</p></div>
     </div>
-    <p class="note">Enter añade · Esc cancela · Alt+1…5 cambian de pestaña (fuera de campos de texto) · ←/→ con una pestaña seleccionada</p>
+    <p class="note">Enter añade · Esc cancela · Alt+1…5 cambian de pestaña · ←/→ con una pestaña seleccionada</p>
   </section>
 
   <section id="panel-inversiones" role="tabpanel" aria-labelledby="tab-inversiones" hidden>
@@ -346,7 +355,7 @@
         <div id="portfolio-savings-list" class="rows"></div>
         <div class="donut-wrap" id="donut-savings" hidden>
           <div class="donut-box" id="donut-box-savings"></div>
-          <div class="donut-tip" id="donut-tip-savings" role="tooltip"></div>
+          <div class="donut-tip" id="donut-tip-savings"></div>
         </div>
       </div>
       <form id="portfolio-add-savings">
@@ -364,7 +373,7 @@
         <div id="portfolio-investments-list" class="rows"></div>
         <div class="donut-wrap" id="donut-investments" hidden>
           <div class="donut-box" id="donut-box-investments"></div>
-          <div class="donut-tip" id="donut-tip-investments" role="tooltip"></div>
+          <div class="donut-tip" id="donut-tip-investments"></div>
         </div>
       </div>
       <form id="portfolio-add-investments">
@@ -377,7 +386,7 @@
     </div>
     <datalist id="pf-entities-list"></datalist>
     <datalist id="pf-concepts-list"></datalist>
-    <p class="note">Alt+1…5 cambian de pestaña (fuera de campos de texto) · ←/→ con una pestaña seleccionada</p>
+    <p class="note">Alt+1…5 cambian de pestaña · ←/→ con una pestaña seleccionada</p>
   </section>
 
   <section id="panel-equivalencias" role="tabpanel" aria-labelledby="tab-equivalencias" hidden>
@@ -391,10 +400,11 @@
       <div id="equivalences-list" class="rows"></div>
       <form id="equivalence-form">
         <p class="note">Coincide si el texto del extracto contiene esto (sin distinguir mayúsculas)</p>
-        <label>Texto del extracto <input id="equivalence-pattern" type="text" required list="eq-pattern-list"></label>
-        <label>Concepto del presupuesto <input id="equivalence-concept" type="text" required list="eq-concept-list"></label>
+        <label>Texto del extracto <input id="equivalence-pattern" type="text" required list="eq-pattern-list" placeholder="Ej.: SEGCAIXA" aria-describedby="equivalence-error equivalence-preview"></label>
+        <label>Concepto del presupuesto <input id="equivalence-concept" type="text" required list="eq-concept-list" aria-describedby="equivalence-error"></label>
         <span class="field-error" id="equivalence-dup-warning" hidden></span>
         <span class="field-error" id="equivalence-error" hidden></span>
+        <span class="note" id="equivalence-preview"></span>
         <label>Sección
           <select id="equivalence-section">
             <option value="needs">Necesidades</option>
@@ -407,7 +417,7 @@
       </form>
       <datalist id="eq-pattern-list"></datalist>
       <datalist id="eq-concept-list"></datalist>
-      <p class="note">Alt+1…5 cambian de pestaña (fuera de campos de texto) · ←/→ con una pestaña seleccionada</p>
+      <p class="note">Alt+1…5 cambian de pestaña · ←/→ con una pestaña seleccionada</p>
     </div>
   </section>
 
@@ -417,15 +427,16 @@
       <p id="summary"></p>
       <p class="note">El resumen es global (todos los meses); los filtros de abajo solo afectan a la lista.</p>
       <form id="add-form">
-        <label>Fecha <input id="date" type="date" required></label>
+        <label>Fecha <input id="date" type="date" required aria-describedby="add-error"></label>
         <label>Tipo
-          <select id="kind">
+          <select id="kind" aria-describedby="add-error">
             <option value="expense">Gasto</option>
             <option value="income">Ingreso</option>
           </select>
         </label>
-        <label>Importe (€) <input id="amount" type="text" inputmode="decimal" placeholder="0,00" required></label>
-        <label>Categoría del extracto <input id="category" type="text" required list="category-list"></label>
+        <label>Importe (€) <input id="amount" class="amt num" type="text" inputmode="decimal" placeholder="0,00" required aria-describedby="add-error"></label>
+        <label>Categoría del extracto <input id="category" type="text" required list="category-list" aria-describedby="add-category-hint add-error"></label>
+        <span class="note" id="add-category-hint">Si la categoría aún no tiene equivalencia, quedará en «Sin asignar» en Presupuesto.</span>
         <span class="field-error" id="add-error" hidden></span>
         <label>Nota <input id="note" type="text"></label>
         <button class="ghost" type="submit">Añadir</button>
@@ -441,16 +452,18 @@
         <label style="margin-top:0">Buscar <input id="tx-search" type="search" placeholder="categoría o nota" aria-label="Buscar en categoría o nota"></label>
         <button class="ghost" id="load-more" type="button">Cargar más</button>
       </div>
+      <div class="table-scroll">
       <table id="movements-table">
         <thead><tr><th>Fecha</th><th>Categoría del extracto</th><th>Nota</th><th style="text-align:right">Importe</th><th>Origen</th><th>Acciones</th></tr></thead>
         <tbody id="list"></tbody>
       </table>
+      </div>
       <p class="note" id="movements-note"></p>
       <details class="help">
         <summary>Cómo funciona</summary>
         <p class="note">La lista carga los movimientos más recientes; «Cargar más» amplía la página. Puedes filtrar por mes y buscar por categoría o nota. Cada fila se puede editar o borrar; al borrar, «Deshacer» restaura el movimiento tal cual. El resumen de arriba siempre es global (todos los meses).</p>
       </details>
-      <p class="note">Alt+1…5 cambian de pestaña (fuera de campos de texto) · ←/→ con una pestaña seleccionada</p>
+      <p class="note">Alt+1…5 cambian de pestaña · ←/→ con una pestaña seleccionada</p>
     </div>
   </section>
 
@@ -506,9 +519,10 @@
       <p class="note" id="copia-auto-ultima">Última copia: nunca</p>
       <div class="inline-actions">
         <button class="ghost" id="copia-auto-guardar" type="button">Guardar copia automática</button>
+        <span class="tag" id="copia-auto-dirty" hidden>Sin guardar</span>
       </div>
     </div>
-    <p class="note">Alt+1…5 cambian de pestaña (fuera de campos de texto) · ←/→ con una pestaña seleccionada</p>
+    <p class="note">Alt+1…5 cambian de pestaña · ←/→ con una pestaña seleccionada</p>
   </section>
 </main>
 
@@ -527,7 +541,8 @@
   }
 
   const messageDismissBtn = document.getElementById("message-dismiss");
-  let lastDeleted = null;
+  let undoStack = []; // {text, payload}; last element is the visible undo
+  const topUndo = () => undoStack[undoStack.length - 1] || null;
   let undoTimer = null;
   let undoTick = null;
   let undoRemaining = 0;
@@ -536,19 +551,23 @@
     messageEl.className = kind ? "is-" + kind : "";
     messageEl.textContent = text;
     messageDismissBtn.hidden = !text;
+    messageBarEl.classList.toggle("is-empty", !text && undoBtn.hidden);
   }
-  function clearUndo() {
-    lastDeleted = null;
-    undoBtn.hidden = true;
-    undoBtn.textContent = "Deshacer";
+  function stopUndoTimers() {
     if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
     if (undoTick) { clearInterval(undoTick); undoTick = null; }
+  }
+  function clearUndo() {
+    undoStack = [];
+    undoBtn.hidden = true;
+    undoBtn.textContent = "Deshacer";
+    stopUndoTimers();
   }
   // Feedback helpers never clear the undo slot: only its own countdown,
   // the dismiss ×, or performing the undo itself ends it.
   function clearMessage() {
-    setMessage("", "");
     clearUndo();
+    setMessage("", "");
   }
   function showError(e) {
     setMessage("error", plainError(e));
@@ -569,10 +588,11 @@
     setMessage("neutral", text);
   }
   function showDeleted(text, payload) {
-    const hadPending = !!lastDeleted;
-    clearUndo();
-    lastDeleted = payload;
-    undoText = hadPending ? text + " · El «Deshacer» anterior se ha sustituido" : text;
+    stopUndoTimers();
+    undoStack.push({ text, payload });
+    undoText = text + (undoStack.length > 1
+      ? " · quedan " + (undoStack.length - 1) + " borrado(s) anterior(es) por deshacer después"
+      : "");
     undoRemaining = 10;
     // Countdown lives in the undo button's own label: intervening messages
     // in #message must not kill it (undo survival semantics unchanged).
@@ -591,35 +611,34 @@
         if (messageEl.textContent === undoText) setMessage("", "");
         return;
       }
-      if (lastDeleted) undoBtn.textContent = "Deshacer (" + undoRemaining + " s)";
+      if (topUndo()) undoBtn.textContent = "Deshacer (" + undoRemaining + " s)";
     }, 1000);
     undoTimer = setTimeout(() => {
       clearUndo();
       if (messageEl.textContent === undoText) setMessage("", "");
     }, undoRemaining * 1000);
   }
-  function pauseUndoCountdown() {
-    if (undoTick) { clearInterval(undoTick); undoTick = null; }
-    if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
-  }
+  function pauseUndoCountdown() { stopUndoTimers(); }
   messageDismissBtn.addEventListener("click", () => {
     // Dismissing a deletion notice must not silently destroy its undo.
-    if (lastDeleted) setMessage("", "");
+    if (topUndo()) setMessage("", "");
     else clearMessage();
   });
   const messageBarEl = document.getElementById("message-bar");
   messageBarEl.addEventListener("mouseenter", pauseUndoCountdown);
-  messageBarEl.addEventListener("mouseleave", () => { if (lastDeleted && !undoTick) startUndoCountdown(); });
+  messageBarEl.addEventListener("mouseleave", () => { if (topUndo() && !undoTick) startUndoCountdown(); });
   messageBarEl.addEventListener("focusin", pauseUndoCountdown);
   messageBarEl.addEventListener("focusout", (e) => {
     if (!e.relatedTarget || !messageBarEl.contains(e.relatedTarget)) {
-      if (lastDeleted && !undoTick) startUndoCountdown();
+      if (topUndo() && !undoTick) startUndoCountdown();
     }
   });
   undoBtn.addEventListener("click", async () => {
-    const payload = lastDeleted;
-    if (!payload) return;
-    clearUndo();
+    const entry = undoStack.pop();
+    if (!entry) return;
+    const payload = entry.payload;
+    stopUndoTimers();
+    undoBtn.hidden = true;
     try {
       if (payload.type === "item") {
         await invoke("upsert_budget_item", { month: payload.month, section: payload.section, name: payload.name, amount: payload.amount });
@@ -640,6 +659,23 @@
         await invoke("add_portfolio_item", { section: payload.section, entity: payload.entity, concept: payload.concept, amount: payload.amount });
         lastPortfolioSig = null;
         await refreshPortfolio(true).catch(() => {});
+      } else if (payload.type === "unassign") {
+        for (const row of payload.rows) {
+          const input = { date: row.date, kind: row.kind, amount: centsToText(row.amount_cents), category: row.category, note: row.note || "" };
+          try {
+            await invoke("update_transaction", { id: row.id, input });
+          } catch {
+            // Merged rows were deleted on assign; recreate them as a normal add.
+            await invoke("add_transaction", { input });
+          }
+        }
+        lastSignature = null;
+        await refresh(true).catch(() => {});
+        for (const item of payload.createdItems || []) {
+          await invoke("delete_budget_item", { month: item.month, section: item.section, name: item.name }).catch(() => {});
+        }
+        budgetDirty = false;
+        await refreshBudget(true).catch(() => {});
       } else if (payload.rows) {
         for (const r of payload.rows) {
           await invoke("upsert_equivalence", { pattern: r.pattern, conceptName: r.conceptName, section: r.section });
@@ -649,9 +685,26 @@
         await invoke("upsert_equivalence", { pattern: payload.pattern, conceptName: payload.conceptName, section: payload.section });
         await refreshEquivalences().catch(() => {});
       }
-      showOk("Restaurado");
+      const next = topUndo();
+      if (next) {
+        undoText = next.text + (undoStack.length > 1
+          ? " · quedan " + (undoStack.length - 1) + " borrado(s) anterior(es) por deshacer después"
+          : "");
+        undoRemaining = 10;
+        setMessage("ok", undoText);
+        undoBtn.textContent = "Deshacer (" + undoRemaining + " s)";
+        undoBtn.hidden = false;
+        startUndoCountdown();
+      } else {
+        showOk("Restaurado");
+      }
     } catch (e) {
-      showError("No se pudo deshacer: " + String(e));
+      undoStack.push(entry);
+      undoRemaining = 10;
+      undoBtn.textContent = "Deshacer (" + undoRemaining + " s)";
+      undoBtn.hidden = false;
+      startUndoCountdown();
+      showError("No se pudo deshacer: " + plainError(e));
     }
   });
   // Plain euro text for editable inputs (no thousands separator needed).
@@ -714,7 +767,7 @@
       );
       undoBtn.focus();
     } catch (e) {
-      showError("No se pudo borrar: " + String(e));
+      showError("No se pudo borrar: " + plainError(e));
     }
   }
 
@@ -747,7 +800,6 @@
     tdAmt.replaceChildren(kindSel, document.createTextNode(" "), amtIn, document.createTextNode(" €"));
     const save = h("button", "primary", "Guardar"); save.type = "button";
     const cancel = h("button", "ghost", "Cancelar"); cancel.type = "button";
-    cancel.addEventListener("click", () => renderMovements());
     save.addEventListener("click", async () => {
       errSpan.hidden = true;
       const fields = { date: dateIn, kind: kindSel, amount: amtIn, category: catIn };
@@ -778,6 +830,19 @@
       }
     });
     tdAct.replaceChildren(save, cancel);
+    const cancelEdit = () => {
+      renderMovements();
+      const row = [...listEl.querySelectorAll("tr")].find((r) => r.textContent.includes(tx.category));
+      const btn = row && [...row.querySelectorAll("button")].find((b) => b.textContent === "Editar");
+      if (btn) btn.focus();
+    };
+    cancel.addEventListener("click", cancelEdit);
+    for (const inp of [dateIn, catIn, noteIn, amtIn, kindSel]) {
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); save.click(); }
+        else if (e.key === "Escape") { e.preventDefault(); cancelEdit(); }
+      });
+    }
     for (const inp of [dateIn, catIn, noteIn, amtIn]) {
       inp.addEventListener("input", () => inp.removeAttribute("aria-invalid"));
     }
@@ -835,6 +900,12 @@
     }
     const noteEl = document.getElementById("movements-note");
     const parts = [];
+    if (movMonth) {
+      const inMonth = movTxs.filter((tx) => tx.date.slice(0, 7) === movMonth);
+      const inc = inMonth.filter((tx) => tx.kind === "income").reduce((s, tx) => s + tx.amount_cents, 0);
+      const exp = inMonth.filter((tx) => tx.kind !== "income").reduce((s, tx) => s + tx.amount_cents, 0);
+      parts.push("Mes " + movMonth + " (cargados): ingresos " + formatCents(inc) + " · gastos " + formatCents(exp));
+    }
     if (movTxs.length >= movLimit) parts.push("Mostrando los " + movLimit + " más recientes");
     if (visible.length !== movTxs.length) parts.push(visible.length + " de " + movTxs.length + " cargados coinciden con el filtro");
     noteEl.textContent = parts.join(" · ");
@@ -864,8 +935,14 @@
       " · Gastos: " + formatCents(summary.expense_cents) +
       " · Movimientos: " + summary.count;
 
-    // Month filter options from the loaded rows, preserving the choice.
-    const months = [...new Set(txs.map((tx) => tx.date.slice(0, 7)))].sort().reverse();
+    // Month filter options from every month in the DB (not just this page),
+    // preserving the choice; fall back to loaded rows if unavailable.
+    let months;
+    try {
+      months = await invoke("list_transaction_months");
+    } catch {
+      months = [...new Set(txs.map((tx) => tx.date.slice(0, 7)))].sort().reverse();
+    }
     const prev = monthFilterEl.value;
     monthFilterEl.replaceChildren();
     const allOpt = h("option", null, "Todos"); allOpt.value = "";
@@ -883,16 +960,21 @@
   }
 
   monthFilterEl.addEventListener("change", () => { movMonth = monthFilterEl.value; renderMovements(); });
-  searchEl.addEventListener("input", () => { movSearch = searchEl.value; renderMovements(); });
+  let searchTimer = null;
+  searchEl.addEventListener("input", () => {
+    movSearch = searchEl.value;
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(renderMovements, 120);
+  });
   document.getElementById("load-more").addEventListener("click", () => {
     movLimit = Math.min(movLimit + 100, 1000);
     lastSignature = null;
-    refresh(true).catch((e) => showError("No se pudo cargar: " + String(e)));
+    refresh(true).catch((e) => showError("No se pudo cargar: " + plainError(e)));
   });
 
   document.getElementById("refresh").addEventListener("click", () => {
     lastSignature = null;
-    refresh(true).catch((e) => showError("No se pudo actualizar: " + String(e)));
+    refresh(true).catch((e) => showError("No se pudo actualizar: " + plainError(e)));
   });
 
   const addErrorEl = document.getElementById("add-error");
@@ -931,7 +1013,9 @@
       }
       await refresh().catch(() => {});
       if (result.outcome === "Inserted") {
-        showOk("Añadido");
+        const cents = textToCents(amountText);
+        const amt = cents === null ? amountText.trim() + " €" : formatCents(cents);
+        showOk("Añadido: " + amt + " · " + categoryText + " · " + movementDate(dateText));
       } else {
         const cents = textToCents(amountText);
         const amt = cents === null ? amountText.trim() + " €" : formatCents(cents);
@@ -955,6 +1039,15 @@
     now.getFullYear() + "-" +
     String(now.getMonth() + 1).padStart(2, "0") + "-" +
     String(now.getDate()).padStart(2, "0");
+
+  // Refresh the untouched default date on focus (app may stay open overnight).
+  const loadDateValue = dateEl.value;
+  dateEl.addEventListener("focus", () => {
+    if (dateEl.value === loadDateValue) {
+      const d = new Date();
+      dateEl.value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+  });
 
   // ---------- Presupuesto ----------
   const SECTION_LABELS = {
@@ -989,13 +1082,14 @@
     return MONTH_NAMES[month - 1] + " " + year;
   }
 
-  async function saveBudgetItem(section, name, amountText, inputEl) {
+  async function saveBudgetItem(section, name, amountText, inputEl, errEl) {
     try {
       await invoke("upsert_budget_item", { month: budgetMonth, section, name, amount: amountText });
       budgetDirty = false;
       await refreshBudget(true).catch(() => {});
       showOk("Guardado");
     } catch (e) {
+      if (errEl) { errEl.textContent = "No se pudo guardar: " + plainError(e); errEl.hidden = false; }
       if (inputEl) { inputEl.setAttribute("aria-invalid", "true"); inputEl.focus(); }
       showError("No se pudo guardar: " + plainError(e));
     }
@@ -1007,13 +1101,16 @@
       await invoke("delete_budget_item", { month: budgetMonth, section: item.section, name: item.name });
       budgetDirty = false;
       await refreshBudget(true).catch(() => {});
-      showDeleted("Borrado «" + item.name + "» (" + formatCents(item.planned_cents) + ")", payload);
+      const movs = (item.movements || []).length;
+      showDeleted("Borrado «" + item.name + "» (" + formatCents(item.planned_cents) + ")"
+        + (movs ? " · sus " + movs + " movimiento(s) quedan en «Sin asignar»" : ""), payload);
       undoBtn.focus();
     } catch (e) {
-      showError("No se pudo borrar: " + String(e));
+      showError("No se pudo borrar: " + plainError(e));
     }
   }
 
+  let planErrSeq = 0;
   // Concepts the user has expanded; survives poll repaints (key: section|name).
   const openConcepts = new Set();
   const SVG_NS = "http://www.w3.org/2000/svg";
@@ -1057,6 +1154,20 @@
         : "Te pasas del plan por " + formatCents(-diff);
     }
     if (plannedCents === 0) tip = "Sin planificado todavía";
+    let diffLabel = "", diffCls = "mut";
+    if (plannedCents > 0) {
+      if (section === "savings") {
+        if (diff > 0) diffLabel = "faltan " + formatCents(diff);
+        else if (diff < 0) { diffLabel = "superado " + formatCents(-diff); diffCls = "ok"; }
+        else { diffLabel = "cumplido"; diffCls = "ok"; }
+      } else if (section === "income_extra") {
+        if (diff > 0) diffLabel = "faltan " + formatCents(diff);
+        else if (diff < 0) { diffLabel = "superado " + formatCents(-diff); diffCls = "ok"; }
+        else { diffLabel = "cumplido"; diffCls = "ok"; }
+      } else if (diff < 0) { diffLabel = "exceso " + formatCents(-diff); diffCls = "bad"; }
+      else if (diff > 0) diffLabel = "quedan " + formatCents(diff);
+      else diffLabel = "al límite";
+    }
     const span = h("span", "ratio");
     // Non-editable ratios are focusable so keyboard users can reach the
     // difference tooltip; editable ones already focus via pencil/input.
@@ -1075,7 +1186,9 @@
     // a real button/input when editable, so it must never be role="img".
     const alt = h("span", "sr-only",
       tip + ": " + realText + " de " + formatCents(plannedCents));
-    span.append(real, sep, plan, alt);
+    span.append(real, sep, plan);
+    if (diffLabel) span.appendChild(h("span", "diff " + diffCls, "· " + diffLabel));
+    span.appendChild(alt);
     return span;
   }
 
@@ -1152,13 +1265,19 @@
     input.placeholder = "0,00";
     input.value = centsToText(item.planned_cents);
     input.setAttribute("aria-label", "Importe planificado de " + item.name);
-    input.addEventListener("input", () => input.removeAttribute("aria-invalid"));
+    const planErr = h("span", "field-error"); planErr.hidden = true;
+    planErr.id = "plan-error-" + (++planErrSeq);
+    input.setAttribute("aria-describedby", planErr.id);
+    const hidePlanErr = () => { planErr.hidden = true; };
+    input.addEventListener("input", () => { input.removeAttribute("aria-invalid"); hidePlanErr(); });
     input.addEventListener("change", () => {
-      saveBudgetItem(item.section, item.name, input.value, input);
+      saveBudgetItem(item.section, item.name, input.value, input, planErr);
     });
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
+      if (e.key === "Enter") { e.preventDefault(); input.blur(); }
+      else if (e.key === "Escape") {
         input.value = centsToText(item.planned_cents);
+        hidePlanErr();
         input.closest(".planwrap").classList.remove("editing");
         input.blur();
       }
@@ -1173,7 +1292,7 @@
       input.select && input.select();
     });
     const planEdit = h("span", "plan-edit");
-    planEdit.append(input, document.createTextNode(" €"));
+    planEdit.append(input, document.createTextNode(" €"), planErr);
     planEdit.addEventListener("focusout", (e) => {
       const wrap = planEdit.closest(".planwrap");
       if (!wrap.contains(e.relatedTarget)) wrap.classList.remove("editing");
@@ -1201,20 +1320,33 @@
   function addConceptRow(section, container) {
     if (container.querySelector(".add-row")) return;
     const row = h("div", "rowline add-row");
+    const errSpan = h("span", "field-error"); errSpan.hidden = true; errSpan.id = "add-concept-error";
     const nameInput = h("input", "cname");
     nameInput.type = "text";
     nameInput.placeholder = "Concepto";
     nameInput.setAttribute("aria-label", "Nombre del concepto");
+    nameInput.setAttribute("aria-describedby", "add-concept-error");
     const amountInput = h("input", "amt num");
     amountInput.type = "text";
     amountInput.inputMode = "decimal";
     amountInput.placeholder = "0,00";
     amountInput.value = "";
     amountInput.setAttribute("aria-label", "Importe del concepto");
-    amountInput.addEventListener("input", () => amountInput.removeAttribute("aria-invalid"));
+    amountInput.setAttribute("aria-describedby", "add-concept-error");
+    amountInput.addEventListener("input", () => { amountInput.removeAttribute("aria-invalid"); errSpan.hidden = true; });
+    nameInput.addEventListener("input", () => { nameInput.removeAttribute("aria-invalid"); errSpan.hidden = true; });
     const add = h("button", "ghost", "Añadir");
     add.type = "button";
-    const submit = () => saveBudgetItem(section, nameInput.value, amountInput.value, amountInput);
+    const submit = () => {
+      if (!nameInput.value.trim()) {
+        errSpan.textContent = "Escribe el nombre del concepto.";
+        errSpan.hidden = false;
+        nameInput.setAttribute("aria-invalid", "true");
+        nameInput.focus();
+        return;
+      }
+      saveBudgetItem(section, nameInput.value, amountInput.value, amountInput, errSpan);
+    };
     add.addEventListener("click", submit);
     const onKey = (e) => {
       if (e.key === "Enter") { e.preventDefault(); submit(); }
@@ -1222,9 +1354,22 @@
     };
     nameInput.addEventListener("keydown", onKey);
     amountInput.addEventListener("keydown", onKey);
-    row.append(nameInput, amountInput, add);
+    const nameLab = h("label", null, "Concepto "); nameLab.appendChild(nameInput);
+    const amtLab = h("label", null, "Importe (€) "); amtLab.appendChild(amountInput);
+    row.append(nameLab, amtLab, add, errSpan);
     container.appendChild(row);
     nameInput.focus();
+  }
+
+  // Snapshot of the transactions an assign is about to retag, so the undo
+  // can put each one back (merged/deleted rows are recreated on undo).
+  async function captureGroupRows(category, kind) {
+    try {
+      const txs = await invoke("list_transactions", { limit: 1000 });
+      const norm = (s) => String(s).trim().toLowerCase();
+      return txs.filter((tx) => tx.date.slice(0, 7) === budgetMonth && tx.kind === kind
+        && norm(tx.category) === norm(category));
+    } catch { return []; }
   }
 
   let currentBudgetView = null;
@@ -1306,11 +1451,20 @@
       headlineEl.textContent = signedCents(balanceBeforeSavings);
       headlineEl.className = "balance num " + (balanceBeforeSavings < 0 ? "neg" : "pos");
       ctaEl.hidden = true;
-      subEl.textContent = subText;
+      const bridge1 = "Ingresos reales " + formatCents(realIncomeAll)
+        + " − Gastos reales sin ahorro " + formatCents(realExpenseNoSavings)
+        + " = saldo antes de ahorrar";
+      let bridge2 = "Ahorrado aparte: " + formatCents(savingsReal);
+      if (unassignedTotal > 0) {
+        bridge2 += " · Sin asignar (no contado en el saldo): " + formatCents(unassignedTotal)
+          + " (" + unassignedCount + " mov.)";
+      }
+      subEl.replaceChildren(document.createTextNode(bridge1), document.createElement("br"), document.createTextNode(bridge2));
     }
 
     const extrasEl = document.getElementById("income-extras");
     extrasEl.replaceChildren();
+    extrasEl.appendChild(h("p", "note", "Real / Planificado · diferencia respecto al plan al final de cada fila"));
     for (const item of view.items.filter((i) => i.section === "income_extra")) {
       extrasEl.appendChild(itemRow(item));
     }
@@ -1356,6 +1510,7 @@
 
       const bucketItems = view.items.filter((i) => i.section === bucket.section);
       const list = h("div", "concepts" + (bucketItems.length === 1 ? " single" : ""));
+      card.appendChild(h("p", "note", "Real / Planificado · diferencia respecto al plan al final de cada fila"));
       for (const item of bucketItems) {
         list.appendChild(itemRow(item));
       }
@@ -1512,6 +1667,7 @@
           return;
         }
         try {
+          const rowsBefore = await captureGroupRows(group.category, group.kind);
           const r = await invoke("assign_unassigned", {
             month: budgetMonth,
             fromCategory: group.category,
@@ -1521,9 +1677,15 @@
           budgetDirty = false;
           await refreshBudget(true).catch(() => {});
           const total = r.retagged + r.merged;
-          showOk("Asignado: " + total + " movimientos" + (r.merged > 0 ? " · " + r.merged + " fusionados" : ""));
+          const txt = "Asignado: " + total + " movimientos" + (r.merged > 0 ? " · " + r.merged + " fusionados" : "");
+          if (rowsBefore.length) {
+            showDeleted(txt, {
+              type: "unassign", rows: rowsBefore,
+              createdItems: r.created_item ? [{ month: budgetMonth, section: dest.section, name: dest.conceptName }] : [],
+            });
+          } else showOk(txt);
         } catch (e) {
-          const msg = "No se pudo asignar: " + String(e);
+          const msg = "No se pudo asignar: " + plainError(e);
           errSpan.textContent = msg;
           errSpan.hidden = false;
           dest.field.setAttribute("aria-invalid", "true");
@@ -1612,9 +1774,11 @@
     if (!checked.length) { showError("Selecciona al menos un grupo sin asignar"); return; }
     let groups = 0, movs = 0;
     const skippedNames = [];
+    const undoRows = [], createdItems = [];
     for (const g of checked) {
       if (!g.coherent.includes(dest.section)) { skippedNames.push("«" + g.group.category + "»"); continue; }
       try {
+        const rowsBefore = await captureGroupRows(g.group.category, g.group.kind);
         const r = await invoke("assign_unassigned", {
           month: budgetMonth,
           fromCategory: g.group.category,
@@ -1623,17 +1787,24 @@
         });
         groups += 1;
         movs += r.retagged + r.merged;
+        undoRows.push(...rowsBefore);
+        if (r.created_item) createdItems.push({ month: budgetMonth, section: dest.section, name: dest.conceptName });
       } catch (e) {
-        showError("No se pudo asignar «" + g.group.category + "»: " + String(e));
+        showError("No se pudo asignar «" + g.group.category + "»: " + plainError(e));
         await refreshBudget(true).catch(() => {});
         return;
       }
     }
     budgetDirty = false;
     await refreshBudget(true).catch(() => {});
+    if (!groups) {
+      showError("Ningún grupo seleccionado coincide con ese destino por tipo (ingreso/gasto): " + skippedNames.join(", "));
+      return;
+    }
     let txt = "Asignados " + groups + " grupos (" + movs + " movimientos) a «" + dest.conceptName + "»";
     if (skippedNames.length) txt += " · omitidos por tipo (ingreso/gasto): " + skippedNames.join(", ");
-    showOk(txt);
+    if (undoRows.length) showDeleted(txt, { type: "unassign", rows: undoRows, createdItems });
+    else showOk(txt);
   });
 
 
@@ -1666,7 +1837,11 @@
       const panel = document.getElementById("panel-presupuesto");
       if (panel && !panel.contains(document.activeElement)) budgetDirty = false;
       const ae = document.activeElement;
-      if (budgetDirty || (panel && ae && ae !== document.body && panel.contains(ae))) return;
+      if (hasAddRowDraft() || budgetDirty || (panel && ae && ae !== document.body && panel.contains(ae))) {
+        const el = document.getElementById("budget-freshness");
+        if (el) el.textContent = "Hay datos nuevos sin mostrar mientras editas · " + freshnessText();
+        return;
+      }
     }
     lastBudgetSig = signature;
     // Freshness only advances when the screen actually repaints.
@@ -1694,7 +1869,7 @@
     try {
       await refreshBudget(true);
     } catch (e) {
-      showError("No se pudo cargar el mes: " + String(e));
+      showError("No se pudo cargar el mes: " + plainError(e));
     } finally {
       setMonthButtonsDisabled(false);
     }
@@ -1725,7 +1900,11 @@
       salaryInputEl.blur();
     }
   });
-  salaryInputEl.addEventListener("input", () => salaryInputEl.removeAttribute("aria-invalid"));
+  const salaryErrEl = document.getElementById("salary-error");
+  salaryInputEl.addEventListener("input", () => { salaryInputEl.removeAttribute("aria-invalid"); salaryErrEl.hidden = true; });
+  salaryInputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); salaryInputEl.blur(); }
+  });
   salaryInputEl.addEventListener("change", async (event) => {
     try {
       await invoke("set_salary", { month: budgetMonth, amount: event.target.value });
@@ -1733,14 +1912,26 @@
       await refreshBudget(true).catch(() => {});
       showOk("Guardado");
     } catch (e) {
+      salaryErrEl.textContent = "No se pudo guardar: " + plainError(e);
+      salaryErrEl.hidden = false;
       salaryInputEl.setAttribute("aria-invalid", "true");
       salaryInputEl.focus();
       showError("No se pudo guardar: " + plainError(e));
     }
   });
 
+  document.getElementById("quick-add").addEventListener("click", () => {
+    showTab("movimientos");
+    movMonth = budgetMonth;
+    if ([...monthFilterEl.options].some((o) => o.value === budgetMonth)) monthFilterEl.value = budgetMonth;
+    renderMovements();
+    document.getElementById("amount").focus();
+  });
+
   document.getElementById("headline-salary-cta").addEventListener("click", () => {
+    salaryEditEl.closest(".rowline").scrollIntoView({ block: "center" });
     document.getElementById("salary-pencil").click();
+    showNeutral("Escribe tu sueldo planificado; Enter o Tab lo guardan.");
   });
 
   document.getElementById("month-prev").addEventListener("click", () => goToMonth(() => shiftMonth(-1)));
@@ -1768,20 +1959,18 @@
     const view = currentBudgetView;
     if (!view) { showError("Aún no hay datos del mes"); return; }
     const changing = view.items.filter((i) => i.real_cents > 0 && i.real_cents !== i.planned_cents);
-    const salaryClause = view.salary_real_cents > 0 && view.salary_real_cents !== view.salary_planned_cents
-      ? "el sueldo (" + formatCents(view.salary_planned_cents) + " → " +
-        formatCents(view.salary_real_cents) + ") y " : "";
+    const salaryChanges = view.salary_real_cents > 0 && view.salary_real_cents !== view.salary_planned_cents;
     let text;
-    if (changing.length === 0 && !salaryClause) {
+    if (changing.length === 0 && !salaryChanges) {
       text = "El plan de este mes ya coincide con los totales reales: no cambiará nada.";
     } else {
       const lines = changing.map((i) =>
         "«" + i.name + "» " + formatCents(i.planned_cents) + " → " + formatCents(i.real_cents));
-      const shownLines = lines.slice(0, 5);
-      const more = lines.length > 5 ? "; … y " + (lines.length - 5) + " más" : "";
-      text = "Se sobrescribirán " + salaryClause + changing.length +
-        " conceptos de este mes con los totales reales: " + shownLines.join("; ") + more +
-        ". Podrás deshacerlo durante 10 s.";
+      const what = [];
+      if (salaryChanges) what.push("el sueldo (" + formatCents(view.salary_planned_cents) + " → " + formatCents(view.salary_real_cents) + ")");
+      if (lines.length) what.push(lines.length + (lines.length === 1 ? " concepto" : " conceptos") + ": " + lines.join("; "));
+      text = "Se sobrescribirá" + (what.length > 1 ? "n" : "") + " " + what.join(" y ") +
+        " con los totales reales. Podrás deshacerlo durante 10 s.";
     }
     document.getElementById("apply-confirm-text").textContent = text;
     applyConfirmEl.hidden = false;
@@ -1907,10 +2096,17 @@
             const all = g.rows.map((x) => ({ pattern: x.pattern, conceptName: x.concept_name, section: x.section }));
             const payload = { type: "equivalence", rows: all };
             await invoke("delete_equivalence", { pattern: g.pattern, section: g.section });
-            for (const other of all) {
-              if (other.conceptName !== r.concept_name) {
-                await invoke("upsert_equivalence", other);
+            try {
+              for (const other of all) {
+                if (other.conceptName !== r.concept_name) {
+                  await invoke("upsert_equivalence", other);
+                }
               }
+            } catch (inner) {
+              for (const other of all) {
+                await invoke("upsert_equivalence", other).catch(() => {});
+              }
+              throw inner;
             }
             lastEqSig = null;
             await refreshEquivalences().catch(() => {});
@@ -1955,6 +2151,13 @@
   eqPatternEl.addEventListener("input", () => {
     eqPatternEl.removeAttribute("aria-invalid");
     eqErrorEl.hidden = true;
+    const previewEl = document.getElementById("equivalence-preview");
+    const pat = eqPatternEl.value.trim().toLowerCase();
+    if (!pat || !currentBudgetView) { previewEl.textContent = ""; return; }
+    const hits = currentBudgetView.unassigned.filter((g) => g.category.trim().toLowerCase().includes(pat));
+    previewEl.textContent = hits.length
+      ? "Coincidiría ahora con: " + hits.map((g) => "«" + g.category + "»").join(", ")
+      : "Ahora mismo no coincide con ninguna categoría sin asignar del mes visible.";
   });
 
   document.getElementById("equivalence-form").addEventListener("submit", async (event) => {
@@ -2103,7 +2306,7 @@
       showDeleted(text, { type: "portfolio", section: item.section, entity: item.entity, concept: item.concept, amount: centsToText(item.amountCents) });
       undoBtn.focus();
     } catch (e) {
-      showError("No se pudo borrar: " + String(e));
+      showError("No se pudo borrar: " + plainError(e));
     }
   }
 
@@ -2180,8 +2383,12 @@
     function togglePin(seg, el) {
       if (pinnedEl === el) { pinnedEl = null; hide(); }
       else { pinnedEl = el; show(seg, el); }
+      pathEls.forEach((p) => p.setAttribute("aria-pressed", String(p === pinnedEl)));
     }
     function show(seg, el) {
+      const pr = panel.getBoundingClientRect();
+      const wr = wrap.getBoundingClientRect();
+      const br = box.getBoundingClientRect();
       pathEls.forEach((p) => p.classList.toggle("hot", p === el));
       centerV.textContent = seg.pct;
       centerK.textContent = formatCents(seg.cents);
@@ -2194,11 +2401,8 @@
         formatCents(seg.cents) + " · " + seg.pct + " del bloque");
       tip.append(title, sub);
       tip.classList.add("on");
-      const pr = panel.getBoundingClientRect();
-      const wr = wrap.getBoundingClientRect();
-      const br = box.getBoundingClientRect();
-      const tx = br.left - wr.left + 84 + Math.cos(seg.mid) * 72;
-      const ty = br.top - wr.top + 84 + Math.sin(seg.mid) * 72;
+      const tx = br.left - wr.left + C + Math.cos(seg.mid) * TIP_R;
+      const ty = br.top - wr.top + C + Math.sin(seg.mid) * TIP_R;
       const minLeft = pr.left + 8 - wr.left;
       const maxLeft = Math.max(minLeft, pr.right - 8 - tip.offsetWidth - wr.left);
       tip.style.left = Math.min(Math.max(tx - tip.offsetWidth / 2, minLeft), maxLeft) + "px";
@@ -2211,17 +2415,20 @@
       tip.classList.remove("on");
     }
     const GAP = 0.035;
+    const C = 84, R0 = 52, R1 = 80, TIP_R = 72;
     let ang = -Math.PI / 2;
-    for (const seg of slices) {
+    for (const [segIdx, seg] of slices.entries()) {
       const span = (seg.cents / total) * Math.PI * 2;
       seg.mid = ang + span / 2;
       seg.pct = portfolioPct(seg.cents, total);
       const path = document.createElementNS(NS, "path");
-      path.setAttribute("d", donutSector(84, 84, 52, 80, ang + GAP / 2, ang + span - GAP / 2));
+      const gap = Math.min(GAP, span * 0.45);
+      path.setAttribute("d", donutSector(C, C, R0, R1, ang + gap / 2, ang + span - gap / 2));
       path.setAttribute("fill", DONUT_COLORS[seg.color]);
       path.setAttribute("class", "donut-seg");
-      path.setAttribute("tabindex", "0");
+      path.setAttribute("tabindex", segIdx === 0 ? "0" : "-1");
       path.setAttribute("role", "button");
+      path.setAttribute("aria-pressed", "false");
       path.setAttribute("aria-label", seg.name + " · " + formatCents(seg.cents) + " · " + seg.pct + " del bloque");
       const titleEl = document.createElementNS(NS, "title");
       titleEl.textContent = seg.name + " · " + formatCents(seg.cents) + " · " + seg.pct + " del bloque";
@@ -2233,6 +2440,13 @@
       path.addEventListener("click", () => togglePin(seg, path));
       path.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePin(seg, path); }
+        else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          const next = pathEls[(segIdx + (e.key === "ArrowRight" ? 1 : -1) + pathEls.length) % pathEls.length];
+          pathEls.forEach((p) => p.setAttribute("tabindex", "-1"));
+          next.setAttribute("tabindex", "0");
+          next.focus();
+        }
       });
       svg.appendChild(path);
       pathEls.push(path);
@@ -2386,6 +2600,16 @@
   // the rest pass through untouched (never hide a real failure).
   function plainError(e) {
     const msg = String(e);
+    if (/concept name must not be 'sueldo'|must not be 'sueldo'/i.test(msg)) return "«Sueldo» está reservado para el salario: elige otro nombre.";
+    if (/would duplicate|already exists/i.test(msg)) return "Ya existe un movimiento igual: no se ha guardado nada duplicado.";
+    if (/not found/i.test(msg)) return "No existe: puede que ya se haya borrado.";
+    if (/cannot assign salary/i.test(msg)) return "El sueldo no se puede asignar a un concepto.";
+    if (/concept name must not be empty|concept/i.test(msg) && /empty/i.test(msg)) return "El nombre del concepto no puede estar vacío.";
+    if (/pattern must not be empty/i.test(msg)) return "El texto del extracto no puede estar vacío.";
+    if (/invalid month/i.test(msg)) return "Mes no válido.";
+    if (/invalid section|invalid portfolio section|invalid kind/i.test(msg)) return "Tipo o sección no válidos.";
+    if (/category must not be empty/i.test(msg)) return "La categoría no puede estar vacía.";
+    if (/must not be empty/i.test(msg)) return "Falta un dato obligatorio: revisa los campos.";
     if (/amount/i.test(msg)) return "Importe no válido: usa formato 1.234,56 (p. ej. 12,50).";
     if (/date|fecha/i.test(msg)) return "Fecha no válida.";
     if (/category|categor/i.test(msg)) return "La categoría no puede estar vacía.";
@@ -2426,6 +2650,7 @@
   }
 
   function syncAutoForm() {
+    document.getElementById("copia-auto-dirty").hidden = !copiaAutoDirty;
     autoDiasEl.disabled = !autoOnEl.checked;
     document.getElementById("copia-auto-elegir").disabled = !autoOnEl.checked;
     autoHintEl.hidden = !(autoOnEl.checked && !backupSettings.destination);
@@ -2726,8 +2951,6 @@
   }
   document.addEventListener("keydown", (e) => {
     if (!e.altKey || !/^[1-5]$/.test(e.key)) return;
-    const t = e.target;
-    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
     e.preventDefault();
     showTab(tabButtons[Number(e.key) - 1].dataset.tab, true);
   });

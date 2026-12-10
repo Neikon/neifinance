@@ -242,34 +242,22 @@ fn escape_field(s: &str) -> String {
 /// FNV-1a 64 over `date|kind|amount_cents|category_norm|note_norm` (free-text
 /// fields escaped so a literal `|` cannot forge a boundary); id = hash in hex.
 fn fingerprint(date: &str, kind: &str, amount_cents: i64, category: &str, note: &str) -> String {
-    let payload = format!(
+    fnv1a_hex(&format!(
         "{date}|{kind}|{amount_cents}|{}|{}",
         escape_field(&normalize(category)),
         escape_field(&normalize(note))
-    );
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in payload.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    format!("{hash:016x}")
+    ))
 }
 
 /// Pre-escape fingerprint (rows written before the escape fix). Probed on
 /// insert so a re-added transaction with `\` or `|` in free text still
 /// dedupes against its stored legacy row instead of duplicating.
 fn legacy_fingerprint(date: &str, kind: &str, amount_cents: i64, category: &str, note: &str) -> String {
-    let payload = format!(
+    fnv1a_hex(&format!(
         "{date}|{kind}|{amount_cents}|{}|{}",
         normalize(category),
         normalize(note)
-    );
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in payload.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    format!("{hash:016x}")
+    ))
 }
 
 fn existing_id(conn: &Connection, fingerprint: &str) -> Result<Option<String>, String> {
@@ -280,6 +268,26 @@ fn existing_id(conn: &Connection, fingerprint: &str) -> Result<Option<String>, S
     )
     .optional()
     .map_err(|e| e.to_string())
+}
+
+/// Pre-open validation shared by the Tauri and MCP wrappers (see
+/// `validate_new_tx`): non-empty after trim, with the caller's message.
+pub fn validate_non_empty(v: &str, msg: &str) -> Result<(), String> {
+    if v.trim().is_empty() {
+        Err(msg.to_string())
+    } else {
+        Ok(())
+    }
+}
+
+/// Concept-name rules shared by wrappers and writes: non-empty and never
+/// the reserved salary category ("sueldo", normalized).
+pub fn validate_concept_name(name: &str) -> Result<(), String> {
+    validate_non_empty(name, "concept name must not be empty")?;
+    if normalize(name) == "sueldo" {
+        return Err("concept name must not be 'sueldo'".into());
+    }
+    Ok(())
 }
 
 /// Validates a candidate transaction and returns its amount in cents.
@@ -400,36 +408,36 @@ pub fn delete_transaction(conn: &Connection, id: &str) -> Result<DeletedTx, Stri
     })
 }
 
-/// Re-inserts a previously deleted transaction with its original id,
-/// fingerprint, `created_at` and `source`. Fails when that transaction
-/// already exists (already restored, or a colliding row is present).
-pub fn restore_transaction(conn: &Connection, deleted: &DeletedTx) -> Result<(), String> {
+/// Every check `restore_transaction` applies, runnable BEFORE opening the
+/// DB (wrappers) and by the write itself. The id IS the fingerprint: a
+/// forged payload whose id does not match its recomputed fingerprint is
+/// rejected before anything is written.
+pub fn validate_deleted_tx(deleted: &DeletedTx) -> Result<(), String> {
     let tx = &deleted.tx;
-    if tx.id.trim().is_empty() {
-        return Err("transaction id must not be empty".into());
-    }
-    if deleted.created_at.trim().is_empty() {
-        return Err("created_at must not be empty".into());
-    }
+    validate_non_empty(&tx.id, "transaction id must not be empty")?;
+    validate_non_empty(&deleted.created_at, "created_at must not be empty")?;
     validate_date(&tx.date)?;
     if tx.kind != "income" && tx.kind != "expense" {
         return Err(format!("invalid kind (expected income|expense): {}", tx.kind));
     }
-    if tx.category.trim().is_empty() {
-        return Err("category must not be empty".into());
-    }
+    validate_non_empty(&tx.category, "category must not be empty")?;
     if tx.amount_cents <= 0 {
         return Err("amount_cents must be positive".into());
     }
-    if tx.source.trim().is_empty() {
-        return Err("source must not be empty".into());
-    }
-    // The id IS the fingerprint: a forged payload whose id does not match
-    // its recomputed fingerprint is rejected before anything is written.
-    let recomputed = fingerprint(&tx.date, &tx.kind, tx.amount_cents, &tx.category, &tx.note);
-    if recomputed != tx.id {
+    validate_non_empty(&tx.source, "source must not be empty")?;
+    if fingerprint(&tx.date, &tx.kind, tx.amount_cents, &tx.category, &tx.note) != tx.id {
         return Err("transaction id does not match its fingerprint".into());
     }
+    Ok(())
+}
+
+/// Re-inserts a previously deleted transaction with its original id,
+/// fingerprint, `created_at` and `source`. Fails when that transaction
+/// already exists (already restored, or a colliding row is present).
+pub fn restore_transaction(conn: &Connection, deleted: &DeletedTx) -> Result<(), String> {
+    validate_deleted_tx(deleted)?;
+    let tx = &deleted.tx;
+    let recomputed = tx.id.clone();
     let write = begin_write_tx(conn)?;
     if existing_id(&write, &recomputed)?.is_some() {
         return Err("transaction already exists (already restored?)".into());
@@ -464,6 +472,25 @@ pub fn list_transactions(conn: &Connection, limit: i64) -> Result<Vec<Tx>, Strin
                 source: r.get(6)?,
             })
         })
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+/// Distinct `YYYY-MM` months present in transactions, newest first
+/// (independent of any list page size; feeds the Movimientos month filter).
+pub fn list_transaction_months(conn: &Connection) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT DISTINCT substr(date, 1, 7) FROM transactions \
+             ORDER BY substr(date, 1, 7) DESC",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| r.get::<_, String>(0))
         .map_err(|e| e.to_string())?;
     let mut out = Vec::new();
     for row in rows {
@@ -620,11 +647,7 @@ pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>
         .filter(|i| i.section == "income_extra")
         .fold(salary_planned_cents, |acc, i| acc.saturating_add(i.planned_cents));
 
-    let coherent_kind = |section: &str| match section {
-        "income_extra" => Some("income"),
-        "needs" | "wants" | "savings" => Some("expense"),
-        _ => None,
-    };
+    let coherent_kind = section_kind;
 
     let mut salary_real_cents: i64 = 0;
     let mut unassigned: Vec<UnassignedGroup> = Vec::new();
@@ -926,12 +949,7 @@ pub fn upsert_budget_item(
 ) -> Result<(), String> {
     validate_budget_month(month)?;
     validate_budget_section(section)?;
-    if name.trim().is_empty() {
-        return Err("concept name must not be empty".into());
-    }
-    if normalize(name) == "sueldo" {
-        return Err("concept name must not be 'sueldo'".into());
-    }
+    validate_concept_name(name)?;
     let cents = parse_amount_to_cents(amount_text)?;
     let tx = begin_write_tx(conn)?;
     check_concept_free(&tx, month, section, name)?;
@@ -1009,7 +1027,8 @@ pub fn apply_actuals_to_plan(conn: &Connection, month: &str) -> Result<ApplySumm
             updated_items += 1;
         }
     }
-    let salary_updated = view.salary_real_cents > 0;
+    let salary_updated =
+        view.salary_real_cents > 0 && view.salary_real_cents != view.salary_planned_cents;
     if salary_updated {
         tx.execute(
             "UPDATE budget_months SET salary_cents = ?1 WHERE month = ?2",
@@ -1080,12 +1099,7 @@ pub fn upsert_equivalence(
     if pattern.trim().is_empty() {
         return Err("equivalence pattern must not be empty".into());
     }
-    if concept_name.trim().is_empty() {
-        return Err("concept name must not be empty".into());
-    }
-    if normalize(concept_name) == "sueldo" {
-        return Err("concept name must not be 'sueldo'".into());
-    }
+    validate_concept_name(concept_name)?;
     save_equivalence(conn, pattern, concept_name, section)
 }
 
@@ -1111,6 +1125,26 @@ pub struct AssignSummary {
     pub created_item: bool,
 }
 
+/// Pre-open validation for `assign_unassigned` (wrappers run it before
+/// opening the DB; the write runs it again).
+pub fn validate_assign_unassigned(
+    month: &str,
+    from_category: &str,
+    concept_name: &str,
+    section: &str,
+) -> Result<(), String> {
+    validate_budget_month(month)?;
+    validate_budget_section(section)?;
+    validate_non_empty(from_category, "from_category must not be empty")?;
+    validate_concept_name(concept_name)?;
+    // Salary income is reserved: retagging it away would destroy salary_real.
+    // (Expense-kind "Sueldo" groups are legitimate unassigned and stay assignable.)
+    if section_kind(section) == Some("income") && normalize(from_category) == "sueldo" {
+        return Err("cannot assign salary income ('sueldo') to a concept".into());
+    }
+    Ok(())
+}
+
 pub fn assign_unassigned(
     conn: &Connection,
     month: &str,
@@ -1118,22 +1152,7 @@ pub fn assign_unassigned(
     concept_name: &str,
     section: &str,
 ) -> Result<AssignSummary, String> {
-    validate_budget_month(month)?;
-    validate_budget_section(section)?;
-    if from_category.trim().is_empty() {
-        return Err("from_category must not be empty".into());
-    }
-    if concept_name.trim().is_empty() {
-        return Err("concept name must not be empty".into());
-    }
-    if normalize(concept_name) == "sueldo" {
-        return Err("concept name must not be 'sueldo'".into());
-    }
-    // Salary income is reserved: retagging it away would destroy salary_real.
-    // (Expense-kind "Sueldo" groups are legitimate unassigned and stay assignable.)
-    if section_kind(section) == Some("income") && normalize(from_category) == "sueldo" {
-        return Err("cannot assign salary income ('sueldo') to a concept".into());
-    }
+    validate_assign_unassigned(month, from_category, concept_name, section)?;
     let tx = begin_write_tx(conn)?;
     // Probe before writing: another section owning this concept in the
     // effective plan of `month` aborts with nothing persisted.
@@ -2822,7 +2841,7 @@ mod tests {
         assert_eq!(v.items.len(), 2);
         // Second apply: planned already equals real, so nothing counts.
         let s2 = apply_actuals_to_plan(&c, "2026-12").unwrap();
-        assert_eq!(s2.updated_items, 0);
+        assert_eq!((s2.updated_items, s2.salary_updated), (0, false));
 
         // Empty plan: no items invented, unassigned untouched.
         let c = open_db_in_memory();
@@ -2830,6 +2849,18 @@ mod tests {
         let s = apply_actuals_to_plan(&c, "2026-12").unwrap();
         assert_eq!((s.updated_items, s.salary_updated, s.unassigned_groups), (0, false, 1));
         assert!(budget_view(&c, "2026-12").unwrap().items.is_empty());
+    }
+
+    #[test]
+    fn transaction_months_are_distinct_and_newest_first() {
+        let c = open_db_in_memory();
+        add_transaction(&c, &tx("2026-12-01", "expense", "10", "A"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-20", "expense", "11", "B"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-10-01", "expense", "12", "C"), "agent").unwrap();
+        assert_eq!(
+            list_transaction_months(&c).unwrap(),
+            vec!["2026-12".to_string(), "2026-10".to_string()]
+        );
     }
 
     #[test]

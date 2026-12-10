@@ -12,8 +12,8 @@ use neifinance_core::{
     set_salary as core_set_salary, summary as core_summary,
     update_portfolio_item as core_update_portfolio_item, upsert_budget_item as core_upsert_item,
     upsert_equivalence as core_upsert_eq, validate_budget_amount, validate_budget_month,
-    validate_budget_section, validate_new_tx, validate_portfolio_item, AddOutcome, DeletedTx,
-    NewTx, Tx,
+    validate_budget_section, validate_concept_name, validate_new_tx, validate_non_empty,
+    validate_portfolio_item, AddOutcome, DeletedTx, NewTx, Tx,
 };
 use rmcp::{
     handler::server::wrapper::Parameters,
@@ -162,29 +162,6 @@ fn ok_with<T: serde::Serialize>(v: &T) -> Result<String, String> {
     obj.map(|v| v.to_string())
 }
 
-fn require_non_empty(v: &str, msg: &str) -> Result<(), String> {
-    if v.trim().is_empty() {
-        Err(msg.to_string())
-    } else {
-        Ok(())
-    }
-}
-
-fn require_concept_name(name: &str) -> Result<(), String> {
-    require_non_empty(name, "concept name must not be empty")?;
-    if name.trim().eq_ignore_ascii_case("sueldo") {
-        return Err("concept name must not be 'sueldo'".to_string());
-    }
-    Ok(())
-}
-
-fn require_not_salary_income(section: &str, from_category: &str) -> Result<(), String> {
-    // Mirror core assign_unassigned: income sections are income_extra.
-    if section == "income_extra" && from_category.trim().eq_ignore_ascii_case("sueldo") {
-        return Err("cannot assign salary income ('sueldo') to a concept".to_string());
-    }
-    Ok(())
-}
 
 /// A core failure becomes a tool-level error (isError + legible text): the
 /// tool ran, the request was well-formed, and nothing was written.
@@ -222,7 +199,7 @@ impl NeiFinance {
     #[tool(description = "Update an existing transaction by id, replacing date/kind/amount/category/note. Returns the updated transaction as JSON (its id is the fingerprint and changes with the content). Fails without writing if the result would duplicate another transaction.")]
     fn update_transaction(&self, Parameters(p): Parameters<UpdateTransactionParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
-            require_non_empty(&p.id, "transaction id must not be empty")?;
+            validate_non_empty(&p.id, "transaction id must not be empty")?;
             let tx = NewTx {
                 date: p.date.clone(),
                 kind: p.kind.clone(),
@@ -240,7 +217,7 @@ impl NeiFinance {
     #[tool(description = "Delete a transaction by id. Returns the deleted transaction as JSON including created_at, so it can be passed back to restore_transaction for an exact undo.")]
     fn delete_transaction(&self, Parameters(p): Parameters<DeleteTransactionParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
-            require_non_empty(&p.id, "transaction id must not be empty")?;
+            validate_non_empty(&p.id, "transaction id must not be empty")?;
             let conn = open_db(&db_path())?;
             let deleted = neifinance_core::delete_transaction(&conn, &p.id)?;
             let t = &deleted.tx;
@@ -261,37 +238,22 @@ impl NeiFinance {
     #[tool(description = "Restore a transaction previously returned by delete_transaction, with its original id and created_at. Fails if it already exists.")]
     fn restore_transaction(&self, Parameters(p): Parameters<RestoreTransactionParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
-            require_non_empty(&p.id, "transaction id must not be empty")?;
-            require_non_empty(&p.created_at, "created_at must not be empty")?;
-            require_non_empty(&p.source, "source must not be empty")?;
-            if p.amount_cents <= 0 {
-                return Err("amount_cents must be positive".to_string());
-            }
-            // Validate before opening the DB, like the other writes.
-            let amount = format!("{}.{:02}", p.amount_cents / 100, p.amount_cents.rem_euclid(100));
-            validate_new_tx(&NewTx {
-                date: p.date.clone(),
-                kind: p.kind.clone(),
-                amount,
-                category: p.category.clone(),
-                note: p.note.clone(),
-            })?;
-            let conn = open_db(&db_path())?;
-            neifinance_core::restore_transaction(
-                &conn,
-                &DeletedTx {
-                    tx: Tx {
-                        id: p.id.clone(),
-                        date: p.date.clone(),
-                        kind: p.kind.clone(),
-                        amount_cents: p.amount_cents,
-                        category: p.category.clone(),
-                        note: p.note.clone(),
-                        source: p.source.clone(),
-                    },
-                    created_at: p.created_at.clone(),
+            let deleted = DeletedTx {
+                tx: Tx {
+                    id: p.id.clone(),
+                    date: p.date.clone(),
+                    kind: p.kind.clone(),
+                    amount_cents: p.amount_cents,
+                    category: p.category.clone(),
+                    note: p.note.clone(),
+                    source: p.source.clone(),
                 },
-            )?;
+                created_at: p.created_at.clone(),
+            };
+            // Validate before opening the DB, like the other writes.
+            neifinance_core::validate_deleted_tx(&deleted)?;
+            let conn = open_db(&db_path())?;
+            neifinance_core::restore_transaction(&conn, &deleted)?;
             Ok(OK.to_string())
         })())
     }
@@ -362,7 +324,7 @@ impl NeiFinance {
         text_or_error((|| {
             validate_budget_month(&p.month)?;
             validate_budget_section(&p.section)?;
-            require_concept_name(&p.name)?;
+            validate_concept_name(&p.name)?;
             validate_budget_amount(&p.amount, false)?;
             let conn = open_db(&db_path())?;
             core_upsert_item(&conn, &p.month, &p.section, &p.name, &p.amount)?;
@@ -375,7 +337,7 @@ impl NeiFinance {
         text_or_error((|| {
             validate_budget_month(&p.month)?;
             validate_budget_section(&p.section)?;
-            require_non_empty(&p.name, "concept name must not be empty")?;
+            validate_non_empty(&p.name, "concept name must not be empty")?;
             let conn = open_db(&db_path())?;
             core_delete_item(&conn, &p.month, &p.section, &p.name)?;
             Ok(OK.to_string())
@@ -403,8 +365,8 @@ impl NeiFinance {
     fn upsert_equivalence(&self, Parameters(p): Parameters<UpsertEquivalenceParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             validate_budget_section(&p.section)?;
-            require_non_empty(&p.pattern, "equivalence pattern must not be empty")?;
-            require_concept_name(&p.concept_name)?;
+            validate_non_empty(&p.pattern, "equivalence pattern must not be empty")?;
+            validate_concept_name(&p.concept_name)?;
             let conn = open_db(&db_path())?;
             core_upsert_eq(&conn, &p.pattern, &p.concept_name, &p.section)?;
             Ok(OK.to_string())
@@ -415,7 +377,7 @@ impl NeiFinance {
     fn delete_equivalence(&self, Parameters(p): Parameters<DeleteEquivalenceParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             validate_budget_section(&p.section)?;
-            require_non_empty(&p.pattern, "equivalence pattern must not be empty")?;
+            validate_non_empty(&p.pattern, "equivalence pattern must not be empty")?;
             let conn = open_db(&db_path())?;
             core_delete_eq(&conn, &p.pattern, &p.section)?;
             Ok(OK.to_string())
@@ -437,11 +399,12 @@ impl NeiFinance {
     #[tool(description = "Assign an unassigned category of a month to a concept: retags its transactions in that month, creates the plan item if missing and saves an equivalence. Returns {\"ok\":true} plus the assign summary.")]
     fn assign_unassigned(&self, Parameters(p): Parameters<AssignUnassignedParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
-            validate_budget_month(&p.month)?;
-            validate_budget_section(&p.section)?;
-            require_non_empty(&p.from_category, "from_category must not be empty")?;
-            require_concept_name(&p.concept_name)?;
-            require_not_salary_income(&p.section, &p.from_category)?;
+            neifinance_core::validate_assign_unassigned(
+                &p.month,
+                &p.from_category,
+                &p.concept_name,
+                &p.section,
+            )?;
             let conn = open_db(&db_path())?;
             ok_with(&core_assign(&conn, &p.month, &p.from_category, &p.concept_name, &p.section)?)
         })())
