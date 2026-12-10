@@ -38,17 +38,24 @@ this README is in English so anyone can get started.
 
 ## Interface
 
-Four tabs, in Spanish:
+The interface is in Spanish; dark mode follows your system setting
+automatically.
 
-| Tab | What it does |
-|---|---|
-| **Presupuesto** | The monthly plan: balance, salary and extra income, the 50/30/20 blocks with planned-vs-actual figures, and the Unassigned list. |
-| **Inversiones** | Savings and investment portfolio: entity, concept and amount per row, with totals and share percentages. |
-| **Equivalencias** | The statement-text → concept mapping used when assigning transactions. |
-| **Movimientos** | Every transaction: add, edit, delete (with undo), filter by month, search, and see global income/expense totals. |
+**Budget (Presupuesto)**
 
-Dark mode follows your system setting automatically. Amounts are always shown
-in euros (`12,50 €`), stored internally as integer cents.
+![Budget tab](docs/screenshots/presupuesto.png)
+
+**Investments (Inversiones)**
+
+![Investments tab](docs/screenshots/inversiones.png)
+
+**Equivalences (Equivalencias)**
+
+![Equivalences tab](docs/screenshots/equivalencias.png)
+
+**Transactions (Movimientos)**
+
+![Transactions tab](docs/screenshots/movimientos.png)
 
 ## Installation
 
