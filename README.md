@@ -106,16 +106,54 @@ rights required. Download it from
 
 ## AI agent access (MCP)
 
-NeiFinance ships a stdio MCP server with the same executable bundle:
+NeiFinance ships a stdio MCP server alongside the app. Point any MCP client
+at it (no arguments, no port to open — the client launches it and talks over
+stdin/stdout). It exposes 21 tools (add, update, delete and restore
+transactions; budget, equivalences and portfolio operations; summaries) over
+the same local database the app uses. See [`AGENTS.md`](AGENTS.md) for the
+full tool contract (in Spanish).
+
+### Linux (Flatpak)
 
 ```bash
 flatpak run --command=neifinance-mcp io.github.Neikon.NeiFinance
 ```
 
-Use it as the command/argv of any MCP client. It exposes 21 tools (add,
-update, delete and restore transactions; budget, equivalences and portfolio
-operations; summaries) over the same local database the app uses. See
-[`AGENTS.md`](AGENTS.md) for the full tool contract (in Spanish).
+Use that as the command/argv of your MCP client.
+
+### Windows
+
+1. Install NeiFinance from the [Windows installer](#windows) in
+   [Releases](https://github.com/Neikon/neifinance/releases). The installer is
+   not code-signed, so Windows SmartScreen may show a warning — choose
+   "More info" → "Run anyway" if you trust the download.
+2. The MCP server is installed next to the app as a sidecar:
+
+   ```text
+   %LOCALAPPDATA%\neifinance\neifinance-mcp.exe
+   ```
+
+   i.e. `C:\Users\<your username>\AppData\Local\neifinance\neifinance-mcp.exe`.
+   App and MCP server share `%LOCALAPPDATA%\neifinance\neifinance.db`.
+3. Register that executable — with no arguments — as a stdio server in your
+   MCP client. In a `mcpServers`-style configuration it looks like:
+
+   ```json
+   {
+     "mcpServers": {
+       "neifinance": {
+         "command": "C:\\Users\\<your username>\\AppData\\Local\\neifinance\\neifinance-mcp.exe"
+       }
+     }
+   }
+   ```
+
+   Use the absolute path for your own user folder; most clients do not expand
+   `%LOCALAPPDATA%` inside the command.
+4. Restart/reload the client and ask it to use NeiFinance (for example,
+   "add an expense of 12,50 euros called lunch today"). Don't run the `.exe`
+   by hand in a terminal: it is a stdio server and simply waits for JSON-RPC
+   messages from the client.
 
 ## Development
 
