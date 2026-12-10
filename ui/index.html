@@ -141,6 +141,8 @@
   .balance { font-size: 2.1rem; font-weight: 750; letter-spacing: -.03em; margin: 0 0 6px; }
   .balance.guidance { font-size: 1.25rem; letter-spacing: -.02em; color: var(--ink); }
   .tag { font-size: .78rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); }
+  .tag.kind-income { color: var(--income); border-color: var(--income); background: var(--ok-bg); font-weight: 650; }
+  .tag.kind-expense { color: var(--expense); border-color: var(--expense); background: var(--err-bg); font-weight: 650; }
   .buckets { display: block; }
   .bucket-section[data-section="needs"] > h2, .bucket-section[data-section="needs"] .bucket-title { color: var(--b-needs); }
   .bucket-section[data-section="wants"] > h2, .bucket-section[data-section="wants"] .bucket-title { color: var(--b-wants); }
@@ -278,7 +280,24 @@
   .donut-tip .t { font-weight: 650; white-space: nowrap; }
   .donut-tip .s { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   #message-bar button { min-height: 36px; }
+  .ledger-select {
+    appearance: none; -webkit-appearance: none;
+    font-family: var(--font-mono); font-size: .9rem; color: var(--ink);
+    background-color: var(--surface); border: 1px solid var(--muted); border-radius: 6px;
+    padding: 7px 30px 7px 10px; min-height: 36px; max-width: 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%236b6353' stroke-width='2'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 9px center;
+  }
+  @media (prefers-color-scheme: dark) {
+    .ledger-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23a89d86' stroke-width='2'/%3E%3C/svg%3E"); }
+  }
+  :root[data-theme="dark"] .ledger-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23a89d86' stroke-width='2'/%3E%3C/svg%3E"); }
+  :root[data-theme="light"] .ledger-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%236b6353' stroke-width='2'/%3E%3C/svg%3E"); }
   .assign-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .assign-row .note { flex: 1 1 10rem; margin-top: 0; }
+  #unassigned .rowline { padding: 8px; margin-inline: -8px; border-radius: 6px; }
+  #unassigned .rowline:hover { background: var(--nav-selected); }
+  #unassigned .num { font-weight: 650; }
   .assign-row label { display: inline-flex; gap: 4px; align-items: center; margin-top: 0; font-size: .9rem; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; font-size: .95rem; }
   th { text-align: left; color: var(--muted); font-weight: 600; font-size: .82rem; padding: 6px; border-bottom: 1px solid var(--line); }
@@ -311,7 +330,7 @@
     .donut-seg, .alloc-fill, .donut-dot { forced-color-adjust: none; }
     .donut-seg:focus-visible { outline: 3px solid Highlight; }
   }
-  label:has(> input[type="checkbox"]) { min-height: 36px; display: inline-flex; align-items: center; }
+  label:has(> input[type="checkbox"]) { min-height: 36px; display: inline-flex; align-items: center; gap: 10px; }
   .inline-actions > label { margin-top: 0; }
   .add-concept { margin-top: 12px; }
   .confirm-panel p { margin: 0; }
@@ -422,10 +441,10 @@
       <div id="bulk-bar" class="inline-actions" hidden>
         <label><input type="checkbox" id="bulk-select-all"> Seleccionar todo</label>
         <span>Asignar seleccionados a</span>
-        <select id="bulk-picker" aria-label="Destino para la asignación en lote"></select>
+        <select id="bulk-picker" class="ledger-select" aria-label="Destino para la asignación en lote"></select>
         <span id="bulk-new-wrap" hidden>
           <input id="bulk-new-name" type="text" placeholder="Nuevo concepto" aria-label="Nombre del nuevo concepto (lote)">
-          <select id="bulk-new-section" aria-label="Sección del nuevo concepto (lote)">
+          <select id="bulk-new-section" class="ledger-select" aria-label="Sección del nuevo concepto (lote)">
             <option value="needs">Necesidades</option>
             <option value="wants">Caprichos</option>
             <option value="savings">Ahorro</option>
@@ -1853,7 +1872,7 @@
       const label = h("label", "concept-name");
       label.appendChild(checkbox);
       label.appendChild(document.createTextNode(" " + group.category + " "));
-      label.appendChild(h("span", "tag", group.kind === "income" ? "Ingreso" : "Gasto"));
+      label.appendChild(h("span", "tag " + (group.kind === "income" ? "kind-income" : "kind-expense"), group.kind === "income" ? "Ingreso" : "Gasto"));
       label.appendChild(document.createTextNode(" · " + group.count + " movimientos"));
       block.appendChild(label);
       block.appendChild(h("span", "num", formatCents(group.total_cents)));
@@ -1866,7 +1885,7 @@
 
       // Single destination picker: existing kind-coherent concepts (optgroup
       // by section) plus a final «+ Nuevo concepto...» option.
-      const picker = h("select");
+      const picker = h("select", "ledger-select");
       picker.setAttribute("aria-label", "Destino para " + group.category);
       if (existingItems.length === 0) {
         const none = h("option", null, "(sin conceptos: crea el primero)");
@@ -1900,7 +1919,7 @@
       newInput.placeholder = "nombre del concepto";
       newInput.setAttribute("aria-label", "Nuevo concepto para " + group.category);
       newInput.setAttribute("list", "eq-concept-list");
-      const sectionSel = h("select");
+      const sectionSel = h("select", "ledger-select");
       sectionSel.setAttribute("aria-label", "Sección del nuevo concepto para " + group.category);
       for (const section of coherent) {
         const opt = h("option", null, SECTION_LABELS[section]);
