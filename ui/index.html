@@ -256,9 +256,15 @@
       </div>
       <div class="rows" style="margin-top:12px">
         <div class="rowline">
-          <label for="salary-input" class="k">Sueldo (plan)</label>
-          <span><input id="salary-input" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-label="Sueldo planificado"> €
-            · <span class="k">real</span> <span id="salary-real" class="num pos"></span></span>
+          <span class="k">Sueldo (plan)</span>
+          <span class="ratio" id="salary-ratio" role="img" tabindex="0" aria-label="Sueldo: sin datos todavía">
+            <span class="real mut">0,00 €</span><span class="sep"> / </span>
+            <span class="planwrap">
+              <span class="plan">0,00 €</span>
+              <button type="button" class="pencil-btn" id="salary-pencil" aria-label="Editar sueldo planificado" title="Editar sueldo planificado"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M11.3 2.3l2.4 2.4L6 12.4l-3.2.8.8-3.2z"/></svg></button>
+              <span class="plan-edit" id="salary-edit"><input id="salary-input" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-label="Sueldo planificado"> €</span>
+            </span>
+          </span>
         </div>
         <div id="income-extras"></div>
         <div class="rowline">
@@ -1085,7 +1091,12 @@
     document.getElementById("month-label").textContent = monthLabel();
     const salaryInput = document.getElementById("salary-input");
     salaryInput.value = centsToText(view.salary_planned_cents);
-    document.getElementById("salary-real").textContent = signedCents(view.salary_real_cents);
+    lastSalaryPlannedCents = view.salary_planned_cents;
+    const salaryRatio = ratioSpan(view.salary_real_cents, view.salary_planned_cents,
+      "income_extra", signedCents(view.salary_real_cents),
+      { pencilBtn: document.getElementById("salary-pencil"), planEdit: document.getElementById("salary-edit") });
+    salaryRatio.id = "salary-ratio";
+    document.getElementById("salary-ratio").replaceWith(salaryRatio);
     document.getElementById("planned-income").textContent = formatCents(view.planned_income_cents);
     document.getElementById("objectives-note").hidden = view.planned_income_cents === 0;
 
@@ -1496,7 +1507,25 @@
     if (!e.relatedTarget || !presupuestoPanel.contains(e.relatedTarget)) budgetDirty = false;
   });
 
+  let lastSalaryPlannedCents = 0;
   const salaryInputEl = document.getElementById("salary-input");
+  const salaryEditEl = document.getElementById("salary-edit");
+  document.getElementById("salary-pencil").addEventListener("click", () => {
+    salaryEditEl.closest(".planwrap").classList.add("editing");
+    salaryInputEl.focus();
+    salaryInputEl.select && salaryInputEl.select();
+  });
+  salaryEditEl.addEventListener("focusout", (e) => {
+    const wrap = salaryEditEl.closest(".planwrap");
+    if (!wrap.contains(e.relatedTarget)) wrap.classList.remove("editing");
+  });
+  salaryInputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      salaryInputEl.value = centsToText(lastSalaryPlannedCents);
+      salaryEditEl.closest(".planwrap").classList.remove("editing");
+      salaryInputEl.blur();
+    }
+  });
   salaryInputEl.addEventListener("input", () => salaryInputEl.removeAttribute("aria-invalid"));
   salaryInputEl.addEventListener("change", async (event) => {
     try {
@@ -1512,9 +1541,7 @@
   });
 
   document.getElementById("headline-salary-cta").addEventListener("click", () => {
-    const el = document.getElementById("salary-input");
-    el.focus();
-    el.select();
+    document.getElementById("salary-pencil").click();
   });
 
   document.getElementById("month-prev").addEventListener("click", () => goToMonth(() => shiftMonth(-1)));

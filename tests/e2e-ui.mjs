@@ -182,6 +182,17 @@ try {
   });
   check("Enter en el botón lápiz enfoca el input",
     await page.locator(".concept-row", { hasText: "Ocio" }).locator(".plan-edit").isVisible());
+  // Salary row follows the same pattern: ratio with pencil right of the planned figure.
+  check("sueldo con lápiz a la derecha del planificado en su ratio",
+    await page.locator("#salary-ratio .planwrap .pencil-btn").isVisible());
+  await page.locator("#salary-ratio").scrollIntoViewIfNeeded();
+  const salaryBox = await page.locator("#salary-ratio .planwrap").boundingBox();
+  await page.mouse.move(salaryBox.x + salaryBox.width / 2, salaryBox.y + salaryBox.height / 2, { steps: 3 });
+  await page.waitForFunction(() =>
+    document.querySelector("#salary-ratio .planwrap").matches(":hover") &&
+    getComputedStyle(document.getElementById("salary-edit")).display !== "none");
+  check("hover en el sueldo revela su input",
+    await page.locator("#salary-input").isVisible());
 
   // 1) Tab switch + populated rendering (amounts and percentages, no NaN).
   await page.click('[data-tab="inversiones"]');

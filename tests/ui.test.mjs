@@ -155,6 +155,8 @@ test("presupuesto dense rows: pencil edit, ratio tooltip, movements detail witho
   assert.ok(html.includes('setAttribute("role", "img")'), "ratio needs img role");
   assert.ok(html.includes("prefers-reduced-motion"), "reduced-motion block missing");
   assert.ok(html.includes("ensureDetail"), "lazy detail builder missing");
+  assert.ok(html.includes('id="salary-pencil"') && html.includes('id="salary-ratio"'),
+    "salary row must reuse the ratio + pencil pattern");
 });
 
 test("formatCents formats cents as es-ES euros text", () => {
