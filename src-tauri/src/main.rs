@@ -12,7 +12,7 @@ use neifinance_core::{
     validate_budget_section, validate_concept_name, validate_new_tx, validate_non_empty,
     validate_portfolio_item, AddOutcome, ApplySummary,
     AssignSummary, BackupInfo, BackupOutcome, BackupSettings, BudgetView, DeletedTx, Equivalence,
-    MergeReport, NewTx, PortfolioItem, PortfolioView, Summary, Tx, UnassignedGroup,
+    MergeReport, NewTx, PortfolioItem, PortfolioView, Summary, Tx, UiSettings, UnassignedGroup,
 };
 
 use std::path::Path;
@@ -243,6 +243,17 @@ fn replace_import(path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn get_ui_settings() -> Result<UiSettings, String> {
+    neifinance_core::load_ui_settings()
+}
+
+#[tauri::command]
+fn save_ui_settings(settings: UiSettings) -> Result<UiSettings, String> {
+    neifinance_core::save_ui_settings(&settings)?;
+    neifinance_core::load_ui_settings()
+}
+
+#[tauri::command]
 fn get_backup_settings() -> Result<BackupSettings, String> {
     neifinance_core::load_backup_settings()
 }
@@ -289,6 +300,8 @@ fn main() {
             replace_import,
             get_backup_settings,
             save_backup_settings,
+            get_ui_settings,
+            save_ui_settings,
             maybe_run_due_backup
         ])
         .build(tauri::generate_context!())

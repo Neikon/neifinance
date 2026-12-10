@@ -304,13 +304,17 @@ Una barra segmentada bajo el saldo: el ancho de cada parte es su objetivo sobre 
 
 Pestañas de texto a la derecha del wordmark; activa con fondo `--nav-selected`. `Alt+1…5` cambian (también dentro de campos), `←/→` en la tablist, `/` busca en Movimientos, `Alt+←/→` cambia de mes en Presupuesto y `Alt+M` abre el alta. Todo visible en el panel «Atajos» de la cabecera.
 
+### Preferences (Apariencia, Ajustes)
+
+Tema (sistema/claro/oscuro), densidad (cómoda/compacta), escala de texto (100/112/125 %) y restauración de la última pestaña. Se persisten con `save_ui_settings` de core en `ui-settings.json` junto a la DB y se aplican con `data-theme`/`data-density`/`data-fontscale` en `<html>` al arrancar. El servidor MCP no las toca.
+
 ## Do's and Don'ts
 
 ### Do:
 
 - **Do** mantener toda cifra en mono tabular es-ES (The Tabular Rule).
 - **Do** anclar cada cabecera de bucket a un único denominador visible (el objetivo); el plan, atenuado.
-- **Do** conmutar el tema solo con `prefers-color-scheme`; claro y oscuro comparten estructura.
+- **Do** usar el tema del sistema por defecto (`prefers-color-scheme`) y permitir forzar claro/oscuro desde Ajustes; la preferencia se guarda en el backend (`ui-settings.json` vía core), nunca en el webview. Claro y oscuro comparten estructura; el override va por `[data-theme]` duplicando los tokens (CSS plano no comparte bloque entre media query y atributo). Densidad compacta y escala de texto 100/112/125% son también preferencias backend (`data-density` / `data-fontscale` en `<html>`).
 - **Do** usar el rojo solo en el exceso/gasto/borrado (The Excess Rule).
 - **Do** dejar que la hoja mande: una sola sombra de token, filetes en vez de tarjetas anidadas.
 

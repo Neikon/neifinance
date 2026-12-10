@@ -95,6 +95,10 @@ function mockBridge() {
       }
       case "maybe_run_due_backup":
         return "NotConfigured";
+      case "get_ui_settings":
+        return { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto" };
+      case "save_ui_settings":
+        return args.settings;
       case "list_portfolio":
         return view();
       case "add_portfolio_item": {

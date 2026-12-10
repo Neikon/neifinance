@@ -20,7 +20,8 @@
     --chart-1: #33526b; --chart-2: #146c43; --chart-3: #7a3b2e; --chart-4: #8a6d3b; --chart-5: #5d6b48; --chart-6: #8d8574;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
       --bg: #12100d; --surface: #1b1813; --ink: #ece5d4; --muted: #a89d86;
       --line: #3d362a; --accent: #4cc38a; --accent-ink: #10130d; --expense: #e0705a; --income: #4cc38a;
       --track: #2c2618; --selection: #4a3d22; --focus-ring: #9db8cc;
@@ -31,9 +32,38 @@
       --nav-selected: #2c2618; --neutral-bg: #2a251b;
     }
   }
+  /* Explicit theme preference (backend-persisted ui-settings.json): the
+     attribute selectors duplicate the token blocks above on purpose —
+     plain CSS cannot share one declaration block across a media query
+     and an attribute selector. Keep in sync with :root / dark tokens. */
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+      --bg: #12100d; --surface: #1b1813; --ink: #ece5d4; --muted: #a89d86;
+      --line: #3d362a; --accent: #4cc38a; --accent-ink: #10130d; --expense: #e0705a; --income: #4cc38a;
+      --track: #2c2618; --selection: #4a3d22; --focus-ring: #9db8cc;
+      --accent-hover: #63d69c; --ok-bg: #1e3324; --err-bg: #3a241c;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .45);
+      --b-needs: #8fb0c9; --b-wants: #d89a84; --b-savings: #4cc38a; --b-income: #4cc38a;
+      --chart-1: #8fb0c9; --chart-2: #4cc38a; --chart-3: #d89a84; --chart-4: #c8a86a; --chart-5: #a9bc8e; --chart-6: #b0a894;
+      --nav-selected: #2c2618; --neutral-bg: #2a251b;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --font-serif: ui-serif, Georgia, "Noto Serif", serif;
+    --font-mono: ui-monospace, "DejaVu Sans Mono", "Noto Sans Mono", monospace;
+    --bg: #e9e2cf; --surface: #f7f3e8; --ink: #211d16; --muted: #6b6353;
+    --line: #cfc4a8; --accent: #146c43; --accent-ink: #ffffff; --expense: #b3261e;
+    --income: #146c43; --radius: 6px;
+    --track: #e4dcc6; --selection: #d9c9a3; --focus-ring: #33526b;
+    --nav-selected: #e7dfc9; --neutral-bg: #ece5d3;
+    --accent-hover: #0f5937; --ok-bg: #dfeadd; --err-bg: #f3ddd4;
+    --shadow: 0 10px 30px rgba(33, 29, 22, .14);
+    --b-needs: #33526b; --b-wants: #7a3b2e; --b-savings: #146c43; --b-income: #146c43;
+    --chart-1: #33526b; --chart-2: #146c43; --chart-3: #7a3b2e; --chart-4: #8a6d3b; --chart-5: #5d6b48; --chart-6: #8d8574;
+  }
   * { box-sizing: border-box; }
   body {
-    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    font: 1rem/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
     background: var(--bg); color: var(--ink); margin: 0;
   }
   ::selection { background: var(--selection); }
@@ -94,7 +124,6 @@
   .alloc-labels { display: flex; gap: 8px; margin-top: 5px; font-size: .82rem; color: var(--muted); }
   .alloc-labels span { min-width: 0; }
   .alloc-fill.hot { background: var(--expense); }
-  .alloc-key { margin-top: 0; }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
   h1 { font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -.02em; }
   h2 { font-size: 1.05rem; margin: 0 0 8px; }
@@ -111,21 +140,15 @@
   .neg { color: var(--expense); font-weight: 650; }
   .balance { font-size: 2.1rem; font-weight: 750; letter-spacing: -.03em; margin: 0 0 6px; }
   .balance.guidance { font-size: 1.25rem; letter-spacing: -.02em; color: var(--ink); }
-  .track { height: 8px; background: var(--track); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin: 6px 0; box-sizing: content-box; }
-  .fill { height: 100%; background: var(--accent); }
-  .fill.hot { background: var(--expense); }
   .tag { font-size: .78rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); }
   .buckets { display: block; }
   .bucket-section[data-section="needs"] > h2, .bucket-section[data-section="needs"] .bucket-title { color: var(--b-needs); }
   .bucket-section[data-section="wants"] > h2, .bucket-section[data-section="wants"] .bucket-title { color: var(--b-wants); }
   .bucket-section[data-section="savings"] > h2, .bucket-section[data-section="savings"] .bucket-title { color: var(--b-savings); }
-  .bucket-section .fill { background: var(--seg, var(--accent)); }
-  .bucket-section .fill.hot { background: var(--expense); }
   .buckets .crow .right { gap: 8px; }
   .bucket-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .bucket-head h2 { margin: 0; }
   .bucket-head .obj { color: var(--muted); font-size: .9rem; }
-  .bucket-stats .plan-note { color: var(--muted); font-size: .85rem; }
   .bucket-stats { display: flex; gap: 14px; align-items: center; margin-left: auto; font-size: .9rem; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
   .bucket-stats .k { color: var(--muted); }
   .concepts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr)); gap: 6px 24px; margin-top: 10px; }
@@ -160,13 +183,8 @@
   .has-tip::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(260px, 90vw); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; font-weight: 400; text-align: left; white-space: normal; opacity: 0; pointer-events: none; transition: opacity 100ms; z-index: 6; }
   .has-tip:hover::after, .has-tip:focus-visible::after { opacity: 1; }
 
-  .planwrap { display: inline-flex; align-items: center; vertical-align: middle; justify-content: flex-end; gap: 4px; min-height: 36px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; border-radius: 8px; }
-  @media (max-width: 560px) {
-    .mnav-main { flex-wrap: wrap; }
-    .monthnav .mlabel { min-width: 0; font-size: 1rem; }
-    .ratio, .ratio .diff { white-space: normal; }
-    .monthnav .mlabel { white-space: normal; }
-  }
+  .planwrap { display: inline-flex; align-items: center; vertical-align: middle; justify-content: flex-end; gap: 4px; min-height: 36px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; border-radius: 8px; flex-wrap: wrap; }
+  .planwrap .field-error { flex-basis: 100%; text-align: right; }
   @media (prefers-reduced-motion: reduce) { button, .chev svg, .donut-seg, .ratio::after, .has-tip::after, .donut-tip { transition: none; } }
   .plan-btn { background: none; border: 0; padding: 0 2px; color: inherit; font: inherit; min-height: 36px; cursor: text; border-radius: 0; display: inline-flex; align-items: center; text-decoration: underline dotted var(--muted); text-underline-offset: 4px; }
   .plan-btn:hover { color: var(--ink); text-decoration-style: solid; }
@@ -271,10 +289,26 @@
   @media (max-width: 900px) {
     #movements-table th:nth-child(5), #movements-table td:nth-child(5) { display: none; }
   }
+  @media (max-width: 560px) {
+    .mnav-main { flex-wrap: wrap; }
+    .monthnav .mlabel { min-width: 0; font-size: 1rem; }
+    .ratio, .ratio .diff, .cmovs, .plan-edit::after { white-space: normal; }
+    .monthnav .mlabel { white-space: normal; }
+  }
   input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); vertical-align: -3px; }
+  html[data-fontscale="112"] { font-size: 17.92px; }
+  html[data-fontscale="125"] { font-size: 20px; }
+  html[data-density="compact"] .panel { padding: 10px 14px; }
+  html[data-density="compact"] .sheet { padding: 14px 18px; }
+  html[data-density="compact"] .concept-row { padding-top: 4px; }
+  html[data-density="compact"] .rowline { padding-top: 3px; }
+  html[data-density="compact"] nav button { padding: 6px 10px; }
+  html[data-density="compact"] .ledger-section { margin-top: 10px; padding-top: 10px; }
+  html[data-density="compact"] .ghost { padding: 7px 12px; }
+  html[data-density="compact"] .primary { padding: 8px 14px; }
   @media (forced-colors: active) {
-    input, select, button, .panel, .track { border: 1px solid CanvasText; }
-    .donut-seg, .alloc-fill, .fill, .donut-dot { forced-color-adjust: none; }
+    input, select, button, .panel { border: 1px solid CanvasText; }
+    .donut-seg, .alloc-fill, .donut-dot { forced-color-adjust: none; }
     .donut-seg:focus-visible { outline: 3px solid Highlight; }
   }
   label:has(> input[type="checkbox"]) { min-height: 36px; display: inline-flex; align-items: center; }
@@ -309,7 +343,7 @@
       <strong>Atajos de teclado</strong>
       <ul>
         <li><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>5</kbd> cambiar de pestaña (también dentro de campos) · <kbd>←</kbd>/<kbd>→</kbd> con una pestaña seleccionada</li>
-        <li><kbd>/</kbd> buscar movimientos · <kbd>Enter</kbd> guardar · <kbd>Esc</kbd> cancelar ediciones y paneles</li>
+        <li><kbd>/</kbd> buscar movimientos · <kbd>Enter</kbd> guardar · <kbd>Esc</kbd> cancelar ediciones y paneles · <kbd>Ctrl</kbd>+<kbd>Z</kbd> deshacer</li>
         <li><kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> mes anterior/siguiente (en Presupuesto) · <kbd>Alt</kbd>+<kbd>M</kbd> añadir movimiento</li>
       </ul>
     </div>
@@ -328,6 +362,7 @@
           <span id="month-announcer" class="sr-only" aria-live="polite"></span>
           <button class="ghost" id="month-next" aria-label="Mes siguiente">›</button>
           <button class="ghost" id="month-today" type="button">Hoy</button>
+          <span class="note" id="budget-freshness"></span>
         </div>
         <div class="mnav-actions">
           <button class="ghost" id="quick-add" type="button" title="Añadir un movimiento en Movimientos">+ Movimiento</button>
@@ -348,15 +383,13 @@
       </div>
       <p class="sub num" id="headline-sub"></p>
       <div id="alloc" class="alloc" hidden>
-        <p class="note alloc-key">Cada parte ocupa según su objetivo; el relleno es lo real consumido (rojo si supera el objetivo).</p>
         <div class="alloc-bar" id="alloc-bar" role="img" aria-label="Reparto del ingreso planificado entre necesidades, caprichos y ahorro, con el consumo real de cada parte"></div>
         <div class="alloc-labels num" id="alloc-labels"></div>
       </div>
       <button class="ghost" id="headline-salary-cta" type="button" hidden>Escribir sueldo</button>
       <p class="note" id="guidance-steps" hidden>1 · Escribe tu sueldo planificado &nbsp; 2 · Añade tus conceptos con su importe previsto &nbsp; 3 · Lo real de tus movimientos se compara solo.</p>
-      <p class="note" id="budget-freshness"></p>
       <span id="stale-announcer" class="sr-only" aria-live="polite"></span>
-      <p class="ledger-cols">Concepto · Real / Planificado (editable) · Diferencia</p>
+      <p class="ledger-cols">Concepto · Real / Planificado (editable) · Diferencia — la barra reparte el objetivo; el relleno es lo real</p>
       <section class="ledger-section" aria-label="Ingresos">
       <div class="bucket-head">
         <h2 class="bucket-title">Ingresos</h2>
@@ -384,12 +417,6 @@
 
     <div class="buckets" id="buckets"></div>
 
-      <details class="help">
-        <summary>Cómo funciona</summary>
-        <p class="note">El plan es tu foto de este mes (sueldo y conceptos con importe previsto). Lo real viene de tus movimientos. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos 50/30/20 se calculan sobre los ingresos planificados. El saldo grande es el saldo antes de ahorrar, contando TODO lo real del mes; lo sin asignar se muestra aparte, nunca escondido en la cifra.</p>
-        <p class="note" id="objectives-note">Objetivos: 50% necesidades · 30% caprichos · 20% ahorro, sobre tus ingresos planificados</p>
-        <p class="note">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. La diferencia respecto al plan se muestra al final de cada fila, y puedes desplegar un concepto para ver sus movimientos.</p>
-      </details>
     <section class="ledger-section" aria-label="Sin asignar">
       <h2>Sin asignar</h2>
       <div id="bulk-bar" class="inline-actions" hidden>
@@ -408,9 +435,15 @@
         <button class="ghost" id="bulk-apply" type="button">Asignar seleccionados</button>
         <span class="note" id="bulk-hint" hidden></span>
       </div>
-      <p class="note">Asignar mueve los movimientos de este mes a un concepto, crea el concepto en el plan si falta y guarda la equivalencia para la próxima vez.</p>
+      <p class="note">Asignar mueve los movimientos de este mes a un concepto, crea el concepto en el plan si falta y guarda la equivalencia (texto del extracto → concepto) para la próxima vez.</p>
       <div id="unassigned"><p class="note">Nada sin asignar.</p></div>
     </section>
+      <details class="help">
+        <summary>Cómo funciona</summary>
+        <p class="note">El plan es tu foto de este mes (sueldo y conceptos con importe previsto). Lo real viene de tus movimientos. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos 50/30/20 se calculan sobre los ingresos planificados. El saldo grande es el saldo antes de ahorrar, contando TODO lo real del mes; lo sin asignar se muestra aparte, nunca escondido en la cifra.</p>
+        <p class="note" id="objectives-note">Objetivos: 50% necesidades · 30% caprichos · 20% ahorro, sobre tus ingresos planificados</p>
+        <p class="note">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. La diferencia respecto al plan se muestra al final de cada fila, y puedes desplegar un concepto para ver sus movimientos.</p>
+      </details>
     </div>
   </section>
 
@@ -419,6 +452,7 @@
       <h2>Total</h2>
       <div class="balance num" id="portfolio-total">Cargando…</div>
       <p class="sub num" id="portfolio-split"></p>
+      <p class="note" id="portfolio-stale" hidden></p>
       <details class="help">
         <summary>Cómo funciona</summary>
         <p class="note">Entidad es el banco o bróker (p. ej. MyInvestor); Concepto es qué es la partida (p. ej. MSCI World). Total = Ahorros + Cartera. «% del bloque» es la parte de cada fila sobre su bloque, y el gráfico circular reparte el bloque en esa misma proporción.</p>
@@ -467,12 +501,12 @@
   <section id="panel-equivalencias" role="tabpanel" aria-labelledby="tab-equivalencias" hidden>
     <div class="panel">
       <h2>Equivalencias</h2>
-      <p class="note">El agente que clasifica tus movimientos mantiene esta tabla automáticamente; los cambios se aplican al asignar/importar. Añadir o borrar una equivalencia afecta a asignaciones futuras; las ya hechas se quedan.</p>
       <details class="help">
         <summary>Cómo funciona</summary>
         <p class="note">Cada fila dice: si la categoría de un movimiento contiene este texto del extracto (sin distinguir mayúsculas), al asignarlo va a este concepto del presupuesto. Las equivalencias se aplican cuando asignas lo sin asignar; borrar una afecta a las asignaciones futuras, no a las ya hechas.</p>
       </details>
-      <div id="equivalences-list" class="rows"></div>
+      <p class="note" id="eq-stale" hidden></p>
+      <div id="equivalences-list" class="rows"><p class="note">Cargando…</p></div>
       <form id="equivalence-form">
         <p class="note">Coincide si el texto del extracto contiene esto (sin distinguir mayúsculas)</p>
         <label>Texto del extracto <input id="equivalence-pattern" type="text" required list="eq-pattern-list" placeholder="Ej.: SEGCAIXA" aria-describedby="equivalence-error equivalence-preview"></label>
@@ -525,11 +559,12 @@
         </label>
         <label>Buscar <input id="tx-search" type="search" placeholder="categoría o nota" aria-label="Buscar en categoría o nota"></label>
         <button class="ghost" id="load-more" type="button">Cargar más</button>
+        <button class="ghost" id="clear-filters" type="button" hidden>Quitar filtros</button>
       </div>
       <div class="table-scroll">
       <table id="movements-table">
         <thead><tr><th scope="col">Fecha</th><th scope="col">Categoría del extracto</th><th scope="col">Nota</th><th scope="col">Importe</th><th scope="col">Origen</th><th scope="col">Acciones</th></tr></thead>
-        <tbody id="list"></tbody>
+        <tbody id="list"><tr><td colspan="6">Cargando…</td></tr></tbody>
       </table>
       </div>
       <p class="note" id="movements-note"></p>
@@ -581,6 +616,33 @@
     </div>
 
     <div class="panel">
+      <h2>Apariencia</h2>
+      <p class="note">Se guarda en tu equipo, en un fichero junto a la base de datos; el navegador no guarda nada.</p>
+      <span class="field-error" id="pref-error" hidden></span>
+      <label>Tema
+        <select id="pref-theme" aria-describedby="pref-error">
+          <option value="system">Sistema</option>
+          <option value="light">Claro</option>
+          <option value="dark">Oscuro</option>
+        </select>
+      </label>
+      <label>Densidad
+        <select id="pref-density" aria-describedby="pref-error">
+          <option value="comfortable">Cómoda</option>
+          <option value="compact">Compacta</option>
+        </select>
+      </label>
+      <label>Tamaño del texto
+        <select id="pref-fontscale" aria-describedby="pref-error">
+          <option value="100">100 %</option>
+          <option value="112">112 %</option>
+          <option value="125">125 %</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="pref-restore-tab" aria-describedby="pref-error"> Restaurar la última pestaña al abrir</label>
+    </div>
+
+    <div class="panel">
       <h2>Copia automática</h2>
       <p id="backup-notice" class="note" hidden></p>
       <label><input type="checkbox" id="copia-auto-activada"> Activar copia automática</label>
@@ -622,6 +684,7 @@
   function setMessage(kind, text) {
     messageEl.className = kind ? "is-" + kind : "";
     messageEl.textContent = text;
+    if (kind !== "error") messageEl.title = "";
     messageDismissBtn.hidden = !text;
     messageBarEl.classList.toggle("is-empty", !text && undoBtn.hidden);
   }
@@ -696,6 +759,7 @@
     }
   }
   function startUndoCountdown() {
+    if (topUndo() && topUndo().payload && topUndo().payload.sticky) return;
     if (undoTick) clearInterval(undoTick);
     if (undoTimer) clearTimeout(undoTimer);
     undoTick = setInterval(() => {
@@ -730,7 +794,27 @@
     stopUndoTimers();
     undoBtn.hidden = true;
     try {
-      if (payload.type === "salary") {
+      if (payload.type === "tx-delete") {
+        await invoke("delete_transaction", { id: payload.id });
+        lastSignature = null;
+        await refresh(true).catch(() => {});
+      } else if (payload.type === "portfolio-delete") {
+        await invoke("delete_portfolio_item", { id: payload.id });
+        lastPortfolioSig = null;
+        await refreshPortfolio(true).catch(() => {});
+      } else if (payload.type === "equivalence-add") {
+        await invoke("delete_equivalence", { pattern: payload.pattern, section: payload.section });
+        lastEqSig = null;
+        await refreshEquivalences(true).catch(() => {});
+      } else if (payload.type === "tx-update") {
+        await invoke("update_transaction", { id: payload.id, input: payload.input });
+        lastSignature = null;
+        await refresh(true).catch(() => {});
+      } else if (payload.type === "portfolio-update") {
+        await invoke("update_portfolio_item", { id: payload.id, ...payload.prev });
+        lastPortfolioSig = null;
+        await refreshPortfolio(true).catch(() => {});
+      } else if (payload.type === "salary") {
         await invoke("set_salary", { month: payload.month, amount: payload.amount });
         budgetDirty = false;
         await refreshBudget(true).catch(() => {});
@@ -768,6 +852,14 @@
         for (const item of payload.createdItems || []) {
           await invoke("delete_budget_item", { month: item.month, section: item.section, name: item.name }).catch(() => {});
         }
+        const eqRemovals = [...(payload.eqRemovals || []), ...(payload.eqRemove ? [payload.eqRemove] : [])];
+        for (const eq of eqRemovals) {
+          await invoke("delete_equivalence", { pattern: eq.pattern, section: eq.section }).catch(() => {});
+        }
+        if (eqRemovals.length) {
+          lastEqSig = null;
+          await refreshEquivalences(true).catch(() => {});
+        }
         budgetDirty = false;
         await refreshBudget(true).catch(() => {});
       } else if (payload.rows) {
@@ -787,13 +879,31 @@
       }
     } catch (e) {
       undoStack.push(entry);
-      undoRemaining = 10;
-      undoBtn.textContent = "Deshacer (" + undoRemaining + " s)";
-      undoBtn.hidden = false;
-      startUndoCountdown();
+      armUndoDisplay(entry);
+      stopUndoTimers();
+      if (!(entry.payload && entry.payload.sticky)) undoBtn.textContent = "Deshacer";
       showError("No se pudo deshacer: " + plainError(e));
     }
   });
+  // Live amount check: marks the field as soon as the text is complete
+  // enough to judge (trailing separator = still typing, no verdict yet).
+  function liveAmountCheck(input, errEl, allowZero = false) {
+    const v = input.value.trim();
+    if (!v || v.endsWith(",") || v.endsWith(".")) {
+      if (!v) { errEl.hidden = true; input.removeAttribute("aria-invalid"); }
+      return;
+    }
+    const cents = textToCents(v);
+    if (cents === null || (allowZero ? cents < 0 : cents <= 0)) {
+      errEl.textContent = "Importe no válido: usa 1.234,56 (p. ej. 12,50).";
+      errEl.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+    } else {
+      errEl.hidden = true;
+      input.removeAttribute("aria-invalid");
+    }
+  }
+
   // Plain euro text for editable inputs (no thousands separator needed).
   function centsToText(cents) {
     const abs = Math.abs(cents);
@@ -891,9 +1001,10 @@
     const cancel = h("button", "ghost", "Cancelar"); cancel.type = "button";
     save.addEventListener("click", async () => {
       errSpan.hidden = true;
+      save.disabled = true;
       const fields = { date: dateIn, kind: kindSel, amount: amtIn, category: catIn };
       try {
-        await invoke("update_transaction", {
+        const updated = await invoke("update_transaction", {
           id: tx.id,
           input: {
             date: dateIn.value,
@@ -905,17 +1016,23 @@
         });
         lastSignature = null;
         await refresh(true).catch(() => {});
-        showOk("Guardado");
+        save.disabled = false;
+        showDeleted("Guardado", {
+          type: "tx-update", id: updated.id,
+          input: { date: tx.date, kind: tx.kind, amount: centsToText(tx.amount_cents), category: tx.category, note: tx.note || "" },
+        });
       } catch (e) {
         const msg = String(e);
         const shown = plainError(e);
         errSpan.textContent = "No se pudo guardar: " + shown;
+        errSpan.title = shown.startsWith("No se pudo completar") ? String(e) : "";
         errSpan.hidden = false;
         const bad = /amount/i.test(msg) ? amtIn : /date/i.test(msg) ? dateIn
           : /category/i.test(msg) ? catIn : /kind/i.test(msg) ? kindSel : amtIn;
         bad.setAttribute("aria-invalid", "true");
         bad.focus();
         showError("Revisa el campo marcado.");
+        save.disabled = false;
       }
     });
     tdAct.replaceChildren(save, cancel);
@@ -935,6 +1052,7 @@
     for (const inp of [dateIn, catIn, noteIn, amtIn]) {
       inp.addEventListener("input", () => inp.removeAttribute("aria-invalid"));
     }
+    amtIn.addEventListener("input", () => liveAmountCheck(amtIn, errSpan));
     dateIn.focus();
     dateIn.select && dateIn.select();
   }
@@ -1003,11 +1121,14 @@
     if (visible.length !== movTxs.length) parts.push(visible.length + " de " + movTxs.length + " cargados coinciden con el filtro");
     noteEl.textContent = parts.join(" · ");
     document.getElementById("load-more").style.visibility = movTxs.length >= movLimit ? "visible" : "hidden";
+    document.getElementById("clear-filters").hidden = !(movMonth || movSearch);
   }
 
   async function refresh(force = false) {
+    document.getElementById("panel-movimientos").setAttribute("aria-busy", "true");
     const summary = await invoke("get_summary");
     const txs = await invoke("list_transactions", { limit: movLimit });
+    document.getElementById("panel-movimientos").removeAttribute("aria-busy");
     const signature =
       summary.income_cents + "/" + summary.expense_cents + "/" + summary.count +
       ":" + txs.map((tx) => tx.id).join(",") + ":" + movLimit;
@@ -1018,7 +1139,11 @@
     if (!force) {
       const panel = document.getElementById("panel-movimientos");
       const ae = document.activeElement;
-      if (panel && ae && ae !== document.body && panel.contains(ae)) return;
+      if (panel && ae && ae !== document.body && panel.contains(ae)) {
+        document.getElementById("movements-note").textContent =
+          "Hay datos nuevos sin mostrar mientras editas (sal del campo para verlos).";
+        return;
+      }
     }
     lastSignature = signature;
     movTxs = txs;
@@ -1052,7 +1177,19 @@
     renderMovements();
   }
 
-  monthFilterEl.addEventListener("change", () => { movMonth = monthFilterEl.value; renderMovements(); });
+  monthFilterEl.addEventListener("change", () => {
+    movMonth = monthFilterEl.value;
+    if (movMonth && movLimit < 1000) {
+      movLimit = 1000;
+      lastSignature = null;
+      refresh(true).catch(() => {});
+    } else renderMovements();
+  });
+  document.getElementById("clear-filters").addEventListener("click", () => {
+    monthFilterEl.value = ""; movMonth = "";
+    searchEl.value = ""; movSearch = "";
+    renderMovements();
+  });
   let searchTimer = null;
   searchEl.addEventListener("input", () => {
     movSearch = searchEl.value;
@@ -1089,8 +1226,11 @@
       addErrorEl.hidden = true;
     });
   }
+  document.getElementById("amount").addEventListener("input", (e) => liveAmountCheck(e.target, addErrorEl));
   document.getElementById("add-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
     const amountText = document.getElementById("amount").value;
     const categoryText = document.getElementById("category").value;
     const dateText = dateEl.value;
@@ -1114,7 +1254,8 @@
       if (result.outcome === "Inserted") {
         const cents = textToCents(amountText);
         const amt = cents === null ? amountText.trim() + " €" : formatCents(cents);
-        showOk("Añadido: " + amt + " · " + categoryText + " · " + movementDate(dateText));
+        showDeleted("Añadido: " + amt + " · " + categoryText + " · " + movementDate(dateText),
+          { type: "tx-delete", id: result.id });
       } else {
         const cents = textToCents(amountText);
         const amt = cents === null ? amountText.trim() + " €" : formatCents(cents);
@@ -1124,12 +1265,15 @@
       const msg = String(e);
       const shown = plainError(e);
       addErrorEl.textContent = "No se pudo guardar: " + shown;
+      addErrorEl.title = shown.startsWith("No se pudo completar") ? String(e) : "";
       addErrorEl.hidden = false;
       const bad = /amount/i.test(msg) ? addFieldEls.amount : /date/i.test(msg) ? addFieldEls.date
         : /category/i.test(msg) ? addFieldEls.category : /kind/i.test(msg) ? addFieldEls.kind : addFieldEls.amount;
       bad.setAttribute("aria-invalid", "true");
       bad.focus();
       showError("Revisa el campo marcado.");
+    } finally {
+      submitBtn.disabled = false;
     }
   });
 
@@ -1195,13 +1339,19 @@
       } else showOk("Guardado");
     } catch (e) {
       if (inputEl) inputEl.disabled = false;
-      if (errEl) { errEl.textContent = "No se pudo guardar: " + plainError(e); errEl.hidden = false; }
+      if (errEl) {
+        const mappedErr = plainError(e);
+        errEl.textContent = "No se pudo guardar: " + mappedErr;
+        errEl.title = mappedErr.startsWith("No se pudo completar") ? String(e) : "";
+        errEl.hidden = false;
+      }
       if (inputEl) inputEl.setAttribute("aria-invalid", "true");
       if (inputEl && refocus) inputEl.focus();
       showError(errEl ? "Revisa el campo marcado." : "No se pudo guardar: " + plainError(e));
-      return;
+      return false;
     }
     if (inputEl) inputEl.disabled = false;
+    return true;
   }
   async function removeBudgetItem(item) {
     openConcepts.delete(item.section + "|" + item.name);
@@ -1289,6 +1439,7 @@
     if (edit) {
       plan = h("span", "planwrap");
       plan.append(edit.planBtn, edit.planEdit);
+      if (edit.planErr) plan.appendChild(edit.planErr);
     } else {
       plan = h("span", "plan", formatCents(plannedCents));
     }
@@ -1347,16 +1498,25 @@
     const isOpen = openConcepts.has(key);
     if (isOpen) row.classList.add("open");
     const crow = h("div", "crow");
-    // Detail DOM is built lazily on first open, not on every repaint.
+    // Detail DOM is built once at row creation (CSS keeps it hidden until open),
+    // so the chevron's aria-controls resolves from the first render.
+    const detailId = "detail-" + (++planErrSeq);
     let detailBuilt = false;
     const ensureDetail = () => {
-      if (!detailBuilt && movements.length) { row.appendChild(detailEl(item, movements)); detailBuilt = true; }
+      if (!detailBuilt && movements.length) {
+        const det = detailEl(item, movements);
+        det.id = detailId;
+        row.appendChild(det);
+        detailBuilt = true;
+      }
     };
+    if (movements.length) ensureDetail();
     if (movements.length) {
       const chev = h("button", "chev");
       chev.type = "button";
       chev.setAttribute("aria-expanded", String(isOpen));
       chev.setAttribute("aria-label", "Ver movimientos de " + item.name + " (" + movements.length + ")");
+      chev.setAttribute("aria-controls", detailId);
       chev.appendChild(inlineSvg("", "M6 3l5 5-5 5"));
       chev.addEventListener("click", () => {
         const open = row.classList.toggle("open");
@@ -1381,18 +1541,18 @@
     planErr.id = "plan-error-" + (++planErrSeq);
     input.setAttribute("aria-describedby", planErr.id);
     const hidePlanErr = () => { planErr.hidden = true; };
-    input.addEventListener("input", () => { input.removeAttribute("aria-invalid"); hidePlanErr(); });
-    let skipBlurSave = false;
+    input.addEventListener("input", () => { input.removeAttribute("aria-invalid"); hidePlanErr(); liveAmountCheck(input, planErr); });
+    let enterSavedValue = null;
     input.addEventListener("change", () => {
-      if (skipBlurSave) { skipBlurSave = false; return; }
+      if (enterSavedValue !== null && input.value === enterSavedValue) { enterSavedValue = null; return; }
       saveBudgetItem(item.section, item.name, input.value, input, planErr, item.planned_cents, false);
     });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
-        skipBlurSave = true;
-        saveBudgetItem(item.section, item.name, input.value, input, planErr, item.planned_cents, true);
-        input.blur();
+        enterSavedValue = input.value;
+        saveBudgetItem(item.section, item.name, input.value, input, planErr, item.planned_cents, true)
+          .then((ok) => { if (!ok) enterSavedValue = null; });
       }
       else if (e.key === "Escape") {
         input.value = centsToText(item.planned_cents);
@@ -1411,7 +1571,7 @@
       input.select && input.select();
     });
     const planEdit = h("span", "plan-edit");
-    planEdit.append(input, document.createTextNode(" €"), planErr);
+    planEdit.append(input, document.createTextNode(" €"));
     planEdit.addEventListener("focusout", (e) => {
       const wrap = planEdit.closest(".planwrap");
       if (!wrap.contains(e.relatedTarget)) wrap.classList.remove("editing");
@@ -1420,7 +1580,7 @@
     const realText = item.section === "income_extra"
       ? signedCents(item.real_cents) : formatCents(item.real_cents);
     right.appendChild(ratioSpan(item.real_cents, item.planned_cents, item.section, realText,
-      { planBtn, planEdit }));
+      { planBtn, planEdit, planErr }));
     if (movements.length) {
       right.appendChild(h("span", "cmovs",
         movements.length + (movements.length === 1 ? " mov." : " movs.")));
@@ -1453,7 +1613,7 @@
     amountInput.value = "";
     amountInput.setAttribute("aria-label", "Importe del concepto");
     amountInput.setAttribute("aria-describedby", errSpan.id);
-    amountInput.addEventListener("input", () => { amountInput.removeAttribute("aria-invalid"); errSpan.hidden = true; });
+    amountInput.addEventListener("input", () => { amountInput.removeAttribute("aria-invalid"); errSpan.hidden = true; liveAmountCheck(amountInput, errSpan); });
     nameInput.addEventListener("input", () => { nameInput.removeAttribute("aria-invalid"); errSpan.hidden = true; });
     const add = h("button", "ghost", "Añadir");
     add.type = "button";
@@ -1489,7 +1649,7 @@
       const norm = (s) => String(s).trim().toLowerCase();
       return txs.filter((tx) => tx.date.slice(0, 7) === budgetMonth && tx.kind === kind
         && norm(tx.category) === norm(category));
-    } catch { return []; }
+    } catch { return null; }
   }
 
   let currentBudgetView = null;
@@ -1632,7 +1792,6 @@
       card.style.setProperty("--seg", "var(--b-" + bucket.section + ")");
       const bhead = h("div", "bucket-head");
       bhead.appendChild(h("h2", "bucket-title", SECTION_LABELS[bucket.section] + " · " + (SECTION_PCT[bucket.section] || "")));
-      bhead.appendChild(h("span", "obj num", "Objetivo " + formatCents(bucket.target_cents)));
       const over = bucket.consumed_pct > 100;
       const stats = h("div", "bucket-stats");
       const pctEl = h("span");
@@ -1655,10 +1814,6 @@
           h("span", "num neg", formatCents(-bucket.remaining_cents)));
       }
       stats.appendChild(remEl);
-      const planPct = bucket.target_cents > 0
-        ? Math.round((bucket.planned_cents * 100) / bucket.target_cents) : 0;
-      stats.appendChild(h("span", "plan-note num",
-        "Plan " + formatCents(bucket.planned_cents) + " · " + planPct + " % del objetivo"));
       bhead.appendChild(stats);
       card.appendChild(bhead);
 
@@ -1779,7 +1934,6 @@
         const isNew = picker.value === "__new__";
         newWrap.hidden = !isNew;
         const dest = resolveDest();
-        assignBtn.disabled = !dest;
         if (picker.value === "__new__" && !newInput.value.trim()) {
           consequence.textContent = "Escribe el nombre del nuevo concepto";
         } else if (dest) {
@@ -1799,6 +1953,7 @@
         }
         dupWarn.textContent = warn;
         dupWarn.hidden = !warn;
+        assignBtn.disabled = !dest || !!warn;
       }
       picker.addEventListener("change", syncAssign);
       newInput.addEventListener("input", () => { newInput.removeAttribute("aria-invalid"); errSpan.hidden = true; syncAssign(); });
@@ -1818,8 +1973,12 @@
           field.focus();
           return;
         }
+        assignBtn.disabled = true;
         try {
-          const rowsBefore = await captureGroupRows(group.category, group.kind);
+          const capturedRows = await captureGroupRows(group.category, group.kind);
+          const rowsBefore = capturedRows || [];
+          const eqExisted = !knownEquivalencesFresh || knownEquivalences.some((eq) =>
+            eq.section === dest.section && eq.pattern.trim().toLowerCase() === group.category.trim().toLowerCase());
           const r = await invoke("assign_unassigned", {
             month: budgetMonth,
             fromCategory: group.category,
@@ -1833,16 +1992,19 @@
           if (rowsBefore.length) {
             showDeleted(txt, {
               type: "unassign", sticky: true, rows: rowsBefore,
+              eqRemove: capturedRows && !eqExisted ? { pattern: group.category, section: dest.section } : null,
               createdItems: r.created_item ? [{ month: budgetMonth, section: dest.section, name: dest.conceptName }] : [],
             });
           } else showOk(txt);
         } catch (e) {
-          const msg = "No se pudo asignar: " + plainError(e);
-          errSpan.textContent = msg;
+          errSpan.textContent = "No se pudo asignar: " + plainError(e);
+          errSpan.title = plainError(e).startsWith("No se pudo completar") ? String(e) : "";
           errSpan.hidden = false;
           dest.field.setAttribute("aria-invalid", "true");
           dest.field.focus();
-          showError(msg);
+          showError("Revisa el campo marcado.");
+        } finally {
+          syncAssign();
         }
       });
       syncAssign();
@@ -1924,6 +2086,17 @@
     const checked = assignGroups.filter((g) => g.checkbox.checked);
     document.getElementById("bulk-bar").hidden = !checked.length;
     const dest = resolveBulkDest();
+    if (dest && document.getElementById("bulk-picker").value === "__new__") {
+      const norm = (s) => s.trim().toLowerCase();
+      const clash = knownConcepts.find((c) => norm(c.name) === norm(dest.conceptName) && c.section !== dest.section);
+      if (clash) {
+        document.getElementById("bulk-apply").disabled = true;
+        hint.textContent = "«" + clash.name + "» ya existe en " + (SECTION_LABELS[clash.section] || clash.section)
+          + "; usa ese destino o cambia la sección";
+        hint.hidden = false;
+        return;
+      }
+    }
     const kinds = new Set(checked.map((g) => g.group.kind));
     const compatible = dest ? checked.filter((g) => g.coherent.includes(dest.section)) : [];
     document.getElementById("bulk-apply").disabled = !dest || compatible.length === 0;
@@ -1954,17 +2127,23 @@
     syncBulkHint();
   });
   document.getElementById("bulk-apply").addEventListener("click", async () => {
+    document.getElementById("bulk-apply").disabled = true;
     const dest = resolveBulkDest();
-    if (!dest) { showError("Elige un destino para la asignación en lote"); return; }
+    if (!dest) { showError("Elige un destino para la asignación en lote"); syncBulkHint(); return; }
     const checked = assignGroups.filter((g) => g.checkbox.checked);
-    if (!checked.length) { showError("Selecciona al menos un grupo sin asignar"); return; }
+    if (!checked.length) { showError("Selecciona al menos un grupo sin asignar"); syncBulkHint(); return; }
     let groups = 0, movs = 0;
     const skippedNames = [];
-    const undoRows = [], createdItems = [];
+    const undoRows = [], createdItems = [], eqRemovals = [];
+    let anyCaptureFailed = false;
     for (const g of checked) {
       if (!g.coherent.includes(dest.section)) { skippedNames.push("«" + g.group.category + "»"); continue; }
       try {
-        const rowsBefore = await captureGroupRows(g.group.category, g.group.kind);
+        const capturedRows = await captureGroupRows(g.group.category, g.group.kind);
+        if (!capturedRows) anyCaptureFailed = true;
+        const rowsBefore = capturedRows || [];
+        const eqExisted = !knownEquivalencesFresh || knownEquivalences.some((eq) =>
+          eq.section === dest.section && eq.pattern.trim().toLowerCase() === g.group.category.trim().toLowerCase());
         const r = await invoke("assign_unassigned", {
           month: budgetMonth,
           fromCategory: g.group.category,
@@ -1973,11 +2152,27 @@
         });
         groups += 1;
         movs += r.retagged + r.merged;
-        undoRows.push(...rowsBefore);
-        if (r.created_item) createdItems.push({ month: budgetMonth, section: dest.section, name: dest.conceptName });
+        if (capturedRows) {
+          undoRows.push(...rowsBefore);
+          if (!eqExisted) eqRemovals.push({ pattern: g.group.category, section: dest.section });
+          if (r.created_item) createdItems.push({ month: budgetMonth, section: dest.section, name: dest.conceptName });
+        }
       } catch (e) {
-        showError("No se pudo asignar «" + g.group.category + "»: " + plainError(e));
+        const hasUndoable = undoRows.length || createdItems.length || eqRemovals.length;
+        if (hasUndoable) {
+          showDeleted("Asignación parcial",
+            { type: "unassign", sticky: true, rows: undoRows, createdItems, eqRemovals });
+        }
+        const mappedBulk = plainError(e);
+        setMessage("error",
+          "Asignación parcial: " + groups + " grupo(s) asignado(s); falló «" + g.group.category + "»: "
+          + (mappedBulk.startsWith("No se pudo completar") ? "error inesperado" : mappedBulk)
+          + (hasUndoable
+            ? (anyCaptureFailed ? ". «Deshacer» revierte lo asignado que pudo capturar." : ". «Deshacer» revierte lo asignado.")
+            : "."));
+        messageEl.title = mappedBulk.startsWith("No se pudo completar") ? String(e) : "";
         await refreshBudget(true).catch(() => {});
+        syncBulkHint();
         return;
       }
     }
@@ -1985,12 +2180,14 @@
     await refreshBudget(true).catch(() => {});
     if (!groups) {
       showError("Ningún grupo seleccionado coincide con ese destino por tipo (ingreso/gasto): " + skippedNames.join(", "));
+      syncBulkHint();
       return;
     }
     let txt = "Asignados " + groups + " grupos (" + movs + " movimientos) a «" + dest.conceptName + "»";
     if (skippedNames.length) txt += " · omitidos por tipo (ingreso/gasto): " + skippedNames.join(", ");
-    if (undoRows.length) showDeleted(txt, { type: "unassign", sticky: true, rows: undoRows, createdItems });
+    if (undoRows.length || createdItems.length || eqRemovals.length) showDeleted(txt, { type: "unassign", sticky: true, rows: undoRows, createdItems, eqRemovals });
     else showOk(txt);
+    syncBulkHint();
   });
 
 
@@ -2069,7 +2266,9 @@
   }
   async function goToMonth(applyFn) {
     if (hasAddRowDraft()) {
-      showError("Termina o cancela el concepto en curso (Esc)");
+      const draft = document.querySelector(".add-row input");
+      if (draft) draft.focus();
+      showError("Termina o cancela el concepto en curso (Esc); te llevamos hasta él.");
       return;
     }
     applyFn();
@@ -2111,8 +2310,8 @@
     }
   });
   const salaryErrEl = document.getElementById("salary-error");
-  salaryInputEl.addEventListener("input", () => { salaryInputEl.removeAttribute("aria-invalid"); salaryErrEl.hidden = true; });
-  let skipSalaryBlurSave = false;
+  salaryInputEl.addEventListener("input", () => { salaryInputEl.removeAttribute("aria-invalid"); salaryErrEl.hidden = true; liveAmountCheck(salaryInputEl, salaryErrEl, true); });
+  let enterSavedSalaryValue = null;
   async function doSalarySave(refocus) {
     const prevCents = lastSalaryPlannedCents;
     const amountText = salaryInputEl.value;
@@ -2126,8 +2325,10 @@
         showDeleted("Sueldo guardado", { type: "salary", month: budgetMonth, amount: centsToText(prevCents) });
       } else showOk("Guardado");
     } catch (e) {
+      enterSavedSalaryValue = null;
       salaryInputEl.disabled = false;
       salaryErrEl.textContent = "No se pudo guardar: " + plainError(e);
+      salaryErrEl.title = plainError(e).startsWith("No se pudo completar") ? String(e) : "";
       salaryErrEl.hidden = false;
       salaryInputEl.setAttribute("aria-invalid", "true");
       if (refocus) salaryInputEl.focus();
@@ -2137,13 +2338,15 @@
   salaryInputEl.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      skipSalaryBlurSave = true;
+      enterSavedSalaryValue = salaryInputEl.value;
       doSalarySave(true);
-      salaryInputEl.blur();
     }
   });
   salaryInputEl.addEventListener("change", () => {
-    if (skipSalaryBlurSave) { skipSalaryBlurSave = false; return; }
+    if (enterSavedSalaryValue !== null && salaryInputEl.value === enterSavedSalaryValue) {
+      enterSavedSalaryValue = null;
+      return;
+    }
     doSalarySave(false);
   });
 
@@ -2197,7 +2400,7 @@
       if (salaryChanges) what.push("el sueldo (" + formatCents(view.salary_planned_cents) + " → " + formatCents(view.salary_real_cents) + ")");
       if (lines.length) what.push(lines.length + (lines.length === 1 ? " concepto" : " conceptos") + ": " + lines.join("; "));
       text = "Se sobrescribirá" + (what.length > 1 ? "n" : "") + " " + what.join(" y ") +
-        " con los totales reales. Podrás deshacerlo durante 10 s.";
+        " con los totales reales. Podrás deshacerlo sin caducidad desde la barra de avisos.";
     }
     document.getElementById("apply-confirm-text").textContent = text;
     applyConfirmEl.hidden = false;
@@ -2252,16 +2455,41 @@
 
   // ---------- Equivalencias ----------
   let lastEqSig = null;
+  let knownEquivalences = [];
+  let knownEquivalencesFresh = false;
   async function refreshEquivalences(force = false) {
-    const eqs = await invoke("list_equivalences");
+    const panelBusy = document.getElementById("panel-equivalencias");
+    panelBusy.setAttribute("aria-busy", "true");
+    let eqs;
+    try {
+      eqs = await invoke("list_equivalences");
+    } catch (e) {
+      knownEquivalencesFresh = false;
+      throw e;
+    } finally {
+      panelBusy.removeAttribute("aria-busy");
+    }
     const signature = JSON.stringify(eqs);
-    if (signature === lastEqSig) return;
+    if (signature === lastEqSig) {
+      knownEquivalencesFresh = true;
+      document.getElementById("eq-stale").hidden = true;
+      return;
+    }
     if (!force) {
       const panel = document.getElementById("panel-equivalencias");
       const ae = document.activeElement;
-      if (panel && ae && ae !== document.body && panel.contains(ae)) return;
+      if (panel && ae && ae !== document.body && panel.contains(ae)) {
+        knownEquivalencesFresh = false;
+        const stale = document.getElementById("eq-stale");
+        stale.textContent = "Hay datos nuevos sin mostrar mientras editas (sal del campo para verlos).";
+        stale.hidden = false;
+        return;
+      }
     }
     lastEqSig = signature;
+    knownEquivalences = eqs;
+    knownEquivalencesFresh = true;
+    document.getElementById("eq-stale").hidden = true;
     setDatalist("eq-pattern-list", [...new Set(eqs.map((e) => e.pattern))]);
     const conceptNames = new Set([...knownConcepts.map((c) => c.name), ...eqs.map((e) => e.concept_name)]);
     setDatalist("eq-concept-list", [...conceptNames]);
@@ -2415,6 +2643,12 @@
       showError("Revisa el campo marcado.");
       return;
     }
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    const patVal = eqPatternEl.value.trim();
+    const secVal = eqSectionEl.value;
+    const eqExisted = !knownEquivalencesFresh || knownEquivalences.some((eq) =>
+      eq.section === secVal && eq.pattern.trim().toLowerCase() === patVal.toLowerCase());
     try {
       await invoke("upsert_equivalence", {
         pattern: eqPatternEl.value.trim(),
@@ -2426,15 +2660,21 @@
       eqDupWarnEl.hidden = true;
       lastEqSig = null;
       await refreshEquivalences(true).catch(() => {});
-      showOk("Equivalencia guardada");
+      if (!eqExisted) {
+        showDeleted("Equivalencia guardada", { type: "equivalence-add", pattern: patVal, section: secVal });
+      } else showOk("Equivalencia guardada");
     } catch (e) {
       const msg = String(e);
       eqErrorEl.textContent = "No se pudo guardar: " + plainError(e);
+      eqErrorEl.title = plainError(e).startsWith("No se pudo completar") ? String(e) : "";
       eqErrorEl.hidden = false;
+      showError("Revisa el campo marcado.");
       const bad = /pattern/i.test(msg) ? eqPatternEl
         : /concept|section/i.test(msg) ? eqConceptEl : eqPatternEl;
       bad.setAttribute("aria-invalid", "true");
       bad.focus();
+    } finally {
+      submitBtn.disabled = false;
     }
   });
 
@@ -2494,6 +2734,8 @@
     };
     cancel.addEventListener("click", cancelEdit);
     const doSave = async () => {
+      if (save.disabled) return;
+      save.disabled = true;
       errSpan.hidden = true;
       const section = sectionSel.value;
       const entity = entityIn.value;
@@ -2504,16 +2746,24 @@
         await invoke("update_portfolio_item", { id, section, entity, concept, amount });
         lastPortfolioSig = null;
         await refreshPortfolio(true).catch(() => {});
-        showOk("Guardado");
+        save.disabled = false;
+        showDeleted("Guardado", {
+          type: "portfolio-update", id: item.id,
+          prev: { section: item.section, entity: item.entity, concept: item.concept, amount: centsToText(item.amountCents) },
+        });
         focusPortfolioRow({ entity: entity.trim(), concept: concept.trim(), section });
       } catch (e) {
         const msg = String(e);
-        errSpan.textContent = "No se pudo guardar: " + plainError(e);
+        const mappedPfEdit = plainError(e);
+        errSpan.textContent = "No se pudo guardar: " + mappedPfEdit;
+        errSpan.title = mappedPfEdit.startsWith("No se pudo completar") ? String(e) : "";
         errSpan.hidden = false;
+        showError("Revisa el campo marcado.");
         const bad = /section|bloque/i.test(msg) ? sectionSel : /entity|entidad/i.test(msg) ? entityIn
           : /concept/i.test(msg) ? conceptIn : /amount|importe|inválido|invalid/i.test(msg) ? amtIn : amtIn;
         bad.setAttribute("aria-invalid", "true");
         bad.focus();
+        save.disabled = false;
       }
     };
     save.addEventListener("click", doSave);
@@ -2526,6 +2776,7 @@
     for (const inp of [entityIn, conceptIn, amtIn]) {
       inp.addEventListener("input", () => { inp.removeAttribute("aria-invalid"); errSpan.hidden = true; });
     }
+    amtIn.addEventListener("input", () => liveAmountCheck(amtIn, errSpan));
     sectionSel.addEventListener("input", () => { sectionSel.removeAttribute("aria-invalid"); errSpan.hidden = true; });
     const labelled = (text, control, suffix) => {
       const lab = h("label", suffix ? "amt-row" : null, text + " ");
@@ -2618,7 +2869,9 @@
     (window.__donutCaches = window.__donutCaches || {})[section] = rectCache;
     if (!window.__donutResizeBound) {
       window.__donutResizeBound = true;
-      window.addEventListener("resize", () => Object.values(window.__donutCaches || {}).forEach((c) => { c.rect = null; }));
+      const clearDonutCaches = () => Object.values(window.__donutCaches || {}).forEach((c) => { c.rect = null; });
+      window.addEventListener("resize", clearDonutCaches);
+      window.addEventListener("scroll", clearDonutCaches, true);
     }
     function show(seg, el) {
       if (!rectCache.rect) {
@@ -2694,6 +2947,7 @@
   }
 
   function renderPortfolio(view) {
+    document.getElementById("portfolio-stale").hidden = true;
     lastPortfolioView = view;
     document.getElementById("portfolio-total").textContent = formatCents(view.totalCents);
     document.getElementById("portfolio-split").textContent = view.totalCents === 0
@@ -2747,12 +3001,20 @@
     try {
       const view = await invoke("list_portfolio");
       const signature = JSON.stringify(view);
-      if (!force && signature === lastPortfolioSig) return;
+      if (!force && signature === lastPortfolioSig) {
+        document.getElementById("portfolio-stale").hidden = true;
+        return;
+      }
       // Poll gate (same as Movimientos): never repaint over an in-progress row edit.
       if (!force) {
         const ae = document.activeElement;
         const focusHeld = panelEl && ae && ae !== document.body && panelEl.contains(ae);
-        if (focusHeld || document.querySelector("#panel-inversiones .edit-input")) return;
+        if (focusHeld || document.querySelector("#panel-inversiones .edit-input")) {
+          const stale = document.getElementById("portfolio-stale");
+          stale.textContent = "Hay datos nuevos sin mostrar mientras editas (sal del campo para verlos).";
+          stale.hidden = false;
+          return;
+        }
       }
       lastPortfolioSig = signature;
       renderPortfolio(view);
@@ -2765,6 +3027,8 @@
     const errEl = document.getElementById("pf-error-" + section);
     document.getElementById("portfolio-add-" + section).addEventListener("submit", async (event) => {
       event.preventDefault();
+      const submitBtn = event.target.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
       errEl.hidden = true;
       const entityEl = document.getElementById("pf-entity-" + section);
       const conceptEl = document.getElementById("pf-concept-" + section);
@@ -2773,26 +3037,35 @@
       const concept = conceptEl.value;
       const amount = amountEl.value;
       try {
-        await invoke("add_portfolio_item", { section, entity, concept, amount });
+        const newId = await invoke("add_portfolio_item", { section, entity, concept, amount });
         entityEl.value = "";
         conceptEl.value = "";
         amountEl.value = "";
         lastPortfolioSig = null;
         await refreshPortfolio(true).catch(() => {});
-        showOk("Añadido «" + entity + " — " + concept + "» (" + amount + ") en " + (section === "savings" ? "Ahorros" : "Cartera"));
+        showDeleted("Añadido «" + entity + " — " + concept + "» (" + amount + ") en " + (section === "savings" ? "Ahorros" : "Cartera"),
+          { type: "portfolio-delete", id: newId });
         entityEl.focus();
       } catch (e) {
         const msg = String(e);
-        errEl.textContent = "No se pudo guardar: " + plainError(e);
+        const mappedPf = plainError(e);
+        errEl.textContent = "No se pudo guardar: " + mappedPf;
+        errEl.title = mappedPf.startsWith("No se pudo completar") ? String(e) : "";
         errEl.hidden = false;
         const bad = /section|bloque/i.test(msg) ? amountEl : /entity|entidad/i.test(msg) ? entityEl
           : /concept/i.test(msg) ? conceptEl : /amount|importe|inválido|invalid/i.test(msg) ? amountEl : amountEl;
         bad.setAttribute("aria-invalid", "true");
         bad.focus();
+        showError("Revisa el campo marcado.");
+      } finally {
+        submitBtn.disabled = false;
       }
     });
     for (const el of ["entity", "concept", "amount"].map((k) => document.getElementById("pf-" + k + "-" + section))) {
-      el.addEventListener("input", () => { el.removeAttribute("aria-invalid"); errEl.hidden = true; });
+      el.addEventListener("input", () => {
+        el.removeAttribute("aria-invalid"); errEl.hidden = true;
+        if (el.id === "pf-amount-" + section) liveAmountCheck(el, errEl);
+      });
     }
   }
 
@@ -2844,14 +3117,14 @@
     if (/cannot assign salary/i.test(msg)) return "El sueldo no se puede asignar a un concepto.";
     if (/concept name must not be empty|concept/i.test(msg) && /empty/i.test(msg)) return "El nombre del concepto no puede estar vacío.";
     if (/pattern must not be empty/i.test(msg)) return "El texto del extracto no puede estar vacío.";
-    if (/invalid month/i.test(msg)) return "Mes no válido.";
+    if (/invalid month/i.test(msg)) return "Mes no válido: usa el formato aaaa-mm.";
     if (/invalid section|invalid portfolio section|invalid kind/i.test(msg)) return "Tipo o sección no válidos.";
     if (/category must not be empty/i.test(msg)) return "La categoría no puede estar vacía.";
     if (/must not be empty/i.test(msg)) return "Falta un dato obligatorio: revisa los campos.";
     if (/amount/i.test(msg)) return "Importe no válido: usa formato 1.234,56 (p. ej. 12,50).";
-    if (/date|fecha/i.test(msg)) return "Fecha no válida.";
+    if (/date|fecha/i.test(msg)) return "Fecha no válida: usa el formato aaaa-mm-dd.";
     if (/category|categor/i.test(msg)) return "La categoría no puede estar vacía.";
-    return "No se pudo completar la operación. Tus datos no se han cambiado.";
+    return "No se pudo completar la operación. Tus datos no se han cambiado: revisa el campo marcado o inténtalo de nuevo.";
   }
   function announceBackup(text) {
     backupLiveEl.textContent = text;
@@ -2931,7 +3204,6 @@
       await invoke("export_backup", { dest });
       refreshBackupSettings();
       showOk("Copia exportada a " + dest, { sticky: true });
-      announceBackup("Copia exportada a " + dest);
     } catch (e) {
       showError("No se pudo exportar la copia: " + plainError(e));
     } finally {
@@ -3166,10 +3438,76 @@
     }
   });
 
+  // ---------- Preferencias (backend ui-settings.json) ----------
+  let uiSettings = { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto" };
+  const PREF_TABS = ["presupuesto", "inversiones", "equivalencias", "movimientos", "ajustes"];
+  function applyUiSettings() {
+    const root = document.documentElement;
+    if (uiSettings.theme === "system") delete root.dataset.theme;
+    else root.dataset.theme = uiSettings.theme;
+    root.dataset.density = uiSettings.density;
+    root.dataset.fontscale = String(uiSettings.font_scale);
+  }
+  function paintPrefForm() {
+    document.getElementById("pref-theme").value = uiSettings.theme;
+    document.getElementById("pref-density").value = uiSettings.density;
+    document.getElementById("pref-fontscale").value = String(uiSettings.font_scale);
+    document.getElementById("pref-restore-tab").checked = !!uiSettings.restore_tab;
+  }
+  async function saveUiSettingsFromForm(sourceEl = null) {
+    const errEl = document.getElementById("pref-error");
+    errEl.hidden = true;
+    for (const id of ["pref-theme", "pref-density", "pref-fontscale", "pref-restore-tab"]) {
+      document.getElementById(id).removeAttribute("aria-invalid");
+    }
+    const next = {
+      ...uiSettings,
+      theme: document.getElementById("pref-theme").value,
+      density: document.getElementById("pref-density").value,
+      font_scale: Number(document.getElementById("pref-fontscale").value),
+      restore_tab: document.getElementById("pref-restore-tab").checked,
+    };
+    try {
+      uiSettings = await invoke("save_ui_settings", { settings: next });
+      paintPrefForm();
+      applyUiSettings();
+      showOk("Preferencias guardadas");
+    } catch (e) {
+      paintPrefForm();
+      if (sourceEl) sourceEl.setAttribute("aria-invalid", "true");
+      errEl.textContent = "No se pudieron guardar: " + plainError(e);
+      errEl.hidden = false;
+      showError("Revisa el campo marcado.");
+    }
+  }
+  for (const id of ["pref-theme", "pref-density", "pref-fontscale", "pref-restore-tab"]) {
+    document.getElementById(id).addEventListener("change", (e) => saveUiSettingsFromForm(e.target));
+  }
+  async function loadUiSettings() {
+    try {
+      uiSettings = await invoke("get_ui_settings");
+    } catch {
+      showError("No se pudieron leer tus preferencias: se han aplicado las guardadas por defecto.");
+    }
+    paintPrefForm();
+    applyUiSettings();
+    if (uiSettings.restore_tab && PREF_TABS.includes(uiSettings.last_tab) && uiSettings.last_tab !== "presupuesto") {
+      showTab(uiSettings.last_tab);
+    } else {
+      refreshBudget().catch(showError);
+    }
+  }
+
   // ---------- Tabs ----------
   const tabButtons = [...document.querySelectorAll("[data-tab]")];
   function showTab(tab, focusBtn) {
     activeTab = tab;
+    if (uiSettings.last_tab !== tab) {
+      uiSettings.last_tab = tab;
+      invoke("save_ui_settings", { settings: uiSettings })
+        .then((s) => { uiSettings = s; })
+        .catch(() => {});
+    }
     for (const btn of tabButtons) {
       const selected = btn.dataset.tab === tab;
       btn.setAttribute("aria-selected", String(selected));
@@ -3213,6 +3551,13 @@
     }
   });
   document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"
+      && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || "")
+      && topUndo()) {
+      e.preventDefault();
+      undoBtn.click();
+      return;
+    }
     if (e.key === "/" && !e.ctrlKey && !e.altKey && !e.metaKey
       && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || "")) {
       e.preventDefault();
@@ -3250,11 +3595,12 @@
   });
 
   // ---------- Polling: only the active tab, repaint only on change ----------
-  refreshBudget().catch(showError);
+  loadUiSettings();
   loadAboutVersion();
   runDueBackupOnLoad();
 
   let refreshing = false;
+  let pollErrorShown = false;
   async function pollActive() {
     if (document.hidden || refreshing) return;
     refreshing = true;
@@ -3263,7 +3609,13 @@
       else if (activeTab === "inversiones") await refreshPortfolio();
       else if (activeTab === "equivalencias") await refreshEquivalences();
       else if (activeTab === "movimientos") await refresh();
-    } catch { /* keep polling quietly */ }
+      pollErrorShown = false;
+    } catch (e) {
+      if (!pollErrorShown) {
+        pollErrorShown = true;
+        showError("No se pudo actualizar: " + plainError(e));
+      }
+    }
     finally { refreshing = false; }
   }
   setInterval(pollActive, 2000);

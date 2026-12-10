@@ -2200,6 +2200,101 @@ fn backup_if_due_inner(
     }
 }
 
+/// Desktop UI preferences, persisted beside the DB (`ui-settings.json`)
+/// so the webview itself stores nothing. The MCP server never reads or
+/// writes these: they are the desktop app's appearance/session choices.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct UiSettings {
+    /// "system" | "light" | "dark"
+    pub theme: String,
+    /// "comfortable" | "compact"
+    pub density: String,
+    /// UI text scale percent: 100 | 112 | 125
+    pub font_scale: u32,
+    pub restore_tab: bool,
+    /// Last active tab: presupuesto|inversiones|equivalencias|movimientos|ajustes
+    pub last_tab: String,
+}
+
+impl Default for UiSettings {
+    fn default() -> Self {
+        UiSettings {
+            theme: "system".to_string(),
+            density: "comfortable".to_string(),
+            font_scale: 100,
+            restore_tab: true,
+            last_tab: "presupuesto".to_string(),
+        }
+    }
+}
+
+/// Rejects any field outside its allowed set; `save_ui_settings` runs this
+/// before writing anything.
+pub fn validate_ui_settings(settings: &UiSettings) -> Result<(), String> {
+    if !matches!(settings.theme.as_str(), "system" | "light" | "dark") {
+        return Err(format!("invalid theme: {}", settings.theme));
+    }
+    if !matches!(settings.density.as_str(), "comfortable" | "compact") {
+        return Err(format!("invalid density: {}", settings.density));
+    }
+    if !matches!(settings.font_scale, 100 | 112 | 125) {
+        return Err(format!("invalid font_scale: {}", settings.font_scale));
+    }
+    if !matches!(
+        settings.last_tab.as_str(),
+        "presupuesto" | "inversiones" | "equivalencias" | "movimientos" | "ajustes"
+    ) {
+        return Err(format!("invalid last_tab: {}", settings.last_tab));
+    }
+    Ok(())
+}
+
+pub fn ui_settings_path() -> PathBuf {
+    backup_settings_path().with_file_name("ui-settings.json")
+}
+
+pub fn load_ui_settings() -> Result<UiSettings, String> {
+    load_ui_settings_from(&ui_settings_path())
+}
+
+/// Missing file ⇒ defaults; a corrupt file is a legible `Err` (same policy
+/// as the backup settings file).
+pub fn load_ui_settings_from(path: &Path) -> Result<UiSettings, String> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text)
+            .map_err(|e| format!("invalid UI settings in {}: {e}", path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(UiSettings::default()),
+        Err(e) => Err(format!("cannot read {}: {e}", path.display())),
+    }
+}
+
+pub fn save_ui_settings(settings: &UiSettings) -> Result<(), String> {
+    save_ui_settings_to(&ui_settings_path(), settings)
+}
+
+/// Validates first (invalid ⇒ `Err`, nothing written), then writes via a
+/// sibling temp file renamed into place.
+pub fn save_ui_settings_to(path: &Path, settings: &UiSettings) -> Result<(), String> {
+    validate_ui_settings(settings)?;
+    let text = serde_json::to_string_pretty(settings)
+        .map_err(|e| format!("cannot serialize UI settings: {e}"))?;
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+    }
+    let tmp = with_suffix(path, &format!(".tmp-{}", unique_suffix()));
+    let result = (|| -> Result<(), String> {
+        std::fs::write(&tmp, format!("{text}\n"))
+            .map_err(|e| format!("cannot write {}: {e}", tmp.display()))?;
+        rename_into_place(&tmp, path)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2207,6 +2302,39 @@ mod tests {
 
     fn open_db_in_memory() -> Connection {
         open_db(Path::new(":memory:")).unwrap()
+    }
+
+    #[test]
+    fn ui_settings_default_missing_roundtrip_and_reject_invalid() {
+        let dir = std::env::temp_dir().join(format!("neifinance-ui-test-{}", std::process::id()));
+        let path = dir.join("ui-settings.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        // Missing file -> defaults.
+        assert_eq!(load_ui_settings_from(&path).unwrap(), UiSettings::default());
+        // Roundtrip.
+        let custom = UiSettings {
+            theme: "dark".to_string(),
+            density: "compact".to_string(),
+            font_scale: 112,
+            restore_tab: false,
+            last_tab: "movimientos".to_string(),
+        };
+        save_ui_settings_to(&path, &custom).unwrap();
+        assert_eq!(load_ui_settings_from(&path).unwrap(), custom);
+        // Invalid values are rejected and the file on disk is untouched.
+        for bad in [
+            UiSettings { theme: "blue".into(), ..custom.clone() },
+            UiSettings { density: "cozy".into(), ..custom.clone() },
+            UiSettings { font_scale: 150, ..custom.clone() },
+            UiSettings { last_tab: "nope".into(), ..custom.clone() },
+        ] {
+            assert!(save_ui_settings_to(&path, &bad).is_err());
+            assert_eq!(load_ui_settings_from(&path).unwrap(), custom);
+        }
+        // Corrupt file -> Err, never silently reset.
+        std::fs::write(&path, "{not json").unwrap();
+        assert!(load_ui_settings_from(&path).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
