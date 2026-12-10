@@ -154,7 +154,6 @@
   .bucket-stats { display: flex; gap: 14px; align-items: center; margin-left: auto; font-size: .9rem; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
   .bucket-stats .k { color: var(--muted); }
   .concepts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr)); gap: 6px 24px; margin-top: 10px; }
-  .concepts .concept-row.open { grid-column: 1 / -1; }
   .concepts.single { grid-template-columns: minmax(min(560px, 100%), 560px); }
   .concepts .add-row { grid-column: 1 / -1; }
   .concept-row { display:block; border-top: 1px solid var(--line); padding-top: 8px; }
@@ -1530,7 +1529,6 @@
         detailBuilt = true;
       }
     };
-    if (movements.length) ensureDetail();
     if (movements.length) {
       const chev = h("button", "chev");
       chev.type = "button";
@@ -1613,7 +1611,7 @@
     right.appendChild(del);
     crow.appendChild(right);
     row.appendChild(crow);
-    if (movements.length && isOpen) ensureDetail();
+    if (movements.length) ensureDetail();
     return row;
   }
 
