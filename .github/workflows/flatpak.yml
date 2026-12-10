@@ -113,18 +113,22 @@ jobs:
             echo "public_key_base64=${public_key_base64}"
           } >> "${GITHUB_OUTPUT}"
 
-      - name: Install GNOME 50 runtime and SDK
+      - name: Install build dependencies
         shell: bash
         run: |
           set -euo pipefail
-          chmod +x target/release/neifinance target/release/neifinance-mcp
           apt-get update && apt-get install -y python3
           flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak install -y flathub org.gnome.Platform//50 org.gnome.Sdk//50
 
-      - name: Assemble Flatpak repo (packaging/build-flatpak.sh)
+      - name: Assemble Flatpak repo (flatpak-builder)
         shell: bash
-        run: ./packaging/build-flatpak.sh
+        env:
+          SIGNING_KEY_ID: ${{ steps.signing.outputs.signing_key_id }}
+        run: |
+          set -euo pipefail
+          flatpak-builder --force-clean --repo=repo --branch="${FLATPAK_BRANCH}" \
+            --gpg-sign="${SIGNING_KEY_ID}" --install-deps-from=flathub \
+            build-dir io.github.Neikon.NeiFinance.json
 
       - name: Sign repo and bundle
         shell: bash
@@ -133,6 +137,8 @@ jobs:
         run: |
           set -euo pipefail
           flatpak build-update-repo --gpg-sign="${SIGNING_KEY_ID}" --generate-static-deltas repo
+          # Sin rama appstream2, GNOME Software muestra el ID en vez del nombre.
+          test -s repo/refs/heads/appstream2/x86_64
           flatpak build-bundle --gpg-sign="${SIGNING_KEY_ID}" repo "${BUNDLE_NAME}" "${APP_ID}" "${FLATPAK_BRANCH}"
 
       - name: Collect version

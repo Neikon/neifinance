@@ -28,6 +28,12 @@ install -Dm644 packaging/icon.svg "$files/share/icons/hicolor/scalable/apps/$APP
 
 finish_args=(--command=neifinance --share=ipc --socket=wayland --socket=fallback-x11 --device=dri)
 [ "${FLATPAK_WEBKIT_FIX:-}" = 1 ] && finish_args+=(--env=WEBKIT_DISABLE_DMABUF_RENDERER=1)
+# OJO: este ensamblado manual no genera share/app-info (lo hace flatpak-builder
+# en CI con io.github.Neikon.NeiFinance.json). Sin appstream, GNOME Software
+# muestra el ID de la app en vez de su nombre; un bundle local no se ve afectado
+# salvo en las tiendas de software.
+command -v appstream-compose >/dev/null 2>&1 || command -v appstreamcli-compose >/dev/null 2>&1 || \
+  echo "AVISO: sin appstream-compose no se genera appstream; usa el pipeline de CI para publicar" >&2
 flatpak build-finish "${finish_args[@]}" build-app
 
 flatpak build-export repo build-app "${FLATPAK_BRANCH:-master}"

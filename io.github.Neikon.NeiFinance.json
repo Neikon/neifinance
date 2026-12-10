@@ -1,0 +1,51 @@
+{
+    "app-id": "io.github.Neikon.NeiFinance",
+    "runtime": "org.gnome.Platform",
+    "runtime-version": "50",
+    "sdk": "org.gnome.Sdk",
+    "sdk-version": "50",
+    "command": "neifinance",
+    "finish-args": [
+        "--share=ipc",
+        "--socket=wayland",
+        "--socket=fallback-x11",
+        "--device=dri",
+        "--env=WEBKIT_DISABLE_DMABUF_RENDERER=1"
+    ],
+    "modules": [
+        {
+            "name": "neifinance",
+            "buildsystem": "simple",
+            "build-commands": [
+                "install -Dm755 neifinance /app/bin/neifinance",
+                "install -Dm755 neifinance-mcp /app/bin/neifinance-mcp",
+                "install -Dm644 io.github.Neikon.NeiFinance.desktop /app/share/applications/io.github.Neikon.NeiFinance.desktop",
+                "install -Dm644 io.github.Neikon.NeiFinance.metainfo.xml /app/share/metainfo/io.github.Neikon.NeiFinance.metainfo.xml",
+                "install -Dm644 io.github.Neikon.NeiFinance.svg /app/share/icons/hicolor/scalable/apps/io.github.Neikon.NeiFinance.svg"
+            ],
+            "sources": [
+                {
+                    "type": "file",
+                    "path": "target/release/neifinance"
+                },
+                {
+                    "type": "file",
+                    "path": "target/release/neifinance-mcp"
+                },
+                {
+                    "type": "file",
+                    "path": "packaging/io.github.Neikon.NeiFinance.desktop"
+                },
+                {
+                    "type": "file",
+                    "path": "packaging/io.github.Neikon.NeiFinance.metainfo.xml"
+                },
+                {
+                    "type": "file",
+                    "path": "packaging/icon.svg",
+                    "dest-filename": "io.github.Neikon.NeiFinance.svg"
+                }
+            ]
+        }
+    ]
+}

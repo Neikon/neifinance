@@ -32,7 +32,10 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   queda pendiente de una mirada del autor.
 - **Repo Flatpak en GitHub Pages publicado (2026-12-10):** el workflow
   `.github/workflows/flatpak.yml` compila (imagen del devcontainer), ensambla
-  con `packaging/build-flatpak.sh`, firma con una clave GPG propia de este
+  con `flatpak-builder` (`io.github.Neikon.NeiFinance.json` en la raíz: así se
+  genera `share/app-info` y GNOME Software muestra nombre e icono; el
+  ensamblado manual de `packaging/build-flatpak.sh` no lo genera y queda solo
+  para bundles locales), firma con una clave GPG propia de este
   repo (secretos `FLATPAK_GPG_*`; respaldo en el keyring local del autor,
   sin passphrase) y despliega en Pages dos páginas: presentación con las
   instrucciones de instalación (`/`) y el propio repo OSTree (`/repo/`).
@@ -250,9 +253,9 @@ Lo que queda, asumido:
 
 ## Post-PoC (no implementado, no asumas que existe)
 
-- Manifiesto `flatpak-builder` declarativo con dependencias vendorizadas
-  para CI (hoy: ensamblado manual con `packaging/build-flatpak.sh` en el
-  pipeline, sin `flatpak-builder`).
+- Dependencias vendorizadas para compilar dentro del sandbox de
+  `flatpak-builder` en CI (hoy el manifiesto copia los binarios ya
+  compilados en el job previo; el ensamblado local sigue siendo manual).
 - Confirmación humana por lote para importaciones del agente (bandeja de
   propuestas); en la PoC el MCP escribe directo.
 - Importación de CSV bancario con perfil de banco aprendido + clasificación
