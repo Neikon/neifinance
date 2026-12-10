@@ -298,7 +298,6 @@
   .unassigned-row:hover { background: var(--nav-selected); }
   .unassigned-row > .rowline { border-top: 0; padding-top: 2px; }
   .unassigned-row .assign-row { justify-content: flex-end; margin-top: 6px; }
-  .unassigned-note { display: block; text-align: right; margin-top: 4px; }
   #unassigned .num { font-weight: 650; }
   .assign-row label { display: inline-flex; gap: 4px; align-items: center; margin-top: 0; font-size: .9rem; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; font-size: .95rem; }
@@ -1932,13 +1931,12 @@
       }
       newWrap.append(newInput, document.createTextNode(" "), sectionSel);
 
-      const consequence = h("span", "note unassigned-note", "");
       const dupWarn = h("span", "field-error", "");
       dupWarn.hidden = true;
       const errSpan = h("span", "field-error", "");
       errSpan.hidden = true;
 
-      const assignBtn = h("button", "ghost", "Asignar");
+      const assignBtn = h("button", "ghost has-tip", "Asignar");
       assignBtn.type = "button";
 
       function resolveDest() {
@@ -1957,14 +1955,17 @@
         const isNew = picker.value === "__new__";
         newWrap.hidden = !isNew;
         const dest = resolveDest();
+        let tipText;
         if (picker.value === "__new__" && !newInput.value.trim()) {
-          consequence.textContent = "Escribe el nombre del nuevo concepto";
+          tipText = "Escribe el nombre del concepto nuevo";
         } else if (dest) {
-          consequence.textContent = "Moverá " + group.count + " movimientos (" +
+          tipText = "Moverá " + group.count + " movimientos (" +
             formatCents(group.total_cents) + ") a «" + dest.conceptName + "»";
         } else {
-          consequence.textContent = "Elige un destino";
+          tipText = "Elige un destino";
         }
+        assignBtn.dataset.tip = tipText;
+        assignBtn.setAttribute("aria-label", tipText);
         let warn = "";
         if (isNew && newInput.value.trim()) {
           const clash = knownConcepts.find((c) =>
@@ -2033,7 +2034,6 @@
       syncAssign();
       controls.append(picker, newWrap, assignBtn);
       block.appendChild(controls);
-      block.appendChild(consequence);
       block.appendChild(dupWarn);
       block.appendChild(errSpan);
       unassignedEl.appendChild(block);
