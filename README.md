@@ -1,0 +1,138 @@
+# NeiFinance
+
+<p align="center">
+  <img src="packaging/icon.svg" alt="" width="96" height="96">
+</p>
+
+**A local-first desktop app for personal finances in euros.** Track income and
+expenses, plan a monthly budget, and see at a glance how the month is going —
+no account, no cloud, no server. Your data lives in a SQLite file on your own
+disk.
+
+The interface is in Spanish (the app is built for its author's daily use);
+this README is in English so anyone can get started.
+
+## Features
+
+- **Monthly budget with a 50/30/20 view** — Needs 50% · Wants 30% · Savings 20%,
+  computed over your planned income. Each month gets its own plan; opening a
+  new month copies the previous one.
+- **Planned vs. actual, per concept** — salary and extra income, plus named
+  concepts in each block, with real totals coming from your transactions.
+- **Unassigned transactions stay visible** — anything not yet classified shows
+  up in an "Unassigned" list you can assign to a concept (individually or in
+  bulk). Assigning saves an equivalence for next time.
+- **Equivalences** — map bank-statement text (e.g. `SEGCAIXA`) to a budget
+  concept once, and let it apply on future assignments.
+- **Movements with automatic deduplication** — re-importing the same
+  transaction never creates a duplicate; invalid amounts are rejected, never
+  silently rounded.
+- **Portfolio tracking** — Savings / emergency fund and Investments blocks
+  with per-row amounts, percentages, totals and donut charts.
+- **"Convert actuals to plan"** — copy a month's real totals over its plan in
+  one action (with undo).
+- **Optional AI-agent access via MCP** — a local agent (any MCP client over
+  stdio) can read and write the same database through 21 typed tools. The
+  agent never runs SQL: the core library validates, converts amounts to
+  integer cents and deduplicates deterministically.
+
+## Interface
+
+Four tabs, in Spanish:
+
+| Tab | What it does |
+|---|---|
+| **Presupuesto** | The monthly plan: balance, salary and extra income, the 50/30/20 blocks with planned-vs-actual figures, and the Unassigned list. |
+| **Inversiones** | Savings and investment portfolio: entity, concept and amount per row, with totals and share percentages. |
+| **Equivalencias** | The statement-text → concept mapping used when assigning transactions. |
+| **Movimientos** | Every transaction: add, edit, delete (with undo), filter by month, search, and see global income/expense totals. |
+
+Dark mode follows your system setting automatically. Amounts are always shown
+in euros (`12,50 €`), stored internally as integer cents.
+
+## Installation
+
+### Linux (Flatpak, recommended)
+
+NeiFinance is published as a signed Flatpak repository on GitHub Pages:
+
+```bash
+flatpak remote-add --if-not-exists --from neifinance \
+  https://neikon.github.io/neifinance/neifinance.flatpakrepo
+flatpak install neifinance io.github.Neikon.NeiFinance
+```
+
+Then launch **NeiFinance** from your application menu, or run
+`flatpak run io.github.Neikon.NeiFinance`. To update later:
+
+```bash
+flatpak update io.github.Neikon.NeiFinance
+```
+
+Prefer a single file? Every [GitHub Release](https://github.com/Neikon/neifinance/releases)
+ships a standalone `neifinance.flatpak` bundle you can install directly with
+`flatpak install ./neifinance.flatpak`.
+
+### Windows
+
+Each release also includes an NSIS installer
+(`neifinance_<version>_x64-setup.exe`) for the current user — no administrator
+rights required. Download it from
+[Releases](https://github.com/Neikon/neifinance/releases) and run it.
+
+## Getting started
+
+1. Open **Presupuesto** and set this month's planned salary (and any extra
+   income or concepts in the 50/30/20 blocks).
+2. Add your real income and expenses in **Movimientos** (date, type, amount,
+   statement category, optional note). Duplicates are detected automatically.
+3. Back in **Presupuesto**, anything not matched to a concept appears under
+   **Sin asignar** — assign it, and optionally save an equivalence in
+   **Equivalencias** so the next statement classifies itself.
+4. Track savings and investments in **Inversiones** by entity and concept.
+
+> Tip: you don't have to type transactions by hand. Point an MCP-capable
+> agent at the app (below) and ask it to enter or classify movements for you —
+> it works on the same database through the same validation rules.
+
+## Your data stays yours
+
+- Everything is stored in one SQLite database on your disk — no accounts, no
+  cloud sync, no analytics, no cookies.
+- Database location: `~/.local/share/neifinance/neifinance.db` on Linux
+  (`~/.var/app/io.github.Neikon.NeiFinance/data/neifinance/neifinance.db`
+  under Flatpak), `%LOCALAPPDATA%\neifinance\neifinance.db` on Windows.
+- Backups are just copies of that file.
+
+## AI agent access (MCP)
+
+NeiFinance ships a stdio MCP server with the same executable bundle:
+
+```bash
+flatpak run --command=neifinance-mcp io.github.Neikon.NeiFinance
+```
+
+Use it as the command/argv of any MCP client. It exposes 21 tools (add,
+update, delete and restore transactions; budget, equivalences and portfolio
+operations; summaries) over the same local database the app uses. See
+[`AGENTS.md`](AGENTS.md) for the full tool contract (in Spanish).
+
+## Development
+
+The toolchain is intentionally **not** installed on the host: everything
+builds and tests inside a Podman devcontainer.
+
+```bash
+./scripts/in-dev.sh 'cargo test --workspace'   # Rust core, MCP server, Tauri app
+node --test tests/                              # UI contract tests
+```
+
+Architecture: `crates/neifinance-core` (the single business logic),
+`crates/neifinance-mcp` (stdio MCP server), `src-tauri` (desktop shell), and
+`ui/` (dependency-free HTML/CSS/JS frontend). [`AGENTS.md`](AGENTS.md) is the
+project's operational memory: hard rules (integer cents, deterministic
+deduplication, single database path), commands, and known debts.
+
+## License
+
+[MIT](LICENSE) © 2026 Ulises Robles.
