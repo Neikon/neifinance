@@ -1,7 +1,9 @@
-name: Flatpak
+name: Release
 
-# Compila la app, la empaqueta como Flatpak firmado y publica el repo
-# OSTree + dos páginas (presentación y repo/) en GitHub Pages.
+# En cada push a main: calcula la versión del día, compila la app para
+# Linux (binarios + Flatpak firmado) y para Windows (instalador NSIS),
+# publica el repo OSTree + dos páginas en GitHub Pages y crea la release
+# de GitHub con el bundle .flatpak y el instalador de Windows.
 # Patrón adaptado de kinetic_sol. La clave GPG es propia de este repo
 # (secretos FLATPAK_GPG_*); su respaldo vive en el keyring local del autor.
 
@@ -9,12 +11,10 @@ on:
   push:
     branches:
       - main
-      - presupuesto
     paths-ignore:
       - 'docs/**'
       - 'README.md'
       - 'AGENTS.md'
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,10 +32,29 @@ env:
   FLATPAK_WEBKIT_FIX: "1"
 
 concurrency:
-  group: flatpak-${{ github.ref }}
+  group: release-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  version:
+    name: Compute release version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Compute version from HEAD
+        id: version
+        shell: bash
+        env:
+          TZ: Europe/Madrid
+        run: bash scripts/release-version.sh >> "$GITHUB_OUTPUT"
+
   build-binaries:
     name: Build binaries
     runs-on: ubuntu-latest
@@ -71,7 +90,7 @@ jobs:
 
   build-flatpak:
     name: Build and sign Flatpak repo
-    needs: build-binaries
+    needs: [version, build-binaries]
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-50
@@ -141,17 +160,11 @@ jobs:
           test -s repo/refs/heads/appstream2/x86_64
           flatpak build-bundle --gpg-sign="${SIGNING_KEY_ID}" repo "${BUNDLE_NAME}" "${APP_ID}" "${FLATPAK_BRANCH}"
 
-      - name: Collect version
-        id: metadata
-        shell: bash
-        run: |
-          python3 -c "import json;print('app_version='+json.load(open('src-tauri/tauri.conf.json'))['version'])" >> "${GITHUB_OUTPUT}"
-
       - name: Prepare GitHub Pages artifact
         shell: bash
         env:
           FLATPAK_GPG_PUBLIC_KEY_BASE64: ${{ steps.signing.outputs.public_key_base64 }}
-          APP_VERSION: ${{ steps.metadata.outputs.app_version }}
+          APP_VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
           rm -rf "${PAGES_ARTIFACT_DIR}"
@@ -182,6 +195,95 @@ jobs:
           name: ${{ env.APP_ID }}.flatpak
           path: ${{ env.BUNDLE_NAME }}
           if-no-files-found: error
+
+  build-windows:
+    name: Build Windows installer
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build and stage MCP sidecar
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --release --locked -p neifinance-mcp
+          mkdir -p src-tauri/binaries
+          cp target/release/neifinance-mcp.exe src-tauri/binaries/neifinance-mcp-x86_64-pc-windows-msvc.exe
+
+      - name: Stamp app version
+        shell: bash
+        env:
+          APP_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          python -c "import json,os; p='src-tauri/tauri.conf.json'; d=json.load(open(p)); d['version']=os.environ['APP_VERSION']; json.dump(d, open(p,'w'), indent=2)"
+
+      - name: Build NSIS installer
+        shell: bash
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
+
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: neifinance-windows-exe
+          path: target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub release
+    needs: [version, build-flatpak, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - name: Download Flatpak bundle artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ env.APP_ID }}.flatpak
+          path: release-assets
+
+      - name: Download Windows installer artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: neifinance-windows-exe
+          path: release-assets
+
+      - name: Rename installer with tag and check assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "release-assets/${BUNDLE_NAME}"
+          installer="$(echo release-assets/neifinance_*_x64-setup.exe)"
+          test -s "${installer}"
+          mv "${installer}" "release-assets/neifinance_${RELEASE_TAG#v}_x64-setup.exe"
+          ls -l release-assets
+
+      - name: Create or update release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          windows_asset="release-assets/neifinance_${RELEASE_TAG#v}_x64-setup.exe"
+          cat > release-notes.md <<EOF
+          NeiFinance ${RELEASE_TAG} para Windows y Linux.
+
+          - Windows: ejecuta el instalador. El servidor MCP queda en %LOCALAPPDATA%\\neifinance\\neifinance-mcp.exe; apunta tu agente ahi. El instalador no esta firmado, asi que Windows puede mostrar el aviso de SmartScreen.
+          - Linux (Flatpak): descarga el bundle de esta release o usa el remoto de la pagina del proyecto.
+          EOF
+          if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" "release-assets/${BUNDLE_NAME}" "${windows_asset}" --clobber --repo "${GITHUB_REPOSITORY}"
+          else
+            gh release create "${RELEASE_TAG}" "release-assets/${BUNDLE_NAME}" "${windows_asset}" \
+              --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" \
+              --title "${RELEASE_TAG}" --notes-file release-notes.md
+          fi
 
   deploy-pages:
     name: Deploy Flatpak Pages

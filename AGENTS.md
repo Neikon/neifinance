@@ -41,9 +41,23 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   instrucciones de instalación (`/`) y el propio repo OSTree (`/repo/`).
   Remote:
   `flatpak remote-add --if-not-exists --from neifinance https://neikon.github.io/neifinance/neifinance.flatpakrepo`.
-  Dispara en push a `main`/`presupuesto` y manual; genera las páginas con
-  `scripts/prepare_flatpak_pages.py`. El bundle `.flatpak` también queda
-  en la raíz de Pages y como artefacto del workflow.
+  Genera las páginas con `scripts/prepare_flatpak_pages.py`. El bundle
+  `.flatpak` también queda en la raíz de Pages y como artefacto del workflow.
+- **Release automática + Windows (2026-12-10):** el workflow
+  `.github/workflows/flatpak.yml` (nombre «Release») ahora solo salta en
+  push a `main` (sin `presupuesto` ni dispatch manual; se mantiene el
+  `paths-ignore` de docs). Un job `version` calcula la versión del día
+  (`YY.MM.DD` sin ceros a la izquierda; el primer merge del día lleva tag
+  `vYY.MM.DD` sin letra y los siguientes añaden `a`, `b`…) con
+  `scripts/release-version.sh` sobre el historial first-parent en
+  Europe/Madrid. En paralelo al camino Linux de siempre, el job
+  `build-windows` (runner `windows-latest`) compila el MCP, lo deja como
+  *sidecar* (`externalBin`, ver `src-tauri/tauri.windows.conf.json`) y
+  genera un instalador NSIS `.exe` (usuario actual, sin administrador);
+  el job `publish-release` crea o actualiza la release de GitHub con el
+  `.flatpak` y el instalador renombrado con el tag. Pages se sigue
+  publicando igual. **Pendiente la primera ejecución real en `main`**
+  para validar el runner de Windows; hasta el merge a `main` no salta.
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -81,7 +95,8 @@ App Tauri ───────┘        misma lógica, mismas reglas
 - Workspace Cargo: `crates/neifinance-core` (lógica única: DB, dinero,
   dedupe), `crates/neifinance-mcp` (binario MCP), `src-tauri` (app).
 - Frontend: `ui/index.html`, HTML/CSS/JS vanilla sin build ni dependencias.
-  Tauri v2 con `frontendDist: "../ui"` y `bundle.active: false`.
+  Tauri v2 con `frontendDist: "../ui"` y `bundle.active: false` en Linux;
+  `src-tauri/tauri.windows.conf.json` lo activa solo en Windows (NSIS).
 - Empaquetado: Flatpak ensamblado a mano con la CLI del host
   (`packaging/build-flatpak.sh`), runtime `org.gnome.Platform//50`
   (ahí vive WebKitGTK 4.1, que Tauri usa en Linux).
@@ -103,6 +118,7 @@ App Tauri ───────┘        misma lógica, mismas reglas
    `source`: `"manual"` (UI) / `"agent"` (MCP).
 4. **Ruta de DB única**, resuelta por `db_path()`: `NEIFINANCE_DB` →
    `$XDG_DATA_HOME/neifinance/neifinance.db` →
+   `%LOCALAPPDATA%\neifinance\neifinance.db` (solo Windows) →
    `~/.local/share/neifinance/neifinance.db`. En Flatpak cae en
    `~/.var/app/io.github.Neikon.NeiFinance/data/neifinance/neifinance.db`
    (misma para app y MCP lanzado con `flatpak run --command=`).
@@ -176,6 +192,10 @@ Ojo: en DB la columna es `type`; `kind` es solo el nombre en Rust/JSON.
 
 # Tests de la UI (node ya presente en el host; no instala nada nuevo)
 node --test tests/
+
+# Versión/tag de la release que el pipeline calcularía para HEAD
+# (YY.MM.DD; sin letra el primer merge del día, luego a/b…)
+bash scripts/release-version.sh
 
 # Tests E2E de la UI en navegador real: Playwright headless (Chromium del
 # devcontainer) contra ui/index.html con el puente Tauri mockeado en tests/e2e-ui.mjs.

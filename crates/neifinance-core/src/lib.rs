@@ -108,19 +108,45 @@ pub fn parse_amount_to_cents(s: &str) -> Result<i64, String> {
 }
 
 /// `NEIFINANCE_DB` -> `$XDG_DATA_HOME/neifinance/neifinance.db`
+/// -> `%LOCALAPPDATA%/neifinance/neifinance.db` (Windows only)
 /// -> `~/.local/share/neifinance/neifinance.db`.
 pub fn db_path() -> PathBuf {
-    if let Some(v) = std::env::var_os("NEIFINANCE_DB").filter(|v| !v.is_empty()) {
-        return PathBuf::from(v);
+    let env_dir = |name: &str| {
+        std::env::var_os(name)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    // LOCALAPPDATA only exists on Windows; elsewhere it stays unset so the
+    // home fallback below keeps owning the path.
+    #[cfg(windows)]
+    let local_appdata = env_dir("LOCALAPPDATA");
+    #[cfg(not(windows))]
+    let local_appdata = None;
+    db_path_from(
+        env_dir("NEIFINANCE_DB"),
+        env_dir("XDG_DATA_HOME"),
+        local_appdata,
+        env_dir("HOME"),
+    )
+}
+
+fn db_path_from(
+    override_db: Option<PathBuf>,
+    xdg_data_home: Option<PathBuf>,
+    local_appdata: Option<PathBuf>,
+    home: Option<PathBuf>,
+) -> PathBuf {
+    if let Some(v) = override_db {
+        return v;
     }
-    if let Some(x) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
-        return PathBuf::from(x).join("neifinance").join("neifinance.db");
+    if let Some(x) = xdg_data_home {
+        return x.join("neifinance").join("neifinance.db");
     }
-    let home = std::env::var_os("HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    home.join(".local")
+    if let Some(x) = local_appdata {
+        return x.join("neifinance").join("neifinance.db");
+    }
+    home.unwrap_or_else(std::env::temp_dir)
+        .join(".local")
         .join("share")
         .join("neifinance")
         .join("neifinance.db")
@@ -1400,6 +1426,30 @@ mod tests {
 
     fn open_db_in_memory() -> Connection {
         open_db(Path::new(":memory:")).unwrap()
+    }
+
+    #[test]
+    fn db_path_precedence_override_xdg_localappdata_home() {
+        let ov = Some(PathBuf::from("/tmp/custom.db"));
+        let xdg = Some(PathBuf::from("/xdg"));
+        let local = Some(PathBuf::from(r"C:\Users\a\AppData\Local"));
+        let home = Some(PathBuf::from("/home/a"));
+        assert_eq!(
+            db_path_from(ov.clone(), xdg.clone(), local.clone(), home.clone()),
+            PathBuf::from("/tmp/custom.db")
+        );
+        assert_eq!(
+            db_path_from(None, xdg.clone(), local.clone(), home.clone()),
+            PathBuf::from("/xdg").join("neifinance").join("neifinance.db")
+        );
+        assert_eq!(
+            db_path_from(None, None, local, home.clone()),
+            PathBuf::from(r"C:\Users\a\AppData\Local").join("neifinance").join("neifinance.db")
+        );
+        assert_eq!(
+            db_path_from(None, None, None, home),
+            PathBuf::from("/home/a").join(".local").join("share").join("neifinance").join("neifinance.db")
+        );
     }
 
     #[test]
