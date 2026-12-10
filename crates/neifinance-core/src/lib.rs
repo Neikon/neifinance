@@ -1595,6 +1595,326 @@ pub fn inspect_backup(path: &Path) -> Result<BackupInfo, String> {
     db_counts(&conn)
 }
 
+/// Outcome of `merge_backup`: per-table inserted/skipped counts. Existing
+/// destination rows always win, so a repeated merge skips everything.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+pub struct MergeReport {
+    pub transactions_inserted: i64,
+    pub transactions_skipped: i64,
+    pub budget_months_inserted: i64,
+    pub budget_months_skipped: i64,
+    pub budget_items_inserted: i64,
+    pub budget_items_skipped: i64,
+    pub equivalences_inserted: i64,
+    pub equivalences_skipped: i64,
+    pub portfolio_items_inserted: i64,
+    pub portfolio_items_skipped: i64,
+}
+
+/// `<YYYYMMDD-HHMMSS>` UTC, for the `pre-import` snapshot name. Task 3 will
+/// derive this from a shared ISO-8601 helper without changing the format.
+fn now_stamp() -> String {
+    let fallback = || "19700101-000000".to_string();
+    let Ok(conn) = Connection::open_in_memory() else {
+        return fallback();
+    };
+    conn.query_row("SELECT strftime('%Y%m%d-%H%M%S','now')", [], |r| {
+        r.get::<_, String>(0)
+    })
+    .unwrap_or_else(|_| fallback())
+}
+
+/// Rows read from a backup file before the destination transaction opens.
+struct SourceRows {
+    // id, fingerprint, date, type, amount_cents, category, note, source, created_at
+    transactions: Vec<(String, String, String, String, i64, String, String, String, String)>,
+    budget_months: Vec<(String, i64)>,
+    budget_items: Vec<(String, String, String, i64)>, // month, section, name, planned_cents
+    equivalences: Vec<(String, String, String)>,     // pattern, concept_name, section
+    portfolio_items: Vec<(String, String, String, i64)>, // section, entity, concept, amount_cents
+}
+
+fn read_source_rows(path: &Path) -> Result<SourceRows, String> {
+    let src = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| format!("cannot open backup {}: {e}", path.display()))?;
+    let mut out = SourceRows {
+        transactions: Vec::new(),
+        budget_months: Vec::new(),
+        budget_items: Vec::new(),
+        equivalences: Vec::new(),
+        portfolio_items: Vec::new(),
+    };
+    // transactions is required (inspect_backup already enforced it).
+    {
+        let mut stmt = src
+            .prepare(
+                "SELECT id, fingerprint, date, type, amount_cents, category, note, source, created_at \
+                 FROM transactions ORDER BY rowid ASC",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok((
+                    r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?,
+                    r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            out.transactions.push(row.map_err(|e| e.to_string())?);
+        }
+    }
+    if !table_columns(&src, "budget_months")?.is_empty() {
+        let mut stmt = src
+            .prepare("SELECT month, salary_cents FROM budget_months ORDER BY rowid ASC")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            out.budget_months.push(row.map_err(|e| e.to_string())?);
+        }
+    }
+    if !table_columns(&src, "budget_items")?.is_empty() {
+        let mut stmt = src
+            .prepare(
+                "SELECT month, section, name, planned_cents FROM budget_items ORDER BY rowid ASC",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            out.budget_items.push(row.map_err(|e| e.to_string())?);
+        }
+    }
+    if !table_columns(&src, "equivalences")?.is_empty() {
+        let mut stmt = src
+            .prepare(
+                "SELECT pattern, concept_name, section FROM equivalences ORDER BY rowid ASC",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            out.equivalences.push(row.map_err(|e| e.to_string())?);
+        }
+    }
+    if !table_columns(&src, "portfolio_items")?.is_empty() {
+        let mut stmt = src
+            .prepare(
+                "SELECT section, entity, concept, amount_cents FROM portfolio_items \
+                 ORDER BY rowid ASC",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            out.portfolio_items.push(row.map_err(|e| e.to_string())?);
+        }
+    }
+    Ok(out)
+}
+
+/// Merges a validated backup into the destination DB in ONE transaction:
+/// only absent rows are inserted (transactions by fingerprint/id,
+/// budget_months by month, budget_items by month/section/name,
+/// equivalences by pattern/section, portfolio_items by whole row).
+/// Existing destination rows are never overwritten and any error rolls
+/// back with zero net writes. Merged transactions keep their original
+/// `source` and `created_at`.
+pub fn merge_backup(conn: &Connection, path: &Path) -> Result<MergeReport, String> {
+    inspect_backup(path)?;
+    let rows = read_source_rows(path)?;
+    let tx = begin_write_tx(conn)?;
+    let mut report = MergeReport::default();
+
+    for (id, fp, date, kind, amount_cents, category, note, source, created_at) in &rows.transactions {
+        let recomputed = fingerprint(date, kind, *amount_cents, category, note);
+        let legacy = legacy_fingerprint(date, kind, *amount_cents, category, note);
+        let mut exists = false;
+        for candidate in [id.as_str(), fp.as_str(), recomputed.as_str(), legacy.as_str()] {
+            let hit: Option<i64> = tx
+                .query_row(
+                    "SELECT 1 FROM transactions WHERE id = ?1 OR fingerprint = ?1 LIMIT 1",
+                    params![candidate],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(|e| e.to_string())?;
+            if hit.is_some() {
+                exists = true;
+                break;
+            }
+        }
+        if exists {
+            report.transactions_skipped += 1;
+        } else {
+            tx.execute(
+                "INSERT INTO transactions \
+                 (id, fingerprint, date, type, amount_cents, category, note, source, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![id, fp, date, kind, amount_cents, category, note, source, created_at],
+            )
+            .map_err(|e| e.to_string())?;
+            report.transactions_inserted += 1;
+        }
+    }
+
+    for (month, salary_cents) in &rows.budget_months {
+        let hit: Option<i64> = tx
+            .query_row(
+                "SELECT 1 FROM budget_months WHERE month = ?1 LIMIT 1",
+                params![month],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if hit.is_some() {
+            report.budget_months_skipped += 1;
+        } else {
+            tx.execute(
+                "INSERT INTO budget_months (month, salary_cents) VALUES (?1, ?2)",
+                params![month, salary_cents],
+            )
+            .map_err(|e| e.to_string())?;
+            report.budget_months_inserted += 1;
+        }
+    }
+
+    for (month, section, name, planned_cents) in &rows.budget_items {
+        let names: Vec<String> = {
+            let mut stmt = tx
+                .prepare(
+                    "SELECT name FROM budget_items WHERE month = ?1 AND section = ?2",
+                )
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map(params![month, section], |r| r.get::<_, String>(0))
+                .map_err(|e| e.to_string())?;
+            let mut names = Vec::new();
+            for row in rows {
+                names.push(row.map_err(|e| e.to_string())?);
+            }
+            names
+        };
+        if names.iter().any(|n| normalize(n) == normalize(name)) {
+            report.budget_items_skipped += 1;
+        } else {
+            tx.execute(
+                "INSERT INTO budget_items (id, month, section, name, planned_cents) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![budget_item_id(month, section, name), month, section, name, planned_cents],
+            )
+            .map_err(|e| e.to_string())?;
+            report.budget_items_inserted += 1;
+        }
+    }
+
+    for (pattern, concept_name, section) in &rows.equivalences {
+        let patterns: Vec<String> = {
+            let mut stmt = tx
+                .prepare("SELECT pattern FROM equivalences WHERE section = ?1")
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map(params![section], |r| r.get::<_, String>(0))
+                .map_err(|e| e.to_string())?;
+            let mut patterns = Vec::new();
+            for row in rows {
+                patterns.push(row.map_err(|e| e.to_string())?);
+            }
+            patterns
+        };
+        if patterns.iter().any(|p| normalize(p) == normalize(pattern)) {
+            report.equivalences_skipped += 1;
+        } else {
+            tx.execute(
+                "INSERT INTO equivalences (id, pattern, concept_name, section) \
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![equivalence_id(pattern, section, concept_name), pattern, concept_name, section],
+            )
+            .map_err(|e| e.to_string())?;
+            report.equivalences_inserted += 1;
+        }
+    }
+
+    for (section, entity, concept, amount_cents) in &rows.portfolio_items {
+        let hit: Option<i64> = tx
+            .query_row(
+                "SELECT 1 FROM portfolio_items \
+                 WHERE section = ?1 AND entity = ?2 AND concept = ?3 AND amount_cents = ?4 LIMIT 1",
+                params![section, entity, concept, amount_cents],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if hit.is_some() {
+            report.portfolio_items_skipped += 1;
+        } else {
+            tx.execute(
+                "INSERT INTO portfolio_items (section, entity, concept, amount_cents) \
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![section, entity, concept, amount_cents],
+            )
+            .map_err(|e| e.to_string())?;
+            report.portfolio_items_inserted += 1;
+        }
+    }
+
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(report)
+}
+
+fn file_fingerprint(path: &Path) -> Option<(u64, Option<std::time::SystemTime>)> {
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.len(), meta.modified().ok()))
+}
+
+/// Replaces the DB at `db_path()` with a validated backup file. Refuses the
+/// current DB file itself; when a current DB exists, a consistent
+/// `pre-import` snapshot is kept beside it and the replacement aborts if
+/// the current DB changed while the import was prepared.
+pub fn replace_backup(path: &Path) -> Result<(), String> {
+    replace_backup_inner(&db_path(), path, || {})
+}
+
+fn replace_backup_inner(target: &Path, source: &Path, between: impl FnOnce()) -> Result<(), String> {
+    inspect_backup(source)?;
+    if let (Ok(src), Ok(dst)) = (source.canonicalize(), target.canonicalize()) {
+        if src == dst {
+            return Err("backup file is the current database".into());
+        }
+    }
+    if let Some(parent) = target.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+    }
+    let fingerprint_before = file_fingerprint(target);
+    if fingerprint_before.is_some() {
+        let conn = Connection::open_with_flags(target, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|e| format!("cannot open current database {}: {e}", target.display()))?;
+        let pre_import = with_suffix(target, &format!(".pre-import-{}", now_stamp()));
+        export_db(&conn, &pre_import)?;
+        drop(conn);
+    }
+    let tmp = with_suffix(target, &format!(".replace-tmp-{}", std::process::id()));
+    let _ = std::fs::remove_file(&tmp);
+    if let Err(e) = std::fs::copy(source, &tmp) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("cannot copy {} to {}: {e}", source.display(), tmp.display()));
+    }
+    between();
+    if file_fingerprint(target) != fingerprint_before {
+        let _ = std::fs::remove_file(&tmp);
+        return Err("current database changed during import; replacement aborted".into());
+    }
+    rename_into_place(&tmp, target).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2697,5 +3017,244 @@ mod tests {
         }
         assert!(inspect_backup(&bad_cols).is_err());
         let _ = std::fs::remove_file(&bad_cols);
+    }
+
+    fn backup_temp_dir(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("neifinance-backup-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&p);
+        std::fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    #[test]
+    fn merge_dedupes_and_never_overwrites_existing() {
+        let dir = backup_temp_dir("merge-dedupe");
+        let dest_path = dir.join("dest.db");
+        let src_path = dir.join("src.db");
+        // Destination: salary 2026-12, Alquiler item, SEGCAIXA equivalence,
+        // one transaction, one portfolio row.
+        {
+            let c = open_db(&dest_path).unwrap();
+            set_salary(&c, "2026-12", "1800").unwrap();
+            upsert_budget_item(&c, "2026-12", "needs", "Alquiler", "750").unwrap();
+            upsert_equivalence(&c, "SEGCAIXA", "Seguro casa", "needs").unwrap();
+            add_transaction(&c, &tx("2026-12-09", "expense", "12,50", "Comida"), "manual").unwrap();
+            add_portfolio_item(&c, "savings", "Banco", "Fondo", 100_000).unwrap();
+        }
+        // Source: repeated + new transaction, existing month with a different
+        // salary + a new month, repeated + new budget item, repeated
+        // equivalence (different concept), repeated + new portfolio row.
+        {
+            let c = open_db(&src_path).unwrap();
+            set_salary(&c, "2026-12", "9999").unwrap();
+            set_salary(&c, "2027-01", "2000").unwrap();
+            upsert_budget_item(&c, "2026-12", "needs", "ALQUILER", "999").unwrap();
+            upsert_budget_item(&c, "2026-12", "needs", "Comida", "300").unwrap();
+            upsert_equivalence(&c, "SEGCAIXA", "Otro concepto", "needs").unwrap();
+            add_transaction(&c, &tx("2026-12-09", "expense", "12,50", "Comida"), "agent").unwrap();
+            add_transaction(&c, &tx("2026-12-10", "expense", "5", "Cafe"), "agent").unwrap();
+            add_portfolio_item(&c, "savings", "Banco", "Fondo", 100_000).unwrap();
+            add_portfolio_item(&c, "investments", "Broker", "MSCI", 50_000).unwrap();
+        }
+        let dest = open_db(&dest_path).unwrap();
+        let report = merge_backup(&dest, &src_path).unwrap();
+        assert_eq!(
+            report,
+            MergeReport {
+                transactions_inserted: 1,
+                transactions_skipped: 1,
+                budget_months_inserted: 1,
+                budget_months_skipped: 1,
+                budget_items_inserted: 1,
+                budget_items_skipped: 1,
+                equivalences_inserted: 0,
+                equivalences_skipped: 1,
+                portfolio_items_inserted: 1,
+                portfolio_items_skipped: 1,
+            }
+        );
+        // Existing destination rows always win.
+        let v = budget_view(&dest, "2026-12").unwrap();
+        assert_eq!(v.salary_planned_cents, 180000);
+        let alquiler = v.items.iter().find(|i| normalize(&i.name) == "alquiler").unwrap();
+        assert_eq!(alquiler.planned_cents, 75000);
+        assert!(v.items.iter().any(|i| i.name == "Comida" && i.planned_cents == 30000));
+        assert_eq!(budget_view(&dest, "2027-01").unwrap().salary_planned_cents, 200000);
+        let eqs = list_equivalences(&dest).unwrap();
+        assert_eq!(eqs.len(), 1);
+        assert_eq!(eqs[0].concept_name, "Seguro casa");
+        let listed = list_transactions(&dest, 10).unwrap();
+        assert_eq!(listed.len(), 2);
+        let comida = listed.iter().find(|t| t.category == "Comida").unwrap();
+        assert_eq!(comida.source, "manual");
+        assert_eq!(portfolio_view(&dest).unwrap().total_cents, 150_000);
+        drop(dest);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn merge_twice_inserts_nothing_the_second_time() {
+        let dir = backup_temp_dir("merge-twice");
+        let dest_path = dir.join("dest.db");
+        let src_path = dir.join("src.db");
+        {
+            let c = open_db(&src_path).unwrap();
+            set_salary(&c, "2026-12", "1800").unwrap();
+            upsert_budget_item(&c, "2026-12", "needs", "Alquiler", "750").unwrap();
+            upsert_equivalence(&c, "SEGCAIXA", "Seguro casa", "needs").unwrap();
+            add_transaction(&c, &tx("2026-12-09", "expense", "12,50", "Comida"), "agent").unwrap();
+            add_portfolio_item(&c, "savings", "Banco", "Fondo", 100_000).unwrap();
+        }
+        let dest = open_db(&dest_path).unwrap();
+        let first = merge_backup(&dest, &src_path).unwrap();
+        assert_eq!(
+            (first.transactions_inserted, first.budget_months_inserted, first.budget_items_inserted,
+             first.equivalences_inserted, first.portfolio_items_inserted),
+            (1, 1, 1, 1, 1)
+        );
+        let counts_after_first = db_counts(&dest).unwrap();
+        let second = merge_backup(&dest, &src_path).unwrap();
+        assert_eq!(
+            second,
+            MergeReport {
+                transactions_inserted: 0,
+                transactions_skipped: 1,
+                budget_months_inserted: 0,
+                budget_months_skipped: 1,
+                budget_items_inserted: 0,
+                budget_items_skipped: 1,
+                equivalences_inserted: 0,
+                equivalences_skipped: 1,
+                portfolio_items_inserted: 0,
+                portfolio_items_skipped: 1,
+            }
+        );
+        assert_eq!(db_counts(&dest).unwrap(), counts_after_first);
+        drop(dest);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn merge_of_older_backup_without_portfolio_table_works() {
+        let dir = backup_temp_dir("merge-older");
+        let dest_path = dir.join("dest.db");
+        let src_path = dir.join("src.db");
+        {
+            let c = open_db(&src_path).unwrap();
+            set_salary(&c, "2026-12", "1800").unwrap();
+            upsert_budget_item(&c, "2026-12", "needs", "Alquiler", "750").unwrap();
+            upsert_equivalence(&c, "SEGCAIXA", "Seguro casa", "needs").unwrap();
+            add_transaction(&c, &tx("2026-12-09", "expense", "12,50", "Comida"), "agent").unwrap();
+            c.execute_batch("DROP TABLE portfolio_items").unwrap();
+        }
+        let dest = open_db(&dest_path).unwrap();
+        let report = merge_backup(&dest, &src_path).unwrap();
+        assert_eq!(
+            (report.transactions_inserted, report.budget_months_inserted, report.budget_items_inserted,
+             report.equivalences_inserted, report.portfolio_items_inserted,
+             report.portfolio_items_skipped),
+            (1, 1, 1, 1, 0, 0)
+        );
+        assert_eq!(db_counts(&dest).unwrap().transactions, 1);
+        drop(dest);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn replace_swaps_db_and_keeps_pre_import_copy() {
+        let dir = backup_temp_dir("replace-swaps");
+        let target = dir.join("neifinance.db");
+        let src_path = dir.join("src.db");
+        {
+            let c = open_db(&target).unwrap();
+            add_transaction(&c, &tx("2026-12-09", "expense", "1", "DatosA"), "manual").unwrap();
+        }
+        {
+            let c = open_db(&src_path).unwrap();
+            add_transaction(&c, &tx("2026-12-09", "expense", "2", "DatosB"), "agent").unwrap();
+        }
+        replace_backup_inner(&target, &src_path, || {}).unwrap();
+        let c = open_db(&target).unwrap();
+        let listed = list_transactions(&c, 10).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].category, "DatosB");
+        drop(c);
+        // Exactly one *.pre-import-* sibling, holding the previous data A.
+        let pre: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().contains(".pre-import-")))
+            .collect();
+        assert_eq!(pre.len(), 1, "{pre:?}");
+        let name = pre[0].file_name().unwrap().to_string_lossy().into_owned();
+        let stamp = name.rsplit(".pre-import-").next().unwrap();
+        assert_eq!(stamp.len(), 15, "stamp {stamp}"); // <YYYYMMDD-HHMMSS>
+        let c = open_db(&pre[0]).unwrap();
+        let listed = list_transactions(&c, 10).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].category, "DatosA");
+        drop(c);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn replace_aborts_when_db_changes_midway() {
+        let dir = backup_temp_dir("replace-aborts");
+        let target = dir.join("neifinance.db");
+        let src_path = dir.join("src.db");
+        {
+            let c = open_db(&target).unwrap();
+            add_transaction(&c, &tx("2026-12-09", "expense", "1", "DatosA"), "manual").unwrap();
+        }
+        {
+            let c = open_db(&src_path).unwrap();
+            add_transaction(&c, &tx("2026-12-09", "expense", "2", "DatosB"), "agent").unwrap();
+        }
+        let injected_target = target.clone();
+        let result = replace_backup_inner(&target, &src_path, move || {
+            let c = open_db(&injected_target).unwrap();
+            add_transaction(&c, &tx("2026-12-10", "expense", "3", "Injected"), "agent").unwrap();
+        });
+        assert!(result.is_err(), "replacement must abort when the DB changed midway");
+        let c = open_db(&target).unwrap();
+        let cats: Vec<String> = list_transactions(&c, 10)
+            .unwrap()
+            .iter()
+            .map(|t| t.category.clone())
+            .collect();
+        assert!(cats.contains(&"DatosA".to_string()), "{cats:?}");
+        assert!(cats.contains(&"Injected".to_string()), "{cats:?}");
+        assert!(!cats.contains(&"DatosB".to_string()), "{cats:?}");
+        drop(c);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn import_rejects_corrupt_file_without_touching_current_db() {
+        let dir = backup_temp_dir("import-corrupt");
+        let target = dir.join("neifinance.db");
+        let bad = dir.join("bad.db");
+        std::fs::write(&bad, b"definitely not sqlite, just some random text bytes").unwrap();
+        let before = {
+            let c = open_db(&target).unwrap();
+            add_transaction(&c, &tx("2026-12-09", "expense", "1", "DatosA"), "manual").unwrap();
+            let counts = db_counts(&c).unwrap();
+            assert!(merge_backup(&c, &bad).is_err());
+            assert_eq!(db_counts(&c).unwrap(), counts);
+            counts
+        };
+        assert!(replace_backup_inner(&target, &bad, || {}).is_err());
+        assert!(replace_backup(&bad).is_err());
+        let c = open_db(&target).unwrap();
+        assert_eq!(db_counts(&c).unwrap(), before);
+        drop(c);
+        // No pre-import snapshot was created for a rejected import.
+        let stray: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().contains(".pre-import-")))
+            .collect();
+        assert!(stray.is_empty(), "{stray:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
