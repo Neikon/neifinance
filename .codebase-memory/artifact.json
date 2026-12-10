@@ -1,12 +1,12 @@
 {
     "schema_version": 2,
-    "commit": "7d8f9ef2c8c0bfac866a118ca7cab6df85b7f156",
-    "indexed_at": "2026-12-10T17:52:50Z",
+    "commit": "9fe5714faa429d91ef16252a26e6fb84b2e2f9b2",
+    "indexed_at": "2026-12-10T17:53:31Z",
     "project": "var-home-neikon-Proyectos-neifinance",
     "nodes": 1068,
     "edges": 3575,
     "original_size": 7274496,
-    "compressed_size": 1221644,
+    "compressed_size": 1221737,
     "compression_level": 3,
     "reconcile_basis": "git-clean-head"
 }
