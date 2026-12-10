@@ -126,6 +126,8 @@ try {
 
   await page.goto(url);
   await page.waitForSelector('[data-tab="inversiones"]');
+  check("sin mensaje no hay barra huérfana (#message-bar oculta)",
+    !(await page.locator("#message-bar").isVisible()));
 
   // 1) Tab switch + populated rendering (amounts and percentages, no NaN).
   await page.click('[data-tab="inversiones"]');
@@ -145,6 +147,19 @@ try {
   check("botón Editar con aria-label por fila", !!editLabel && editLabel.includes("MyInvestor"));
   check("help Cómo funciona en el panel", (await page.locator("#panel-inversiones details.help summary").innerText()).includes("Cómo funciona"));
 
+  // 1b) Donut por bloque: trozos, tooltip al pasar el ratón y centro vivo.
+  check("donut de Cartera con 2 trozos", await page.locator("#donut-box-investments .donut-seg").count() === 2);
+  check("donut de Ahorros visible con 1 trozo", await page.locator("#donut-box-savings .donut-seg").count() === 1);
+  // Point on the largest slice's ring (svg 168: mid-angle 36°, r=66);
+  // a bbox-center hover would land in the donut hole.
+  const svgBox = await page.locator("#donut-box-investments svg").boundingBox();
+  await page.mouse.move(svgBox.x + (137 / 168) * svgBox.width, svgBox.y + (123 / 168) * svgBox.height);
+  await page.waitForFunction(() => document.getElementById("donut-tip-investments").classList.contains("on"));
+  const tipText = await page.locator("#donut-tip-investments").innerText();
+  check("tooltip nombra concepto, importe y %", tipText.includes("Indexa — Renta fija") && tipText.includes("700,00 €") && tipText.includes("70,0 % del bloque"));
+  check("centro del donut cambia al pasar el ratón",
+    (await page.locator("#donut-box-investments .donut-center .v").innerText()).includes("70,0"));
+
   // 2) Add flow in Cartera updates the total.
   await page.fill("#pf-entity-investments", "Trade Republic");
   await page.fill("#pf-concept-investments", "Monetario");
@@ -156,6 +171,8 @@ try {
     (await invList.innerText()).includes("Trade Republic — Monetario"));
   check("eco de alta en #message",
     (await page.locator("#message").innerText()).includes("Añadido «Trade Republic"));
+  check("con mensaje la barra vuelve a verse",
+    await page.locator("#message-bar").isVisible());
 
   // 3) Inline edit moves the item to Ahorros with a new amount.
   const row = page.locator(".concept-row", { hasText: "Trade Republic — Monetario" });

@@ -29,6 +29,18 @@ colors:
   focus-ring-light: "#0d7a4d"
   nav-selected: "#e3efe6"
   nav-selected-dark: "#223129"
+  chart-1: "#0d7a4d"
+  chart-2: "#a9c9b5"
+  chart-3: "#4da077"
+  chart-4: "#b3a284"
+  chart-5: "#7fb294"
+  chart-6: "#68796e"
+  chart-1-dark: "#35b57c"
+  chart-2-dark: "#9fd0b6"
+  chart-3-dark: "#5cb98f"
+  chart-4-dark: "#c9b18c"
+  chart-5-dark: "#79ac8d"
+  chart-6-dark: "#8fa398"
 typography:
   display:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif"
@@ -181,6 +193,8 @@ Un verde y un terracota hacen todo el trabajo semántico; el resto es papel, tin
 **The Sage Rule.** El verde salvia significa exactamente dos cosas: acción primaria e ingreso/positivo. Si un elemento no es ninguna de las dos, no va en salvia. Su escasez es lo que lo hace legible.
 
 **The Terracotta Rule.** La terracota significa «sale o sobra»: gasto, exceso sobre objetivo, acción destructiva. Nunca decora y nunca marca progreso bueno (ahorrar de más no es terracota: es salvia).
+
+**The Chart Rule.** Los gráficos circulares de Inversiones (`.donut-*`, en `ui/index.html`) son la única excepción al acento único: usan `--chart-1`..`--chart-6`, una escala de verdes salvia con un neutro cálido (taupe), sin azules ni gradientes. En la app no se lee acción/ingreso en esos tonos: solo distinguen trozos. Máximo 5 trozos propios + «Otros».
 
 ## Typography
 

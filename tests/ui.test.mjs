@@ -122,13 +122,24 @@ test("portfolio delete asks for confirmation and offers undo", () => {
   assert.ok(html.includes('"portfolio"'), "portfolio undo branch must exist");
 });
 
-test("inversiones critique hooks: progressbar, labelled edit, datalists, empty guidance", () => {
-  assert.match(html, /setAttribute\("role",\s*"progressbar"\)/);
+test("inversiones critique hooks: labelled edit, datalists, empty guidance, no per-row bars", () => {
+  const render = html.slice(html.indexOf("function renderPortfolio"), html.indexOf("async function refreshPortfolio"));
+  assert.ok(!render.includes("progressbar"), "the donut replaces the per-row progress bars");
   assert.ok(html.includes('setAttribute("aria-label", "Editar '), "edit buttons need per-row aria-label");
   assert.ok(html.includes('id="pf-entities-list"'));
   assert.ok(html.includes('id="pf-concepts-list"'));
   assert.ok(html.includes("Nada apuntado en este bloque todavía — usa el formulario de este bloque."));
   assert.ok(!html.includes("portfolio-savings-subtotal") && !html.includes("portfolio-investments-subtotal"));
+});
+
+test("portfolio donut ids and slice builder exist, textContent only", () => {
+  for (const id of ["donut-savings", "donut-investments", "donut-box-savings", "donut-box-investments", "donut-tip-savings", "donut-tip-investments"]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.ok(html.includes("function buildDonut"), "buildDonut missing");
+  assert.ok(html.includes('"Otros"'), "grouped slice label missing");
+  const donut = html.slice(html.indexOf("function buildDonut"), html.indexOf("function renderPortfolio"));
+  assert.ok(!donut.includes(".innerHTML"), "donut must paint via DOM/textContent only");
 });
 
 test("formatCents formats cents as es-ES euros text", () => {
