@@ -70,6 +70,9 @@ function mockBridge() {
         unassigned: [{ category: "Comercio desconocido", kind: "expense", total_cents: 2345, count: 1 }],
       };
       case "list_equivalences": return equivalences;
+      case "list_transaction_months": return [...new Set(txs.map((tx) => tx.date.slice(0, 7)))].sort().reverse();
+      case "maybe_run_due_backup": return "NotConfigured";
+      case "get_backup_settings": return { enabled: false, destination: null, interval_days: 7, last_success: null };
       case "list_portfolio": return {
         totalCents: 300000, savingsCents: 200000, investmentsCents: 100000,
         items: portfolio.map((i) => ({ ...i })),

@@ -84,7 +84,7 @@
   .concept-figs { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 4px; font-variant-numeric: tabular-nums; }
   .buckets input.amt { width: 6.5rem; }
   .rowline .k { color: var(--muted); }
-  .concept-name { min-width: 0; overflow-wrap: anywhere; }
+  .concept-name { flex: 1 1 8rem; min-width: min-content; overflow-wrap: normal; }
   .pos { color: var(--income); font-weight: 650; }
   .neg { color: var(--expense); font-weight: 650; }
   .balance { font-size: 2.1rem; font-weight: 750; letter-spacing: -.03em; margin: 0 0 6px; }
@@ -107,7 +107,7 @@
   .concepts.single { grid-template-columns: minmax(min(430px, 100%), 430px); }
   .concepts .add-row { grid-column: 1 / -1; }
   .concept-row { display:block; border-top: 1px solid var(--line); padding-top: 8px; }
-  .crow { display: flex; align-items: center; gap: 8px; font-size: .95rem; }
+  .crow { display: flex; align-items: center; gap: 8px; font-size: .95rem; flex-wrap: wrap; }
   .crow .right { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: none; }
   .chev { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; flex: none; cursor: pointer; min-width: 36px; min-height: 36px; align-items: center; justify-content: center; }
   .chev svg { transition: transform 120ms; }
@@ -149,8 +149,10 @@
   .ghead:first-child { margin-top: 0; }
   .mov { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
   .mov .amt { color: var(--ink); }
-  .monthnav { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  .monthnav .mlabel { margin: 0; font-weight: 700; font-size: 1.15rem; min-width: 11rem; text-align: center; }
+  .monthnav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .mnav-main { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; }
+  .mnav-actions { display: flex; gap: 8px; flex: 1 1 auto; justify-content: flex-end; align-items: center; }
+  .monthnav .mlabel { margin: 0; font-weight: 700; font-size: 1.15rem; min-width: 9.5rem; text-align: center; white-space: nowrap; }
   .monthnav .ghost { min-width: 40px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
   .monthnav .ghost:disabled { opacity: .5; cursor: wait; }
   label { display: block; margin-top: 0.75rem; }
@@ -258,12 +260,16 @@
   <section id="panel-presupuesto" role="tabpanel" aria-labelledby="tab-presupuesto">
     <div class="panel">
       <div class="monthnav">
-        <button class="ghost" id="month-prev" aria-label="Mes anterior">‹</button>
-        <h2 class="mlabel num" id="month-label" role="status"></h2>
-        <button class="ghost" id="month-next" aria-label="Mes siguiente">›</button>
-        <button class="ghost" id="month-today" type="button">Hoy</button>
-        <button class="ghost" id="quick-add" type="button" title="Añadir un movimiento en Movimientos">+ Movimiento</button>
-        <button class="primary has-tip" id="apply-actuals" style="margin-left:auto" aria-label="Convertir a plan: copia los totales reales de este mes sobre el sueldo y los conceptos del plan. Podrás deshacerlo." data-tip="Copia los totales reales de este mes sobre el sueldo y los conceptos del plan. Podrás deshacerlo.">Convertir a plan</button>
+        <div class="mnav-main">
+          <button class="ghost" id="month-prev" aria-label="Mes anterior">‹</button>
+          <h2 class="mlabel num" id="month-label" role="status"></h2>
+          <button class="ghost" id="month-next" aria-label="Mes siguiente">›</button>
+          <button class="ghost" id="month-today" type="button">Hoy</button>
+        </div>
+        <div class="mnav-actions">
+          <button class="ghost" id="quick-add" type="button" title="Añadir un movimiento en Movimientos">+ Movimiento</button>
+          <button class="primary has-tip" id="apply-actuals" aria-label="Convertir a plan: copia los totales reales de este mes sobre el sueldo y los conceptos del plan. Podrás deshacerlo." data-tip="Copia los totales reales de este mes sobre el sueldo y los conceptos del plan. Podrás deshacerlo.">Convertir a plan</button>
+        </div>
       </div>
       <div class="confirm-panel" id="apply-confirm" hidden>
         <p id="apply-confirm-text" style="margin:0"></p>
