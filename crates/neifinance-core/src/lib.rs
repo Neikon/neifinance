@@ -1,6 +1,8 @@
 //! NeiFinance core: SQLite storage, euro-text -> cents, fingerprint dedupe.
 
-use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
+use rusqlite::{
+    params, Connection, DatabaseName, OpenFlags, OptionalExtension, Transaction, TransactionBehavior,
+};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
@@ -1419,6 +1421,180 @@ pub fn portfolio_view(conn: &Connection) -> Result<PortfolioView, String> {
     })
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct BackupInfo {
+    pub transactions: i64,
+    pub tx_min_date: Option<String>,
+    pub tx_max_date: Option<String>,
+    pub budget_months: i64,
+    pub budget_items: i64,
+    pub equivalences: i64,
+    pub portfolio_items: i64,
+}
+
+fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let mut s = path.as_os_str().to_os_string();
+    s.push(suffix);
+    PathBuf::from(s)
+}
+
+fn table_columns(conn: &Connection, table: &str) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare(&format!("PRAGMA table_info({table})"))
+        .map_err(|e| format!("cannot inspect table {table}: {e}"))?;
+    let rows = stmt
+        .query_map([], |r| r.get::<_, String>(1))
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+/// Count of `table`; a missing table counts 0. A present table must carry
+/// every column the core reads/writes today.
+fn count_table(conn: &Connection, table: &str, want: &[&str]) -> Result<i64, String> {
+    let have = table_columns(conn, table)?;
+    if have.is_empty() {
+        return Ok(0);
+    }
+    let missing: Vec<&str> = want.iter().filter(|c| !have.iter().any(|h| h == *c)).copied().collect();
+    if !missing.is_empty() {
+        return Err(format!(
+            "table {table} is missing expected column(s): {}",
+            missing.join(", ")
+        ));
+    }
+    conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+        .map_err(|e| e.to_string())
+}
+
+const TX_COLUMNS: &[&str] = &[
+    "id", "fingerprint", "date", "type", "amount_cents", "category", "note", "source", "created_at",
+];
+
+pub fn db_counts(conn: &Connection) -> Result<BackupInfo, String> {
+    let have = table_columns(conn, "transactions")?;
+    if have.is_empty() {
+        return Err("missing required table: transactions".into());
+    }
+    let missing: Vec<&str> = TX_COLUMNS
+        .iter()
+        .filter(|c| !have.iter().any(|h| h == **c))
+        .copied()
+        .collect();
+    if !missing.is_empty() {
+        return Err(format!(
+            "table transactions is missing expected column(s): {}",
+            missing.join(", ")
+        ));
+    }
+    let (transactions, tx_min_date, tx_max_date): (i64, Option<String>, Option<String>) = conn
+        .query_row(
+            "SELECT COUNT(*), MIN(date), MAX(date) FROM transactions",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .map_err(|e| e.to_string())?;
+    Ok(BackupInfo {
+        transactions,
+        tx_min_date,
+        tx_max_date,
+        budget_months: count_table(conn, "budget_months", &["month", "salary_cents"])?,
+        budget_items: count_table(
+            conn,
+            "budget_items",
+            &["id", "month", "section", "name", "planned_cents"],
+        )?,
+        equivalences: count_table(
+            conn,
+            "equivalences",
+            &["id", "pattern", "concept_name", "section"],
+        )?,
+        portfolio_items: count_table(
+            conn,
+            "portfolio_items",
+            &["id", "section", "entity", "concept", "amount_cents"],
+        )?,
+    })
+}
+
+/// Consistent snapshot via the SQLite backup API (never a copy of the live
+/// file). Written to a sibling temp `<dest>.tmp-<pid>` and renamed over the
+/// destination only on completion, so a failure never leaves a partial file
+/// at `dest` nor disturbs a previous destination.
+pub fn export_db(conn: &Connection, dest: &Path) -> Result<(), String> {
+    let pid = std::process::id();
+    let tmp = with_suffix(dest, &format!(".tmp-{pid}"));
+    let result = (|| -> Result<(), String> {
+        let _ = std::fs::remove_file(&tmp);
+        conn.backup(DatabaseName::Main, &tmp, None)
+            .map_err(|e| format!("backup failed: {e}"))?;
+        rename_into_place(&tmp, dest)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        for suffix in ["-wal", "-shm", "-journal"] {
+            let _ = std::fs::remove_file(with_suffix(&tmp, suffix));
+        }
+    }
+    result
+}
+
+#[cfg(not(windows))]
+fn rename_into_place(tmp: &Path, dest: &Path) -> Result<(), String> {
+    std::fs::rename(tmp, dest)
+        .map_err(|e| format!("cannot move {} to {}: {e}", tmp.display(), dest.display()))
+}
+
+#[cfg(windows)]
+fn rename_into_place(tmp: &Path, dest: &Path) -> Result<(), String> {
+    // Windows rename will not replace an existing destination: park the old
+    // file, move the new one in, and roll back if the second rename fails.
+    if !dest.exists() {
+        return std::fs::rename(tmp, dest)
+            .map_err(|e| format!("cannot move {} to {}: {e}", tmp.display(), dest.display()));
+    }
+    let old = with_suffix(dest, &format!(".old-{}", std::process::id()));
+    let _ = std::fs::remove_file(&old);
+    std::fs::rename(dest, &old)
+        .map_err(|e| format!("cannot set aside {}: {e}", dest.display()))?;
+    if let Err(e) = std::fs::rename(tmp, dest) {
+        let _ = std::fs::rename(&old, dest);
+        return Err(format!("cannot move {} to {}: {e}", tmp.display(), dest.display()));
+    }
+    let _ = std::fs::remove_file(&old);
+    Ok(())
+}
+
+/// Read-only inspection of a candidate backup: never creates a file or
+/// tables in it. `integrity_check` must be `ok`; `transactions` is required
+/// with all its columns, the other four tables are optional (0 when absent)
+/// but must carry all their columns when present.
+pub fn inspect_backup(path: &Path) -> Result<BackupInfo, String> {
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| format!("cannot open backup {}: {e}", path.display()))?;
+    let mut stmt = conn
+        .prepare("PRAGMA integrity_check")
+        .map_err(|e| format!("backup integrity check failed: {e}"))?;
+    let rows = stmt
+        .query_map([], |r| r.get::<_, String>(0))
+        .map_err(|e| format!("backup integrity check failed: {e}"))?;
+    let mut results = Vec::new();
+    for row in rows {
+        results.push(row.map_err(|e| format!("backup integrity check failed: {e}"))?);
+    }
+    if results.len() != 1 || results[0] != "ok" {
+        return Err(format!(
+            "backup integrity check failed: {}",
+            results.join("; ")
+        ));
+    }
+    drop(stmt);
+    db_counts(&conn)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2382,5 +2558,144 @@ mod tests {
         let it = add_portfolio_item(&conn, "savings", "  Banco X  ", "<b>Colchón</b>", 100).unwrap();
         assert_eq!(it.entity, "Banco X");
         assert_eq!(it.concept, "<b>Colchón</b>");
+    }
+
+    fn backup_temp_path(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!(
+            "neifinance-backup-{tag}-{}-{tag}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&p);
+        p
+    }
+
+    #[test]
+    fn export_then_inspect_roundtrip_keeps_everything() {
+        let src = backup_temp_path("roundtrip-src");
+        let dest = backup_temp_path("roundtrip-dest");
+        let before = {
+            let c = open_db(&src).unwrap();
+            add_transaction(&c, &tx("2026-12-09", "expense", "12,50", "Comida"), "manual").unwrap();
+            add_portfolio_item(&c, "savings", "Banco", "Fondo", 200_000).unwrap();
+            let counts = db_counts(&c).unwrap();
+            export_db(&c, &dest).unwrap();
+            counts
+        };
+        assert_eq!(before.transactions, 1);
+        assert_eq!(before.tx_min_date.as_deref(), Some("2026-12-09"));
+        assert_eq!(before.tx_max_date.as_deref(), Some("2026-12-09"));
+        assert_eq!(before.portfolio_items, 1);
+        assert_eq!(inspect_backup(&dest).unwrap(), before);
+        // The exported file is a usable DB with the rows intact, not just counts.
+        let opened = open_db(&dest).unwrap();
+        let listed = list_transactions(&opened, 10).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].amount_cents, 1250);
+        assert_eq!(portfolio_view(&opened).unwrap().total_cents, 200_000);
+        drop(opened);
+        let _ = std::fs::remove_file(&src);
+        let _ = std::fs::remove_file(&dest);
+    }
+
+    #[test]
+    fn export_failure_leaves_previous_destination_intact() {
+        let c = open_db_in_memory();
+        add_transaction(&c, &tx("2026-12-09", "expense", "12,50", "Comida"), "manual").unwrap();
+        // Destination directory does not exist: Err and no file left behind.
+        let missing = std::env::temp_dir()
+            .join(format!("neifinance-backup-no-dir-{}", std::process::id()))
+            .join("export.db");
+        let _ = std::fs::remove_dir_all(missing.parent().unwrap());
+        assert!(export_db(&c, &missing).is_err());
+        assert!(!missing.exists());
+        // Pre-existing destination: a failure (temp sibling blocked by a
+        // directory) leaves the sentinel byte-for-byte intact.
+        let dest = backup_temp_path("failure-dest");
+        std::fs::write(&dest, b"SENTINEL").unwrap();
+        let tmp_sibling = PathBuf::from(format!("{}.tmp-{}", dest.display(), std::process::id()));
+        std::fs::create_dir_all(&tmp_sibling).unwrap();
+        assert!(export_db(&c, &dest).is_err());
+        assert_eq!(std::fs::read(&dest).unwrap(), b"SENTINEL");
+        std::fs::remove_dir(&tmp_sibling).unwrap();
+        // Unblocked, the same export overwrites the sentinel atomically.
+        export_db(&c, &dest).unwrap();
+        assert_eq!(inspect_backup(&dest).unwrap().transactions, 1);
+        let _ = std::fs::remove_file(&dest);
+    }
+
+    #[test]
+    fn inspect_rejects_corrupt_and_missing_transactions() {
+        // Random text is not a database.
+        let bad = backup_temp_path("bad-text");
+        std::fs::write(&bad, b"definitely not sqlite, just some random text bytes").unwrap();
+        assert!(inspect_backup(&bad).is_err());
+        let _ = std::fs::remove_file(&bad);
+
+        // Valid SQLite without the transactions table.
+        let no_tx = backup_temp_path("no-tx");
+        {
+            let c = Connection::open(&no_tx).unwrap();
+            c.execute_batch("CREATE TABLE dummy (x TEXT)").unwrap();
+        }
+        assert!(inspect_backup(&no_tx).is_err());
+        // Read-only inspection created no tables in the foreign file.
+        {
+            let c = Connection::open(&no_tx).unwrap();
+            let n: i64 = c
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(n, 1);
+        }
+        let _ = std::fs::remove_file(&no_tx);
+
+        // Minimal hand-made schema: transactions only, the other four tables
+        // absent count as 0.
+        let minimal = backup_temp_path("minimal");
+        {
+            let c = Connection::open(&minimal).unwrap();
+            c.execute_batch(
+                "CREATE TABLE transactions(\
+                     id TEXT PRIMARY KEY, fingerprint TEXT UNIQUE NOT NULL, \
+                     date TEXT NOT NULL, type TEXT NOT NULL, \
+                     amount_cents INTEGER NOT NULL CHECK(amount_cents>0), \
+                     category TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', \
+                     source TEXT NOT NULL, created_at TEXT NOT NULL); \
+                 INSERT INTO transactions VALUES \
+                     ('fp1','fp1','2026-01-02','expense',500,'X','','agent',\
+                      '2026-01-02T00:00:00.000Z')",
+            )
+            .unwrap();
+        }
+        let info = inspect_backup(&minimal).unwrap();
+        assert_eq!(info.transactions, 1);
+        assert_eq!(info.tx_min_date.as_deref(), Some("2026-01-02"));
+        assert_eq!(info.tx_max_date.as_deref(), Some("2026-01-02"));
+        assert_eq!(
+            (info.budget_months, info.budget_items, info.equivalences, info.portfolio_items),
+            (0, 0, 0, 0)
+        );
+        let _ = std::fs::remove_file(&minimal);
+
+        // An optional table that exists but lacks expected columns is rejected.
+        let bad_cols = backup_temp_path("bad-cols");
+        {
+            let c = Connection::open(&bad_cols).unwrap();
+            c.execute_batch(
+                "CREATE TABLE transactions(\
+                     id TEXT PRIMARY KEY, fingerprint TEXT UNIQUE NOT NULL, \
+                     date TEXT NOT NULL, type TEXT NOT NULL, \
+                     amount_cents INTEGER NOT NULL CHECK(amount_cents>0), \
+                     category TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', \
+                     source TEXT NOT NULL, created_at TEXT NOT NULL); \
+                 CREATE TABLE budget_items (id TEXT PRIMARY KEY)",
+            )
+            .unwrap();
+        }
+        assert!(inspect_backup(&bad_cols).is_err());
+        let _ = std::fs::remove_file(&bad_cols);
     }
 }
