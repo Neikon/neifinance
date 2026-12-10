@@ -189,3 +189,18 @@ deduplication, single database path), commands, and known debts.
 ## License
 
 [MIT](LICENSE) © 2026 Ulises Robles.
+
+## Contributing
+
+Contributions are welcome — pull requests, improvements and translations
+alike:
+
+- **Pull requests** — bug fixes, improvements and new features. Please read
+  [`AGENTS.md`](AGENTS.md) first: it lists the project's hard rules (integer
+  cents, deterministic deduplication, the single core library) and the test
+  commands to run before submitting.
+- **Translations** — the interface is in Spanish today, so translated UI
+  strings (`ui/index.html`), documentation and README versions into other
+  languages are especially appreciated.
+- **Issues** — found a bug or have an idea? Open an issue; for anything
+  sizeable, a quick discussion first helps avoid duplicated work.
