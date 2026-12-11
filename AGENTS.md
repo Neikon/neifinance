@@ -169,7 +169,7 @@ Transporte stdio. Comando vía Flatpak:
 | `restore_transaction` | `{id, date, kind, amount_cents, category, note?, source, created_at}` (los campos de `delete_transaction`) | `{"ok":true}`; error si ya existe |
 | `list_transactions` | `{limit?=20}` | JSON array de movimientos |
 | `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` |
-| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents/movements[] con date/category/note/amount_cents de los movimientos que suman el real), `buckets[]` 50/30/20 (section/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents), `unassigned[]` (category/kind/total_cents/count) |
+| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents/movements[] con date/category/note/amount_cents de los movimientos que suman el real), `buckets[]` por objetivo global (section/target_pct/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents; `target_pct` por defecto 50/30/20, editable en Ajustes de la app —sin herramienta MCP nueva— y con suma exacta 100), `unassigned[]` (category/kind/total_cents/count) |
 | `set_salary` | `{month, amount}` | `{"ok":true}` |
 | `upsert_budget_item` | `{month, section: "income_extra\|needs\|wants\|savings", name, amount}` | `{"ok":true}` |
 | `delete_budget_item` | `{month, section, name}` | `{"ok":true}` |
@@ -192,6 +192,8 @@ API pública de core (consumir tal cual, no renombrar):
 `validate_deleted_tx`, `validate_assign_unassigned`, `list_transaction_months`,
 `load/save_ui_settings[_from/to]`, `validate_ui_settings` (tipos `UiSettings`), `validate_budget_month/section/amount(...)`,
 `budget_view(&Connection, month)`, `current_month(&Connection)`,
+`bucket_targets(&Connection) -> BucketTargets`, `set_bucket_targets(&Connection, &BucketTargets)`,
+`validate_bucket_targets(&BucketTargets)` (tipos `BucketTargets` con `needs_pct/wants_pct/savings_pct`; fila única `budget_targets` en DB, sin fila = 50/30/20),
 `set_salary`, `upsert_budget_item`, `delete_budget_item`,
 `apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
 `delete_equivalence`, `assign_unassigned`,

@@ -63,8 +63,9 @@ function mockBridge() {
       items: items.map((i) => ({ ...i })),
     };
   }
+  let bucketTargets = { needs_pct: 50, wants_pct: 30, savings_pct: 20 };
   const bucket = (section) => ({
-    section, target_cents: 0, planned_cents: 0, real_cents: 0, consumed_pct: 0, remaining_cents: 0,
+    section, target_pct: bucketTargets[section + "_pct"], target_cents: 0, planned_cents: 0, real_cents: 0, consumed_pct: 0, remaining_cents: 0,
   });
   let backupSettings = { enabled: false, destination: null, interval_days: 7, last_success: null };
   window.__invokeCalls = [];
@@ -99,6 +100,16 @@ function mockBridge() {
         return { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto" };
       case "save_ui_settings":
         return args.settings;
+      case "get_bucket_targets":
+        return { ...bucketTargets };
+      case "set_bucket_targets": {
+        const t = args.targets;
+        const sum = t.needs_pct + t.wants_pct + t.savings_pct;
+        if ([t.needs_pct, t.wants_pct, t.savings_pct].some((v) => !(v >= 0 && v <= 100))) throw "invalid pct: must be between 0 and 100";
+        if (sum !== 100) throw "budget target percentages must sum to 100, got " + sum;
+        bucketTargets = { ...t };
+        return { ...bucketTargets };
+      }
       case "list_portfolio":
         return view();
       case "add_portfolio_item": {
@@ -335,6 +346,34 @@ try {
     document.getElementById("about-version")?.textContent.includes("0.0.0-test"));
   check("Acerca de muestra la versión", true);
   const calls = () => adj.evaluate(() => window.__invokeCalls);
+  // Objetivos: se pintan los guardados (50/30/20 por defecto). Sumar 90 no
+  // invoca set_bucket_targets y muestra error; 60/25/15 guarda y el título
+  // del bucket en Presupuesto refleja el 60%.
+  await adj.waitForFunction(() =>
+    document.getElementById("bucket-targets-needs")?.value === "50");
+  check("objetivos pintan 50/30/20 por defecto",
+    (await adj.locator("#bucket-targets-wants").inputValue()) === "30" &&
+    (await adj.locator("#bucket-targets-savings").inputValue()) === "20");
+  await adj.fill("#bucket-targets-needs", "60");
+  await adj.click("#bucket-targets-save");
+  await adj.waitForSelector("#bucket-targets-error:not([hidden])");
+  check("suma distinta de 100 muestra error sin invocar set_bucket_targets",
+    !(await calls()).some((c) => c.cmd === "set_bucket_targets"));
+  await adj.fill("#bucket-targets-wants", "25");
+  await adj.fill("#bucket-targets-savings", "15");
+  check("total en vivo suma 100",
+    (await adj.locator("#bucket-targets-total").innerText()).includes("100"));
+  await adj.click("#bucket-targets-save");
+  await adj.waitForFunction(() =>
+    window.__invokeCalls.some((c) => c.cmd === "set_bucket_targets"));
+  check("guardar envía targets snake_case 60/25/15",
+    (await calls()).some((c) => c.cmd === "set_bucket_targets" &&
+      c.args.targets.needs_pct === 60 && c.args.targets.wants_pct === 25 && c.args.targets.savings_pct === 15));
+  await adj.click('[data-tab="presupuesto"]');
+  await adj.waitForFunction(() =>
+    [...document.querySelectorAll(".bucket-title")].some((el) => el.textContent.includes("60%")));
+  check("Presupuesto refleja el objetivo 60% tras guardar", true);
+  await adj.click('[data-tab="ajustes"]');
   // Exportar: aviso con la ruta y export_backup llamado con ella.
   await adj.click("#exportar");
   await adj.waitForFunction(() =>

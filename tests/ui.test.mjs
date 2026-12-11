@@ -236,6 +236,21 @@ test("ajustes disables export/import buttons while their invoke is in flight", (
   assert.ok(html.includes("exportBtn.disabled = false"));
 });
 
+test("ajustes bucket targets: three pct fields, save, error and invokes", () => {
+  for (const id of [
+    "bucket-targets-needs", "bucket-targets-wants", "bucket-targets-savings",
+    "bucket-targets-save", "bucket-targets-error", "bucket-targets-total",
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.match(html, /invoke\("get_bucket_targets"\)/);
+  assert.match(html, /invoke\("set_bucket_targets", \{ targets: next \}\)/);
+  // Bucket titles and the objectives note paint the pct from the view, not a fixed 50/30/20.
+  assert.ok(html.includes("bucket.target_pct"), "bucket title must use target_pct");
+  assert.ok(!html.includes("SECTION_PCT"), "fixed SECTION_PCT must be gone");
+  assert.ok(!html.includes('id="objectives-note">Objetivos: 50%'), "objectives note must not hardcode 50/30/20");
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");

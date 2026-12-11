@@ -14,9 +14,10 @@ this README is in English so anyone can get started.
 
 ## Features
 
-- **Monthly budget with a 50/30/20 view** — Needs 50% · Wants 30% · Savings 20%,
-  computed over your planned income. Each month gets its own plan; opening a
-  new month copies the previous one.
+- **Monthly budget with editable percentage targets** — Needs / Wants /
+  Savings percentages (default 50% · 30% · 20%, must sum to 100, editable in
+  Settings), computed over your planned income. Each month gets its own plan;
+  opening a new month copies the previous one.
 - **Planned vs. actual, per concept** — salary and extra income, plus named
   concepts in each block, with real totals coming from your transactions.
 - **Unassigned transactions stay visible** — anything not yet classified shows
