@@ -45,9 +45,9 @@ function mockBridge() {
       { date: "2026-12-10", category: "Ahorro mensual", note: "", amount_cents: 30000 } ] },
   ];
   const buckets = [
-    { section: "needs", target_cents: 102500, planned_cents: 130000, real_cents: 121240, consumed_pct: 118, remaining_cents: -18740 },
-    { section: "wants", target_cents: 61500, planned_cents: 27000, real_cents: 7220, consumed_pct: 12, remaining_cents: 54280 },
-    { section: "savings", target_cents: 41000, planned_cents: 30000, real_cents: 30000, consumed_pct: 73, remaining_cents: 11000 },
+    { section: "needs", target_pct: 50, target_cents: 102500, planned_cents: 130000, real_cents: 121240, consumed_pct: 118, remaining_cents: -18740 },
+    { section: "wants", target_pct: 30, target_cents: 61500, planned_cents: 27000, real_cents: 7220, consumed_pct: 12, remaining_cents: 54280 },
+    { section: "savings", target_pct: 20, target_cents: 41000, planned_cents: 30000, real_cents: 30000, consumed_pct: 73, remaining_cents: 11000 },
   ];
   const equivalences = [
     { id: "e1", pattern: "MERCADONA", concept_name: "Supermercado", section: "needs" },
@@ -75,6 +75,8 @@ function mockBridge() {
       case "get_backup_settings": return { enabled: false, destination: null, interval_days: 7, last_success: null };
       case "get_ui_settings": return { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto" };
       case "save_ui_settings": return args.settings;
+      case "get_bucket_targets": return { needs_pct: 50, wants_pct: 30, savings_pct: 20 };
+      case "set_bucket_targets": return args.targets;
       case "list_portfolio": return {
         totalCents: 300000, savingsCents: 200000, investmentsCents: 100000,
         items: portfolio.map((i) => ({ ...i })),

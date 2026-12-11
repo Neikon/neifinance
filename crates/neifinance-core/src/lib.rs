@@ -199,7 +199,12 @@ pub fn open_db(path: &Path) -> Result<Connection, String> {
              section TEXT NOT NULL CHECK(section IN ('savings','investments')), \
              entity TEXT NOT NULL, \
              concept TEXT NOT NULL, \
-             amount_cents INTEGER NOT NULL CHECK(amount_cents>0))",
+             amount_cents INTEGER NOT NULL CHECK(amount_cents>0)); \
+         CREATE TABLE IF NOT EXISTS budget_targets(\
+             id INTEGER PRIMARY KEY CHECK(id=1), \
+             needs_pct INTEGER NOT NULL, \
+             wants_pct INTEGER NOT NULL, \
+             savings_pct INTEGER NOT NULL)",
     )
     .map_err(|e| e.to_string())?;
     Ok(conn)
@@ -540,6 +545,7 @@ pub struct BudgetItemView {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct BucketView {
     pub section: String,
+    pub target_pct: i64,
     pub target_cents: i64,
     pub planned_cents: i64,
     pub real_cents: i64,
@@ -586,6 +592,75 @@ pub fn validate_budget_month(month: &str) -> Result<(), String> {
 pub fn current_month(conn: &Connection) -> Result<String, String> {
     conn.query_row("SELECT strftime('%Y-%m','now')", [], |r| r.get(0))
         .map_err(|e| e.to_string())
+}
+
+/// Global 50/30/20-style targets (percent of planned income per section).
+/// Stored as a single row; no row yet means the defaults.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BucketTargets {
+    pub needs_pct: i64,
+    pub wants_pct: i64,
+    pub savings_pct: i64,
+}
+
+impl Default for BucketTargets {
+    fn default() -> Self {
+        BucketTargets { needs_pct: 50, wants_pct: 30, savings_pct: 20 }
+    }
+}
+
+/// Each pct 0..=100 and the three must sum to exactly 100.
+pub fn validate_bucket_targets(t: &BucketTargets) -> Result<(), String> {
+    for (name, v) in [
+        ("needs_pct", t.needs_pct),
+        ("wants_pct", t.wants_pct),
+        ("savings_pct", t.savings_pct),
+    ] {
+        if !(0..=100).contains(&v) {
+            return Err(format!("invalid {name}: {v} (must be between 0 and 100)"));
+        }
+    }
+    let sum = t.needs_pct + t.wants_pct + t.savings_pct;
+    if sum != 100 {
+        return Err(format!("budget target percentages must sum to 100, got {sum}"));
+    }
+    Ok(())
+}
+
+pub fn bucket_targets(conn: &Connection) -> Result<BucketTargets, String> {
+    let row = conn
+        .query_row(
+            "SELECT needs_pct, wants_pct, savings_pct FROM budget_targets WHERE id = 1",
+            [],
+            |r| {
+                Ok(BucketTargets {
+                    needs_pct: r.get(0)?,
+                    wants_pct: r.get(1)?,
+                    savings_pct: r.get(2)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    match row {
+        Some(t) => {
+            validate_bucket_targets(&t)?;
+            Ok(t)
+        }
+        None => Ok(BucketTargets::default()),
+    }
+}
+
+pub fn set_bucket_targets(conn: &Connection, t: &BucketTargets) -> Result<(), String> {
+    validate_bucket_targets(t)?;
+    conn.execute(
+        "INSERT INTO budget_targets(id, needs_pct, wants_pct, savings_pct) VALUES(1, ?1, ?2, ?3) \
+         ON CONFLICT(id) DO UPDATE SET needs_pct = excluded.needs_pct, \
+         wants_pct = excluded.wants_pct, savings_pct = excluded.savings_pct",
+        params![t.needs_pct, t.wants_pct, t.savings_pct],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// Pure read: resolves the effective plan for `month` in memory (copying the
@@ -706,10 +781,15 @@ pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>
         }
     }
 
-    let buckets = [("needs", 50i128), ("wants", 30i128), ("savings", 20i128)]
-        .iter()
-        .map(|(section, pct)| {
-            let target_cents = (planned_income_cents as i128 * pct / 100) as i64;
+    let targets = bucket_targets(conn)?;
+    let buckets = [
+        ("needs", targets.needs_pct),
+        ("wants", targets.wants_pct),
+        ("savings", targets.savings_pct),
+    ]
+    .iter()
+    .map(|(section, pct)| {
+            let target_cents = (planned_income_cents as i128 * *pct as i128 / 100) as i64;
             let planned_cents: i64 = items
                 .iter()
                 .filter(|i| i.section == *section)
@@ -726,6 +806,7 @@ pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>
             };
             BucketView {
                 section: section.to_string(),
+                target_pct: *pct,
                 target_cents,
                 planned_cents,
                 real_cents,
@@ -2810,6 +2891,39 @@ mod tests {
         let savings = bucket("savings");
         assert_eq!(savings.target_cents, 45000);
         assert_eq!(savings.remaining_cents, 45000);
+    }
+
+    #[test]
+    fn bucket_targets_editable_global_must_sum_100_and_default_50_30_20() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 200000);
+        // Default before any edit.
+        assert_eq!(
+            bucket_targets(&c).unwrap(),
+            BucketTargets { needs_pct: 50, wants_pct: 30, savings_pct: 20 }
+        );
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.buckets[0].target_pct, 50);
+
+        set_bucket_targets(&c, &BucketTargets { needs_pct: 60, wants_pct: 25, savings_pct: 15 }).unwrap();
+        let v = budget_view(&c, "2026-12").unwrap();
+        let bucket = |s: &str| v.buckets.iter().find(|b| b.section == s).unwrap();
+        assert_eq!((bucket("needs").target_pct, bucket("needs").target_cents), (60, 120000));
+        assert_eq!((bucket("wants").target_pct, bucket("wants").target_cents), (25, 50000));
+        assert_eq!((bucket("savings").target_pct, bucket("savings").target_cents), (15, 30000));
+
+        // Sum != 100 and out-of-range are rejected without writing.
+        for bad in [
+            BucketTargets { needs_pct: 60, wants_pct: 25, savings_pct: 14 },
+            BucketTargets { needs_pct: 101, wants_pct: 0, savings_pct: -1 },
+        ] {
+            assert!(validate_bucket_targets(&bad).is_err(), "{bad:?}");
+            assert!(set_bucket_targets(&c, &bad).is_err(), "{bad:?}");
+        }
+        assert_eq!(
+            bucket_targets(&c).unwrap(),
+            BucketTargets { needs_pct: 60, wants_pct: 25, savings_pct: 15 }
+        );
     }
 
     #[test]

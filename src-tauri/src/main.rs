@@ -2,16 +2,18 @@
 
 use neifinance_core::{
     add_portfolio_item as core_add_portfolio_item, apply_actuals_to_plan as core_apply,
-    assign_unassigned as core_assign, budget_view as core_budget_view, db_path,
-    delete_budget_item as core_delete_item, delete_equivalence as core_delete_eq,
-    delete_portfolio_item as core_delete_portfolio_item, list_equivalences as core_list_eq,
-    list_transactions as core_list, open_db, parse_amount_to_cents,
-    portfolio_view as core_portfolio_view, set_salary as core_set_salary, summary as core_summary,
-    update_portfolio_item as core_update_portfolio_item, upsert_budget_item as core_upsert_item,
-    upsert_equivalence as core_upsert_eq, validate_budget_amount, validate_budget_month,
+    assign_unassigned as core_assign, bucket_targets as core_bucket_targets,
+    budget_view as core_budget_view, db_path, delete_budget_item as core_delete_item,
+    delete_equivalence as core_delete_eq, delete_portfolio_item as core_delete_portfolio_item,
+    list_equivalences as core_list_eq, list_transactions as core_list, open_db,
+    parse_amount_to_cents, portfolio_view as core_portfolio_view,
+    set_bucket_targets as core_set_bucket_targets, set_salary as core_set_salary,
+    summary as core_summary, update_portfolio_item as core_update_portfolio_item,
+    upsert_budget_item as core_upsert_item, upsert_equivalence as core_upsert_eq,
+    validate_bucket_targets, validate_budget_amount, validate_budget_month,
     validate_budget_section, validate_concept_name, validate_new_tx, validate_non_empty,
-    validate_portfolio_item, AddOutcome, ApplySummary,
-    AssignSummary, BackupInfo, BackupOutcome, BackupSettings, BudgetView, DeletedTx, Equivalence,
+    validate_portfolio_item, AddOutcome, ApplySummary, AssignSummary, BackupInfo,
+    BackupOutcome, BackupSettings, BucketTargets, BudgetView, DeletedTx, Equivalence,
     MergeReport, NewTx, PortfolioItem, PortfolioView, Summary, Tx, UiSettings, UnassignedGroup,
 };
 
@@ -74,6 +76,20 @@ fn get_budget(month: String) -> Result<BudgetView, String> {
     validate_budget_month(&month)?;
     let conn = open_db(&db_path())?;
     core_budget_view(&conn, &month)
+}
+
+#[tauri::command]
+fn get_bucket_targets() -> Result<BucketTargets, String> {
+    let conn = open_db(&db_path())?;
+    core_bucket_targets(&conn)
+}
+
+#[tauri::command]
+fn set_bucket_targets(targets: BucketTargets) -> Result<BucketTargets, String> {
+    validate_bucket_targets(&targets)?;
+    let conn = open_db(&db_path())?;
+    core_set_bucket_targets(&conn, &targets)?;
+    core_bucket_targets(&conn)
 }
 
 #[tauri::command]
@@ -281,6 +297,8 @@ fn main() {
             restore_transaction,
             get_summary,
             get_budget,
+            get_bucket_targets,
+            set_bucket_targets,
             set_salary,
             upsert_budget_item,
             delete_budget_item,

@@ -158,7 +158,9 @@ texto→concepto para la próxima vez. `upsert_equivalence` mantiene esa tabla
 a mano si hace falta, y `apply_actuals_to_plan(month)` fija la cantidad
 planificada solo de los conceptos con real > 0 a su total real del mes
 (y el sueldo previsto solo si el sueldo real es > 0; botón «Convertir
-datos reales en plan» en la pestaña Presupuesto).
+datos reales en plan» en la pestaña Presupuesto). Los porcentajes objetivo
+de los buckets (por defecto 50/30/20, suma exacta 100) se editan solo desde
+Ajustes de la app; `get_budget` los refleja en `buckets[].target_pct`.
 
 ## 8. Inversiones y ahorros
 

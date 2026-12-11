@@ -465,8 +465,8 @@
     </section>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">El plan es tu foto de este mes (sueldo y conceptos con importe previsto). Lo real viene de tus movimientos. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos 50/30/20 se calculan sobre los ingresos planificados. El saldo grande es el saldo antes de ahorrar, contando TODO lo real del mes; lo sin asignar se muestra aparte, nunca escondido en la cifra.</p>
-        <p class="note" id="objectives-note">Objetivos: 50% necesidades · 30% caprichos · 20% ahorro, sobre tus ingresos planificados</p>
+        <p class="note">El plan es tu foto de este mes (sueldo y conceptos con importe previsto). Lo real viene de tus movimientos. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos por bloque se calculan sobre los ingresos planificados y sus porcentajes se ajustan en la pestaña Ajustes. El saldo grande es el saldo antes de ahorrar, contando TODO lo real del mes; lo sin asignar se muestra aparte, nunca escondido en la cifra.</p>
+        <p class="note" id="objectives-note">Objetivos sobre tus ingresos planificados</p>
         <p class="note">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. La diferencia respecto al plan se muestra al final de cada fila, y puedes desplegar un concepto para ver sus movimientos.</p>
       </details>
     </div>
@@ -665,6 +665,19 @@
         </select>
       </label>
       <label><input type="checkbox" id="pref-restore-tab" aria-describedby="pref-error"> Restaurar la última pestaña al abrir</label>
+    </div>
+
+    <div class="panel">
+      <h2>Objetivos de presupuesto</h2>
+      <p class="note">Porcentaje de tus ingresos planificados para cada bloque. Deben sumar exactamente 100 y se aplica a todos los meses.</p>
+      <span class="field-error" id="bucket-targets-error" hidden></span>
+      <label>Necesidades <input id="bucket-targets-needs" class="amt num" type="number" min="0" max="100" step="1" aria-describedby="bucket-targets-error"> %</label>
+      <label>Caprichos <input id="bucket-targets-wants" class="amt num" type="number" min="0" max="100" step="1" aria-describedby="bucket-targets-error"> %</label>
+      <label>Ahorro <input id="bucket-targets-savings" class="amt num" type="number" min="0" max="100" step="1" aria-describedby="bucket-targets-error"> %</label>
+      <p class="note" id="bucket-targets-total">Suma: 100 %</p>
+      <div class="inline-actions">
+        <button class="primary" id="bucket-targets-save" type="button">Guardar objetivos</button>
+      </div>
     </div>
 
     <div class="panel">
@@ -1324,7 +1337,6 @@
     wants: "Caprichos",
     savings: "Ahorro",
   };
-  const SECTION_PCT = { needs: "50%", wants: "30%", savings: "20%" };
   const CANONICAL = ["needs", "wants", "savings", "income_extra"];
   const MONTH_NAMES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
     "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -1743,7 +1755,11 @@
     const incomeRatio = ratioSpan(incomeReal, view.planned_income_cents, "income_extra", signedCents(incomeReal));
     incomeRatio.id = "income-ratio";
     document.getElementById("income-ratio").replaceWith(incomeRatio);
-    document.getElementById("objectives-note").hidden = view.planned_income_cents === 0;
+    const objectivesNoteEl = document.getElementById("objectives-note");
+    objectivesNoteEl.hidden = view.planned_income_cents === 0;
+    objectivesNoteEl.textContent = "Objetivos: " + view.buckets.map((b) =>
+      (typeof b.target_pct === "number" ? b.target_pct + "%" : "—") + " " + (SECTION_LABELS[b.section] || b.section).toLowerCase()
+    ).join(" · ") + ", sobre tus ingresos planificados";
     buildAllocBar(view);
 
     // Headline bridge (round-2 F2/F3): balance BEFORE savings over ALL real
@@ -1783,7 +1799,7 @@
     applyBtnEl.classList.toggle("ghost", isGuidance);
     applyBtnEl.disabled = isGuidance;
     if (isGuidance) {
-      headlineEl.textContent = "Pon tu sueldo para activar los objetivos 50/30/20";
+      headlineEl.textContent = "Pon tu sueldo para activar los objetivos";
       headlineEl.className = "balance num guidance";
       ctaEl.hidden = false;
       if (unassignedTotal > 0) {
@@ -1820,7 +1836,7 @@
       card.dataset.section = bucket.section;
       card.style.setProperty("--seg", "var(--b-" + bucket.section + ")");
       const bhead = h("div", "bucket-head");
-      bhead.appendChild(h("h2", "bucket-title", SECTION_LABELS[bucket.section] + " · " + (SECTION_PCT[bucket.section] || "")));
+      bhead.appendChild(h("h2", "bucket-title", SECTION_LABELS[bucket.section] + " · " + (typeof bucket.target_pct === "number" ? bucket.target_pct + "%" : "")));
       const over = bucket.consumed_pct > 100;
       const stats = h("div", "bucket-stats");
       const pctEl = h("span");
@@ -3171,6 +3187,7 @@
     if (/concept name must not be empty|concept/i.test(msg) && /empty/i.test(msg)) return "El nombre del concepto no puede estar vacío.";
     if (/pattern must not be empty/i.test(msg)) return "El texto del extracto no puede estar vacío.";
     if (/invalid month/i.test(msg)) return "Mes no válido: usa el formato aaaa-mm.";
+    if (/sum to 100|between 0 and 100|invalid .*_pct/i.test(msg)) return "Los porcentajes deben estar entre 0 y 100 y sumar exactamente 100.";
     if (/invalid section|invalid portfolio section|invalid kind/i.test(msg)) return "Tipo o sección no válidos.";
     if (/category must not be empty/i.test(msg)) return "La categoría no puede estar vacía.";
     if (/must not be empty/i.test(msg)) return "Falta un dato obligatorio: revisa los campos.";
@@ -3536,6 +3553,65 @@
   for (const id of ["pref-theme", "pref-density", "pref-fontscale", "pref-restore-tab"]) {
     document.getElementById(id).addEventListener("change", (e) => saveUiSettingsFromForm(e.target));
   }
+
+  // ---------- Objetivos de presupuesto (global, debe sumar 100) ----------
+  let bucketTargets = { needs_pct: 50, wants_pct: 30, savings_pct: 20 };
+  const bucketTargetIds = { needs_pct: "bucket-targets-needs", wants_pct: "bucket-targets-wants", savings_pct: "bucket-targets-savings" };
+  function bucketTargetsFromForm() {
+    const out = {};
+    for (const [key, id] of Object.entries(bucketTargetIds)) {
+      const raw = document.getElementById(id).value.trim();
+      out[key] = raw === "" ? NaN : Number(raw);
+    }
+    return out;
+  }
+  function paintBucketTargets() {
+    for (const [key, id] of Object.entries(bucketTargetIds)) {
+      document.getElementById(id).value = String(bucketTargets[key]);
+    }
+    updateBucketTargetsTotal();
+  }
+  function updateBucketTargetsTotal() {
+    const vals = bucketTargetsFromForm();
+    const sum = Object.values(vals).reduce((acc, v) => acc + (Number.isFinite(v) ? v : 0), 0);
+    document.getElementById("bucket-targets-total").textContent = "Suma: " + sum + " %";
+  }
+  for (const id of Object.values(bucketTargetIds)) {
+    document.getElementById(id).addEventListener("input", updateBucketTargetsTotal);
+  }
+  async function loadBucketTargets() {
+    try {
+      bucketTargets = await invoke("get_bucket_targets");
+    } catch (e) {
+      showError("No se pudieron leer tus objetivos: " + plainError(e));
+    }
+    paintBucketTargets();
+  }
+  document.getElementById("bucket-targets-save").addEventListener("click", async () => {
+    const errEl = document.getElementById("bucket-targets-error");
+    errEl.hidden = true;
+    const next = bucketTargetsFromForm();
+    const vals = Object.values(next);
+    const sum = vals.reduce((acc, v) => acc + (Number.isFinite(v) ? v : 0), 0);
+    const invalid = vals.some((v) => !Number.isInteger(v) || v < 0 || v > 100) || sum !== 100;
+    if (invalid) {
+      errEl.textContent = "Los porcentajes deben ser enteros entre 0 y 100 y sumar exactamente 100 (ahora suman " + sum + ").";
+      errEl.hidden = false;
+      showError("Revisa los objetivos: no se ha guardado nada.");
+      return;
+    }
+    try {
+      bucketTargets = await invoke("set_bucket_targets", { targets: next });
+      paintBucketTargets();
+      showOk("Objetivos guardados");
+      refreshBudget().catch(showError);
+    } catch (e) {
+      errEl.textContent = plainError(e);
+      errEl.hidden = false;
+      showError("No se pudieron guardar los objetivos: " + plainError(e));
+    }
+  });
+
   async function loadUiSettings() {
     try {
       uiSettings = await invoke("get_ui_settings");
@@ -3649,6 +3725,7 @@
 
   // ---------- Polling: only the active tab, repaint only on change ----------
   loadUiSettings();
+  loadBucketTargets();
   loadAboutVersion();
   runDueBackupOnLoad();
 
