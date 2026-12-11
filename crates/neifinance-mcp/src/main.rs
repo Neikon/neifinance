@@ -295,7 +295,7 @@ impl NeiFinance {
         })())
     }
 
-    #[tool(description = "Budget view for a month as JSON (default: current month): planned/real salary, items, percentage buckets (target_pct, default 50/30/20, editable in the app's Settings) and unassigned groups")]
+    #[tool(description = "Budget view for a month as JSON (default: current month): real/planned salary, items, percentage buckets (target_pct, default 50/30/20, editable in the app's Settings) and unassigned groups")]
     fn get_budget(&self, Parameters(p): Parameters<MonthParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             let conn = open_db(&db_path())?;

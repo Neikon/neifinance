@@ -1715,12 +1715,12 @@
       seg.appendChild(fill);
       bar.appendChild(seg);
       const lab = h("span", null,
-        SECTION_LABELS[bucket.section] + " " + formatCents(bucket.target_cents)
-        + " · real " + formatCents(bucket.real_cents));
+        SECTION_LABELS[bucket.section] + " real " + formatCents(bucket.real_cents)
+        + " · " + formatCents(bucket.target_cents));
       lab.style.flexGrow = String(Math.max(share, 0));
       labels.appendChild(lab);
-      aria += ": " + SECTION_LABELS[bucket.section] + " objetivo " + formatCents(bucket.target_cents)
-        + ", real " + formatCents(bucket.real_cents);
+      aria += ": " + SECTION_LABELS[bucket.section] + " real " + formatCents(bucket.real_cents)
+        + ", objetivo " + formatCents(bucket.target_cents);
     }
     bar.setAttribute("aria-label", aria);
   }
