@@ -121,9 +121,17 @@
   .alloc-seg { position: relative; min-width: 0; }
   .alloc-seg + .alloc-seg { border-left: 1px solid var(--surface); }
   .alloc-fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--seg); }
-  .alloc-labels { display: flex; gap: 8px; margin-top: 5px; font-size: .82rem; color: var(--muted); }
+  .alloc-labels { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; font-size: .82rem; color: var(--muted); }
   .alloc-labels span { min-width: 0; }
   .alloc-fill.hot { background: var(--expense); }
+  .alloc-fill.over { background: repeating-linear-gradient(45deg, var(--expense) 0 6px, #e0705a 6px 12px); }
+  .alloc-fill.under { background: repeating-linear-gradient(45deg, var(--ok-bg) 0 5px, var(--surface) 5px 10px); }
+  .alloc-fill.rest { background: var(--ok-bg); }
+  .mode-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; background: var(--surface); margin-top: 14px; }
+  .mode-toggle button { background: none; border: 0; padding: 6px 16px; color: var(--muted); font-size: .9rem; min-height: 36px; }
+  .mode-toggle button[aria-pressed="true"] { background: var(--track); color: var(--ink); font-weight: 700; }
+  .headline-dev { font-size: .88rem; margin: 6px 0 0; }
+  .headline-dev b { color: var(--expense); }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
   h1 { font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -.02em; }
   h2 { font-size: 1.05rem; margin: 0 0 8px; }
@@ -401,16 +409,21 @@
           <button class="ghost" id="apply-cancel-btn" type="button">Cancelar</button>
         </div>
       </div>
+      <div class="mode-toggle" role="group" aria-label="Base del número grande: real o según el plan">
+        <button type="button" id="headline-mode-real" aria-pressed="true">Real</button>
+        <button type="button" id="headline-mode-plan" aria-pressed="false">Según el plan</button>
+      </div>
       <div class="closing">
-        <p class="sub" id="headline-caption">Saldo del mes, antes de ahorrar</p>
+        <p class="sub" id="headline-caption">Queda del sueldo</p>
         <span class="leader" aria-hidden="true"></span>
         <div class="balance num" id="headline-balance" aria-labelledby="headline-caption" aria-describedby="headline-sub">Cargando…</div>
       </div>
       <p class="sub num" id="headline-sub"></p>
       <div id="alloc" class="alloc" hidden>
-        <div class="alloc-bar" id="alloc-bar" role="img" aria-label="Reparto del ingreso planificado entre necesidades, caprichos y ahorro, con el consumo real de cada parte"></div>
+        <div class="alloc-bar" id="alloc-bar" role="img" aria-label="Reparto del sueldo entre necesidades, caprichos y ahorro"></div>
         <div class="alloc-labels num" id="alloc-labels"></div>
       </div>
+      <p class="headline-dev num" id="headline-dev" hidden></p>
       <button class="ghost" id="headline-salary-cta" type="button" hidden>Escribir sueldo</button>
       <p class="note" id="guidance-steps" hidden>1 · Escribe tu sueldo planificado &nbsp; 2 · Añade tus conceptos con su importe previsto &nbsp; 3 · Lo real de tus movimientos se compara solo.</p>
       <span id="stale-announcer" class="sr-only" aria-live="polite"></span>
@@ -465,9 +478,9 @@
     </section>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">El plan es tu foto de este mes (sueldo y conceptos con importe previsto). Lo real viene de tus movimientos. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos por bloque se calculan sobre los ingresos planificados y sus porcentajes se ajustan en la pestaña Ajustes. El saldo grande es el saldo antes de ahorrar, contando TODO lo real del mes; lo sin asignar se muestra aparte, nunca escondido en la cifra.</p>
+        <p class="note">El plan es tu foto de este mes (sueldo y conceptos con importe previsto). Lo real viene de tus movimientos. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos por bloque se calculan sobre los ingresos planificados y sus porcentajes se ajustan en la pestaña Ajustes. El número grande tiene dos modos (el interruptor recuerda tu elección): en Real, lo que queda del sueldo según tus movimientos (ingresos reales menos lo repartido en Necesidades, Caprichos y Ahorro, ahorro incluido); en Según el plan, lo mismo con tus importes planeados. Lo sin asignar cuenta en real y no entra en el plan.</p>
         <p class="note" id="objectives-note">Objetivos sobre tus ingresos planificados</p>
-        <p class="note">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. La diferencia respecto al plan se muestra al final de cada fila, y puedes desplegar un concepto para ver sus movimientos.</p>
+        <p class="note">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. La diferencia respecto al plan se muestra al final de cada fila, y puedes desplegar un concepto para ver sus movimientos. En modo Según el plan, la cabecera de cada bloque compara su objetivo con lo planeado en sus conceptos; en modo Real, lo planeado con lo real.</p>
       </details>
     </div>
   </section>
@@ -1697,30 +1710,54 @@
   let knownConcepts = []; // {name, section} from the current plan + equivalences
   let assignGroups = []; // per-group {group, checkbox, resolve()} for bulk assign
 
-  function buildAllocBar(view) {
+  // Salary bar, subdivided by category. Plan mode: planned amount per
+  // category plus the unallocated remainder. Real mode: per category the
+  // part up to plan in its colour, the excess over plan hatched red (or
+  // the unspent planned part hatched pale), plus what is left of the salary.
+  function buildAllocBar(view, mode, amounts) {
     const bar = document.getElementById("alloc-bar");
     const labels = document.getElementById("alloc-labels");
     bar.replaceChildren();
     labels.replaceChildren();
-    const total = view.planned_income_cents;
-    let aria = "Reparto del ingreso planificado";
-    for (const bucket of view.buckets) {
-      const share = total > 0 ? bucket.target_cents : 0;
+    const addSeg = (amount, segVar, fillCls, label) => {
+      if (!(amount > 0)) return;
       const seg = h("div", "alloc-seg");
-      seg.style.flexGrow = String(Math.max(share, 0));
-      seg.style.setProperty("--seg", "var(--b-" + bucket.section + ")");
-      const fill = h("div", bucket.real_cents > bucket.target_cents && bucket.section !== "savings" ? "alloc-fill hot" : "alloc-fill");
-      fill.style.width = (bucket.target_cents > 0
-        ? Math.min(100, Math.max(0, (bucket.real_cents * 100) / bucket.target_cents)) : 0) + "%";
+      seg.style.flexGrow = String(amount);
+      if (segVar) seg.style.setProperty("--seg", segVar);
+      const fill = h("div", ("alloc-fill " + fillCls).trim());
+      fill.style.width = "100%";
       seg.appendChild(fill);
       bar.appendChild(seg);
-      const lab = h("span", null,
-        SECTION_LABELS[bucket.section] + " real " + formatCents(bucket.real_cents)
-        + " · " + formatCents(bucket.target_cents));
-      lab.style.flexGrow = String(Math.max(share, 0));
-      labels.appendChild(lab);
-      aria += ": " + SECTION_LABELS[bucket.section] + " real " + formatCents(bucket.real_cents)
-        + ", objetivo " + formatCents(bucket.target_cents);
+      if (label) labels.appendChild(h("span", null, label));
+    };
+    let aria;
+    if (mode === "plan") {
+      aria = "Reparto del sueldo según el plan";
+      for (const bucket of view.buckets) {
+        addSeg(bucket.planned_cents, "var(--b-" + bucket.section + ")", "",
+          SECTION_LABELS[bucket.section] + " " + formatCents(bucket.planned_cents));
+        aria += ": " + SECTION_LABELS[bucket.section] + " planeado " + formatCents(bucket.planned_cents);
+      }
+      const rem = amounts.planRemainder;
+      if (rem > 0) addSeg(rem, null, "rest", "Sin repartir " + formatCents(rem));
+      else if (rem < 0) addSeg(-rem, null, "over", "Sobre el sueldo " + formatCents(-rem));
+      aria += rem >= 0 ? ", sin repartir " + formatCents(rem) : ", sobre el sueldo " + formatCents(-rem);
+    } else {
+      aria = "Reparto real del sueldo, con la desviación sobre lo planeado por categoría";
+      for (const bucket of view.buckets) {
+        const over = bucket.real_cents - bucket.planned_cents;
+        addSeg(Math.min(bucket.real_cents, bucket.planned_cents), "var(--b-" + bucket.section + ")", "",
+          SECTION_LABELS[bucket.section] + " " + formatCents(Math.min(bucket.real_cents, bucket.planned_cents))
+          + (over > 0 ? " +" + formatCents(over) : ""));
+        if (over > 0) addSeg(over, null, "over", "");
+        else if (over < 0) addSeg(-over, null, "under", "");
+        aria += ": " + SECTION_LABELS[bucket.section] + " planeado " + formatCents(bucket.planned_cents)
+          + ", real " + formatCents(bucket.real_cents);
+      }
+      const rem = amounts.quedaReal;
+      if (rem > 0) addSeg(rem, null, "rest", "Quedan " + formatCents(rem));
+      else if (rem < 0) addSeg(-rem, null, "over", "Sobre el sueldo " + formatCents(-rem));
+      aria += rem >= 0 ? ", quedan " + formatCents(rem) : ", sobre el sueldo " + formatCents(-rem);
     }
     bar.setAttribute("aria-label", aria);
   }
@@ -1760,13 +1797,16 @@
     objectivesNoteEl.textContent = "Objetivos: " + view.buckets.map((b) =>
       (typeof b.target_pct === "number" ? b.target_pct + "%" : "—") + " " + (SECTION_LABELS[b.section] || b.section).toLowerCase()
     ).join(" · ") + ", sobre tus ingresos planificados";
-    buildAllocBar(view);
-
-    // Headline bridge (round-2 F2/F3): balance BEFORE savings over ALL real
-    // money of the month, split by kind; savings are their own figure and
-    // «Sin asignar» is a bridge line, never folded in with a blind sign.
+    // Headline amounts, one formula per mode (toggle persisted in settings):
+    // salary split on payday into the three categories and what remains.
+    // Real: real income − everything allocated by movements in needs,
+    // wants and savings (savings count as allocated, unassigned expenses
+    // included). Plan: planned income − everything planned there.
+    const mode = headlineMode();
     const sumSection = (s) => view.items.filter((i) => i.section === s)
       .reduce((a, i) => a + i.real_cents, 0);
+    const planSection = (s) => view.items.filter((i) => i.section === s)
+      .reduce((a, i) => a + i.planned_cents, 0);
     const unassignedIncome = view.unassigned.filter((g) => g.kind === "income")
       .reduce((a, g) => a + g.total_cents, 0);
     const unassignedExpense = view.unassigned.filter((g) => g.kind !== "income")
@@ -1776,7 +1816,14 @@
     const realIncomeAll = view.salary_real_cents + sumSection("income_extra") + unassignedIncome;
     const realExpenseNoSavings = sumSection("needs") + sumSection("wants") + unassignedExpense;
     const savingsReal = sumSection("savings");
-    const balanceBeforeSavings = realIncomeAll - realExpenseNoSavings;
+    const needsReal = sumSection("needs"), wantsReal = sumSection("wants");
+    const needsPlan = planSection("needs"), wantsPlan = planSection("wants"), savingsPlan = planSection("savings");
+    const repartidoReal = needsReal + wantsReal + savingsReal + unassignedExpense;
+    const quedaReal = realIncomeAll - repartidoReal;
+    const plannedAlloc = needsPlan + wantsPlan + savingsPlan;
+    const planRemainder = view.planned_income_cents - plannedAlloc;
+    const deviationItems = (needsReal - needsPlan) + (wantsReal - wantsPlan) + (savingsReal - savingsPlan);
+    buildAllocBar(view, mode, { planRemainder, quedaReal });
     let subText = "Ingresos reales " + formatCents(realIncomeAll) +
       " · Gastos reales " + formatCents(realExpenseNoSavings) +
       " · Ahorrado " + formatCents(savingsReal);
@@ -1786,10 +1833,12 @@
     }
     const headlineEl = document.getElementById("headline-balance");
     const subEl = document.getElementById("headline-sub");
+    const devEl = document.getElementById("headline-dev");
     const ctaEl = document.getElementById("headline-salary-cta");
     document.getElementById("headline-caption").hidden = isGuidance;
     document.getElementById("guidance-steps").hidden = !isGuidance;
     document.getElementById("alloc").hidden = isGuidance;
+    devEl.hidden = true;
     // Guidance state: the next step is writing the salary, so it owns the
     // primary style and Convertir (a no-op confirm today) steps aside.
     ctaEl.classList.toggle("primary", isGuidance);
@@ -1808,19 +1857,42 @@
         subText += " · Hay movimientos reales este mes, pero aún sin plan";
       }
       subEl.textContent = subText;
-    } else {
-      headlineEl.textContent = signedCents(balanceBeforeSavings);
-      headlineEl.className = "balance num " + (balanceBeforeSavings < 0 ? "neg" : "pos");
+    } else if (mode === "plan") {
+      document.getElementById("headline-caption").textContent = "Quedaría del sueldo";
+      headlineEl.textContent = signedCents(planRemainder);
+      headlineEl.className = "balance num " + (planRemainder < 0 ? "neg" : "pos");
       ctaEl.hidden = true;
-      const bridge1 = "Ingresos reales " + formatCents(realIncomeAll)
-        + " − Gastos reales sin ahorro " + formatCents(realExpenseNoSavings)
-        + " = saldo antes de ahorrar";
-      let bridge2 = "Ahorrado aparte: " + formatCents(savingsReal);
+      const bridge1 = "Ingresos planificados " + formatCents(view.planned_income_cents)
+        + " − repartido planificado " + formatCents(plannedAlloc)
+        + " = quedaría del sueldo";
+      let bridge2 = "Por categoría: Necesidades " + formatCents(needsPlan)
+        + " · Caprichos " + formatCents(wantsPlan) + " · Ahorro " + formatCents(savingsPlan);
       if (unassignedTotal > 0) {
-        bridge2 += " · Sin asignar (incluido en el saldo, aún sin concepto): " + formatCents(unassignedTotal)
+        bridge2 += " · Sin asignar no entra en el plan: " + formatCents(unassignedTotal)
           + " (" + unassignedCount + " mov.)";
       }
       subEl.replaceChildren(document.createTextNode(bridge1), document.createElement("br"), document.createTextNode(bridge2));
+    } else {
+      document.getElementById("headline-caption").textContent = "Queda del sueldo";
+      headlineEl.textContent = signedCents(quedaReal);
+      headlineEl.className = "balance num " + (quedaReal < 0 ? "neg" : "pos");
+      ctaEl.hidden = true;
+      const bridge1 = "Ingresos reales " + formatCents(realIncomeAll)
+        + " − repartido real " + formatCents(repartidoReal)
+        + " = queda del sueldo";
+      let bridge2 = "Por categoría: Necesidades " + formatCents(needsReal)
+        + " · Caprichos " + formatCents(wantsReal) + " · Ahorro " + formatCents(savingsReal);
+      if (unassignedTotal > 0) {
+        bridge2 += " · Sin asignar incluido: " + formatCents(unassignedTotal)
+          + " (" + unassignedCount + " mov.)";
+      }
+      subEl.replaceChildren(document.createTextNode(bridge1), document.createElement("br"), document.createTextNode(bridge2));
+      const devBold = h("b", deviationItems > 0 ? "neg" : deviationItems < 0 ? "pos" : null,
+        signedCents(deviationItems));
+      devEl.replaceChildren(document.createTextNode("Desviación del plan: "), devBold,
+        document.createTextNode(" · del sueldo aún quedan "
+          + (quedaReal < 0 ? signedCents(quedaReal) : formatCents(quedaReal))));
+      devEl.hidden = false;
     }
 
     const extrasEl = document.getElementById("income-extras");
@@ -1836,27 +1908,31 @@
       card.dataset.section = bucket.section;
       card.style.setProperty("--seg", "var(--b-" + bucket.section + ")");
       const bhead = h("div", "bucket-head");
-      bhead.appendChild(h("h2", "bucket-title", SECTION_LABELS[bucket.section] + " · " + (typeof bucket.target_pct === "number" ? bucket.target_pct + "%" : "")));
-      const over = bucket.consumed_pct > 100;
+      const bucketPlanned = view.items.filter((i) => i.section === bucket.section)
+        .reduce((a, i) => a + i.planned_cents, 0);
+      const bucketReal = view.items.filter((i) => i.section === bucket.section)
+        .reduce((a, i) => a + i.real_cents, 0);
+      bhead.appendChild(h("h2", "bucket-title",
+        SECTION_LABELS[bucket.section]
+        + (mode === "plan" && typeof bucket.target_pct === "number" ? " · " + bucket.target_pct + "%" : "")));
       const stats = h("div", "bucket-stats");
-      const pctEl = h("span");
-      pctEl.append(h("span", "k", "consumido del objetivo "),
-        h("span", bucket.target_cents === 0 ? "num" : (over && bucket.section !== "savings" ? "num neg" : "num"),
-          bucket.target_cents === 0 ? "—" : bucket.consumed_pct + " %"));
-      stats.appendChild(pctEl);
       const remEl = h("span");
-      if (bucket.target_cents === 0) {
-        remEl.append(h("span", "k", bucket.section === "savings" ? "Faltan " : "Quedan "),
-          h("span", "num", "—"));
-      } else if (bucket.remaining_cents >= 0) {
-        remEl.append(h("span", "k", bucket.section === "savings" ? "Faltan " : "Quedan "),
-          h("span", "num pos", formatCents(bucket.remaining_cents)));
-      } else if (bucket.section === "savings") {
-        remEl.append(h("span", "k", "Superado "),
-          h("span", "num pos", formatCents(-bucket.remaining_cents)));
+      if (mode === "plan") {
+        const remPlan = bucket.target_cents - bucketPlanned;
+        remEl.append(h("span", "k", "Obj. " + formatCents(bucket.target_cents)
+          + " − planeado " + formatCents(bucketPlanned) + " → "));
+        if (bucket.target_cents === 0) remEl.appendChild(h("span", "num", "—"));
+        else if (remPlan >= 0) remEl.appendChild(h("span", "num pos", "quedan " + formatCents(remPlan)));
+        else remEl.appendChild(h("span", "num neg", "exceso " + formatCents(-remPlan)));
       } else {
-        remEl.append(h("span", "k", "Exceso "),
-          h("span", "num neg", formatCents(-bucket.remaining_cents)));
+        const diff = bucketReal - bucketPlanned;
+        remEl.append(h("span", "k", "Planeado " + formatCents(bucketPlanned)
+          + " − Real " + formatCents(bucketReal) + " → "));
+        if (diff === 0) remEl.appendChild(h("span", "num", "0 € · como lo planeado"));
+        else if (diff > 0) remEl.appendChild(h("span",
+          bucket.section === "savings" ? "num pos" : "num neg", signedCents(diff) + " sobre lo planeado"));
+        else remEl.appendChild(h("span",
+          bucket.section === "savings" ? "num neg" : "num pos", signedCents(diff) + " bajo lo planeado"));
       }
       stats.appendChild(remEl);
       bhead.appendChild(stats);
@@ -3509,14 +3585,35 @@
   });
 
   // ---------- Preferencias (backend ui-settings.json) ----------
-  let uiSettings = { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto" };
+  let uiSettings = { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto", headline_mode: "real" };
   const PREF_TABS = ["presupuesto", "inversiones", "equivalencias", "movimientos", "ajustes"];
+  function headlineMode() {
+    return uiSettings.headline_mode === "plan" ? "plan" : "real";
+  }
+  function paintModeToggle() {
+    const mode = headlineMode();
+    document.getElementById("headline-mode-real").setAttribute("aria-pressed", String(mode === "real"));
+    document.getElementById("headline-mode-plan").setAttribute("aria-pressed", String(mode === "plan"));
+  }
+  async function setHeadlineMode(mode) {
+    if (mode === headlineMode()) { paintModeToggle(); return; }
+    try {
+      uiSettings = await invoke("save_ui_settings", { settings: { ...uiSettings, headline_mode: mode } });
+    } catch (e) {
+      showError("No se pudo guardar el modo: " + plainError(e));
+    }
+    paintModeToggle();
+    if (currentBudgetView) renderBudget(currentBudgetView);
+  }
+  document.getElementById("headline-mode-real").addEventListener("click", () => setHeadlineMode("real"));
+  document.getElementById("headline-mode-plan").addEventListener("click", () => setHeadlineMode("plan"));
   function applyUiSettings() {
     const root = document.documentElement;
     if (uiSettings.theme === "system") delete root.dataset.theme;
     else root.dataset.theme = uiSettings.theme;
     root.dataset.density = uiSettings.density;
     root.dataset.fontscale = String(uiSettings.font_scale);
+    paintModeToggle();
   }
   function paintPrefForm() {
     document.getElementById("pref-theme").value = uiSettings.theme;

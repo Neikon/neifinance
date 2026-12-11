@@ -2296,6 +2296,8 @@ pub struct UiSettings {
     pub restore_tab: bool,
     /// Last active tab: presupuesto|inversiones|equivalencias|movimientos|ajustes
     pub last_tab: String,
+    /// Budget headline basis: "real" (movements) | "plan" (planned amounts)
+    pub headline_mode: String,
 }
 
 impl Default for UiSettings {
@@ -2306,6 +2308,7 @@ impl Default for UiSettings {
             font_scale: 100,
             restore_tab: true,
             last_tab: "presupuesto".to_string(),
+            headline_mode: "real".to_string(),
         }
     }
 }
@@ -2327,6 +2330,9 @@ pub fn validate_ui_settings(settings: &UiSettings) -> Result<(), String> {
         "presupuesto" | "inversiones" | "equivalencias" | "movimientos" | "ajustes"
     ) {
         return Err(format!("invalid last_tab: {}", settings.last_tab));
+    }
+    if !matches!(settings.headline_mode.as_str(), "real" | "plan") {
+        return Err(format!("invalid headline_mode: {}", settings.headline_mode));
     }
     Ok(())
 }
@@ -2399,7 +2405,19 @@ mod tests {
             font_scale: 112,
             restore_tab: false,
             last_tab: "movimientos".to_string(),
+            headline_mode: "plan".to_string(),
         };
+        assert_eq!(UiSettings::default().headline_mode, "real");
+        // Legacy file without headline_mode loads with the "real" default.
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            &path,
+            r#"{"theme":"dark","density":"compact","font_scale":112,"restore_tab":false,"last_tab":"movimientos"}"#,
+        )
+        .unwrap();
+        let legacy = load_ui_settings_from(&path).unwrap();
+        assert_eq!(legacy.headline_mode, "real");
+        assert_eq!(legacy.theme, "dark");
         save_ui_settings_to(&path, &custom).unwrap();
         assert_eq!(load_ui_settings_from(&path).unwrap(), custom);
         // Invalid values are rejected and the file on disk is untouched.
@@ -2408,6 +2426,7 @@ mod tests {
             UiSettings { density: "cozy".into(), ..custom.clone() },
             UiSettings { font_scale: 150, ..custom.clone() },
             UiSettings { last_tab: "nope".into(), ..custom.clone() },
+            UiSettings { headline_mode: "weekly".into(), ..custom.clone() },
         ] {
             assert!(save_ui_settings_to(&path, &bad).is_err());
             assert_eq!(load_ui_settings_from(&path).unwrap(), custom);

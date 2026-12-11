@@ -70,6 +70,16 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   Queda pendiente: la persistencia entre sesiones de la ruta externa de la
   copia automática al reabrir en Flatpak (portal) y que los enlaces de
   «Acerca de» abran el navegador del sistema.
+- **Número grande con dos modos implementado (2026-12-11):** interruptor
+  Real/Según el plan sobre el saldo de Presupuesto, persistido en
+  `headline_mode` de `ui-settings.json` (defecto `real` también para
+  ficheros antiguos sin el campo). En ambos modos la cifra es lo que
+  queda del sueldo tras repartir entre Necesidades/Caprichos/Ahorro
+  (en real según movimientos —el ahorro cuenta como repartido y lo
+  sin asignar entra—; en plan según importes planeados); la barra se
+  subdivide por categoría con el exceso sobre el plan rayado en rojo y
+  las cabeceras de bloque comparan objetivo-vs-planeado (plan) o
+  planeado-vs-real (real). El contrato MCP no cambia (21 herramientas).
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -145,9 +155,10 @@ App Tauri ───────┘        misma lógica, mismas reglas
    (prohibido `innerHTML` con datos). Sin `localStorage`, sin cookies, sin
    analytics, sin CDNs. Tema por defecto el del sistema
    (`@media (prefers-color-scheme: dark)`); la preferencia claro/oscuro,
-   la densidad, la escala de texto y la pestaña restaurada se guardan en
-   el backend (`ui-settings.json` junto a la DB, vía core), nunca en el
-   webview (sin storage web).
+   la densidad, la escala de texto, la pestaña restaurada y el modo del
+   número grande de Presupuesto (`headline_mode`: Real/Según el plan) se
+   guardan en el backend (`ui-settings.json` junto a la DB, vía core),
+   nunca en el webview (sin storage web).
 8. **Flatpak con permisos mínimos**: wayland, fallback-x11, dri, ipc. Nada de
    `filesystem=home` ni `share=network` sin justificar. No añadir remotes ni
    publicar nada sin que el autor lo pida expresamente.
