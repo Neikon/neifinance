@@ -164,6 +164,10 @@ test("presupuesto dense rows: plan-figure edit button, ratio tooltip, movements 
     "income section must reuse the ratio pattern (no separate progress track: the alloc bar carries it)");
   assert.ok(html.indexOf('id="monthnav"') === -1 && html.indexOf('class="monthnav"') < html.indexOf('id="income-ratio"'),
     "month controls must live in the headline sheet, before the income section");
+  assert.ok(html.includes('SECTION_LABELS[bucket.section] + " real " + formatCents(bucket.real_cents)'),
+    "alloc-bar labels must lead with real (Real/Planificado everywhere)");
+  assert.ok(!html.includes('" · real " + formatCents(bucket.real_cents)'),
+    "no planned-first alloc-bar label may remain");
 });
 
 test("ajustes tab after movimientos with about, backup and auto-backup ids", () => {
