@@ -270,7 +270,8 @@ jobs:
           test -s "release-assets/${BUNDLE_NAME}"
           installer="$(echo release-assets/neifinance_*_x64-setup.exe)"
           test -s "${installer}"
-          mv "${installer}" "release-assets/neifinance_${RELEASE_TAG#v}_x64-setup.exe"
+          dest="release-assets/neifinance_${RELEASE_TAG#v}_x64-setup.exe"
+          if [ "${installer}" != "${dest}" ]; then mv "${installer}" "${dest}"; fi
           ls -l release-assets
 
       - name: Create or update release
