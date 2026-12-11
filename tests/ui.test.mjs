@@ -59,8 +59,21 @@ test("round-2 fix ids: bulk bar, headline cta, apply confirm, filters, help", ()
   assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-equivalencias" tabindex'));
   assert.ok(!html.includes('role="tabpanel" aria-labelledby="tab-movimientos" tabindex'));
   assert.ok(html.includes('<h1 class="sr-only">NeiFinance</h1>'), "document carries a single sr-only h1");
-  // Bridge headline vocabulary.
-  assert.ok(html.includes("Ahorrado ") && html.includes("sin asignar este mes"));
+  // Headline mode toggle vocabulary (Real vs Según el plan), persisted in settings.
+  assert.ok(html.includes('id="headline-mode-real"') && html.includes('id="headline-mode-plan"'),
+    "headline mode toggle buttons missing");
+  assert.ok(html.includes("Queda del sueldo") && html.includes("Quedaría del sueldo"),
+    "headline captions for both modes missing");
+  assert.ok(html.includes("sobre lo planeado"), "bucket header planned-vs-real wording missing");
+  assert.ok(html.includes("headline_mode"), "toggle must persist headline_mode in ui settings");
+  assert.ok(html.includes("sin asignar este mes"), "guidance unassigned note missing");
+});
+
+test("headline modes: plan compares objective vs planned, real compares planned vs real", () => {
+  const block = html.slice(html.indexOf("function renderBudget"));
+  assert.ok(block.includes("headlineMode()"), "renderBudget must branch on headlineMode()");
+  assert.ok(block.includes('"Quedaría del sueldo"'), "plan caption missing");
+  assert.ok(block.includes('"Desviación del plan: "'), "real deviation line missing");
 });
 
 test("row-edit update_transaction nests fields under input (Tauri (id, input) shape)", () => {
@@ -164,10 +177,10 @@ test("presupuesto dense rows: plan-figure edit button, ratio tooltip, movements 
     "income section must reuse the ratio pattern (no separate progress track: the alloc bar carries it)");
   assert.ok(html.indexOf('id="monthnav"') === -1 && html.indexOf('class="monthnav"') < html.indexOf('id="income-ratio"'),
     "month controls must live in the headline sheet, before the income section");
-  assert.ok(html.includes('SECTION_LABELS[bucket.section] + " real " + formatCents(bucket.real_cents)'),
-    "alloc-bar labels must lead with real (Real/Planificado everywhere)");
-  assert.ok(!html.includes('" · real " + formatCents(bucket.real_cents)'),
-    "no planned-first alloc-bar label may remain");
+  assert.ok(html.includes('"Sin repartir " + formatCents(rem)'),
+    "plan-mode bar must label the unallocated remainder");
+  assert.ok(html.includes('"Desviación del plan: "'),
+    "real-mode bar area must carry the signed deviation line");
 });
 
 test("ajustes tab after movimientos with about, backup and auto-backup ids", () => {

@@ -97,7 +97,7 @@ function mockBridge() {
       case "maybe_run_due_backup":
         return "NotConfigured";
       case "get_ui_settings":
-        return { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto" };
+        return { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto", headline_mode: "real" };
       case "save_ui_settings":
         return args.settings;
       case "get_bucket_targets":
@@ -212,8 +212,28 @@ try {
     ((await excesoRatio.locator(".real").getAttribute("class")) || "").includes("bad"));
   check("tooltip dice que te pasas del plan",
     (await excesoRatio.getAttribute("data-tip")).includes("Te pasas del plan por 15,00 €"));
+  // Headline mode toggle: real (default) compares planned vs real in the
+  // bucket header; switching to plan persists headline_mode and compares
+  // objective vs planned; switching back restores real.
+  const needsStats = page.locator('.bucket-section[data-section="needs"] .bucket-stats');
+  check("modo real: la cabecera compara planeado vs real",
+    ((await needsStats.textContent()) || "").includes("sobre lo planeado"));
+  await page.click("#headline-mode-plan");
+  await page.waitForFunction(() =>
+    document.getElementById("headline-mode-plan").getAttribute("aria-pressed") === "true");
+  check("el interruptor guarda headline_mode=plan",
+    await page.evaluate(() => window.__invokeCalls.some(
+      (c) => c.cmd === "save_ui_settings" && c.args.settings.headline_mode === "plan")));
+  check("modo plan: la cabecera compara objetivo vs planeado",
+    ((await needsStats.textContent()) || "").includes("Obj."));
+  await page.click("#headline-mode-real");
+  await page.waitForFunction(() =>
+    document.getElementById("headline-mode-real").getAttribute("aria-pressed") === "true");
+  check("vuelta a real: la cabecera vuelve a planeado vs real",
+    ((await needsStats.textContent()) || "").includes("sobre lo planeado"));
   // Hovering the plan button swaps the planned figure for the input box.
   const ocioWrap = page.locator(".concept-row", { hasText: "Ocio" }).locator(".planwrap");
+  await ocioWrap.scrollIntoViewIfNeeded();
   const wrapBox = await ocioWrap.boundingBox();
   await page.mouse.move(wrapBox.x + wrapBox.width / 2, wrapBox.y + wrapBox.height / 2, { steps: 3 });
   await page.waitForFunction(() => {
@@ -370,9 +390,12 @@ try {
     (await calls()).some((c) => c.cmd === "set_bucket_targets" &&
       c.args.targets.needs_pct === 60 && c.args.targets.wants_pct === 25 && c.args.targets.savings_pct === 15));
   await adj.click('[data-tab="presupuesto"]');
+  // Bucket titles carry the target % only in plan mode (real mode compares
+  // planned vs real and omits the objective from the title).
+  await adj.click("#headline-mode-plan");
   await adj.waitForFunction(() =>
     [...document.querySelectorAll(".bucket-title")].some((el) => el.textContent.includes("60%")));
-  check("Presupuesto refleja el objetivo 60% tras guardar", true);
+  check("Presupuesto refleja el objetivo 60% en modo plan tras guardar", true);
   await adj.click('[data-tab="ajustes"]');
   // Exportar: aviso con la ruta y export_backup llamado con ella.
   await adj.click("#exportar");
