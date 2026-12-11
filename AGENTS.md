@@ -80,6 +80,24 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   subdivide por categoría con el exceso sobre el plan rayado en rojo y
   las cabeceras de bloque comparan objetivo-vs-planeado (plan) o
   planeado-vs-real (real). El contrato MCP no cambia (21 herramientas).
+- **Movimientos no contables implementado (2026-12-11):** categoría
+  reservada «No contable» (normalizada) para dinero que entra y sale sin
+  ser del usuario: excluida de `summary`, del salario real, de los
+  bloques, de «Sin asignar» y de `assign_unassigned` (error); `get_budget`
+  la devuelve aparte en `non_countable` (ingresos/gastos/diferencia del
+  mes y movimientos). En la UI: aviso superior solo si el mes no cuadra,
+  apartado desplegable tras Ahorro y ocultos por defecto en Movimientos
+  tras un interruptor (la lista MCP sí los devuelve). Sin herramientas
+  MCP nuevas (21).
+- **Fecha efectiva implementada (2026-12-11):** columna
+  `effective_date` opcional por movimiento (migración en `open_db`;
+  la huella sigue con la fecha real). El checkbox «Por fecha efectiva»
+  en los filtros de Movimientos persiste `date_mode`
+  (`real`/`effective`, defecto `real`) en `ui-settings.json` y manda en
+  las tres cosas: mes en Presupuesto (`budget_view_dated`, también
+  `apply_actuals_to_plan_dated`/`assign_unassigned_dated` vía Tauri),
+  filtro de mes y orden de la lista. El MCP escribe/lee el campo pero
+  imputa siempre por fecha real (`budget_view` sin variante denota real).
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -155,8 +173,9 @@ App Tauri ───────┘        misma lógica, mismas reglas
    (prohibido `innerHTML` con datos). Sin `localStorage`, sin cookies, sin
    analytics, sin CDNs. Tema por defecto el del sistema
    (`@media (prefers-color-scheme: dark)`); la preferencia claro/oscuro,
-   la densidad, la escala de texto, la pestaña restaurada y el modo del
-   número grande de Presupuesto (`headline_mode`: Real/Según el plan) se
+   la densidad, la escala de texto, la pestaña restaurada, el modo del
+   número grande de Presupuesto (`headline_mode`: Real/Según el plan) y
+   el modo de fecha (`date_mode`: real/efectiva) se
    guardan en el backend (`ui-settings.json` junto a la DB, vía core),
    nunca en el webview (sin storage web).
 8. **Flatpak con permisos mínimos**: wayland, fallback-x11, dri, ipc. Nada de
@@ -174,13 +193,13 @@ Transporte stdio. Comando vía Flatpak:
 | Herramienta | Entrada | Salida |
 |---|---|---|
 | `ping` | — | `"pong"` |
-| `add_transaction` | `{date: "YYYY-MM-DD", kind: "income\|expense", amount: "12,50", category, note?}` | JSON `{"id": "...", "inserted": true\|false}` (`false` = duplicado por huella) |
-| `update_transaction` | `{id, date, kind, amount, category, note?}` | JSON del movimiento actualizado (el `id` es la huella: cambia con el contenido); error sin escribir si duplicaría otro |
-| `delete_transaction` | `{id}` | JSON del movimiento borrado incl. `created_at` (para `restore_transaction`) |
-| `restore_transaction` | `{id, date, kind, amount_cents, category, note?, source, created_at}` (los campos de `delete_transaction`) | `{"ok":true}`; error si ya existe |
+| `add_transaction` | `{date: "YYYY-MM-DD", kind: "income\|expense", amount: "12,50", category, note?, effective_date?}` | JSON `{"id": "...", "inserted": true\|false}` (`false` = duplicado por huella; la huella usa `date`, nunca `effective_date`) |
+| `update_transaction` | `{id, date, kind, amount, category, note?, effective_date?}` | JSON del movimiento actualizado (el `id` es la huella: cambia con el contenido); error sin escribir si duplicaría otro |
+| `delete_transaction` | `{id}` | JSON del movimiento borrado incl. `created_at` y `effective_date` (para `restore_transaction`) |
+| `restore_transaction` | `{id, date, kind, amount_cents, category, note?, effective_date?, source, created_at}` (los campos de `delete_transaction`) | `{"ok":true}`; error si ya existe |
 | `list_transactions` | `{limit?=20}` | JSON array de movimientos |
-| `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` |
-| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents/movements[] con date/category/note/amount_cents de los movimientos que suman el real), `buckets[]` por objetivo global (section/target_pct/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents; `target_pct` por defecto 50/30/20, editable en Ajustes de la app —sin herramienta MCP nueva— y con suma exacta 100), `unassigned[]` (category/kind/total_cents/count) |
+| `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` (excluye la categoría reservada «No contable») |
+| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents/movements[] con date/category/note/amount_cents de los movimientos que suman el real), `buckets[]` por objetivo global (section/target_pct/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents; `target_pct` por defecto 50/30/20, editable en Ajustes de la app —sin herramienta MCP nueva— y con suma exacta 100), `unassigned[]` (category/kind/total_cents/count), `non_countable` (income_cents/expense_cents/difference_cents del mes y movements[] con date/kind/category/note/amount_cents de la categoría reservada «No contable», que no suma a nada más) |
 | `set_salary` | `{month, amount}` | `{"ok":true}` |
 | `upsert_budget_item` | `{month, section: "income_extra\|needs\|wants\|savings", name, amount}` | `{"ok":true}` |
 | `delete_budget_item` | `{month, section, name}` | `{"ok":true}` |
@@ -199,15 +218,16 @@ API pública de core (consumir tal cual, no renombrar):
 `parse_amount_to_cents(&str)`, `db_path()`, `open_db(&Path)`,
 `add_transaction(&Connection, &NewTx, source) -> AddOutcome::{Inserted,Duplicate}`,
 `list_transactions(&Connection, limit)`, `summary(&Connection)`,
-`validate_new_tx(&NewTx)`, `validate_non_empty`, `validate_concept_name`,
+`validate_new_tx(&NewTx)`, `effective_date_of(&NewTx)`, `validate_non_empty`, `validate_concept_name`,
+`is_non_countable_category` (+ const `NON_COUNTABLE_CATEGORY`),
 `validate_deleted_tx`, `validate_assign_unassigned`, `list_transaction_months`,
 `load/save_ui_settings[_from/to]`, `validate_ui_settings` (tipos `UiSettings`), `validate_budget_month/section/amount(...)`,
-`budget_view(&Connection, month)`, `current_month(&Connection)`,
+`budget_view(&Connection, month)` (real), `budget_view_dated(&Connection, month, use_effective)`, `current_month(&Connection)`,
 `bucket_targets(&Connection) -> BucketTargets`, `set_bucket_targets(&Connection, &BucketTargets)`,
 `validate_bucket_targets(&BucketTargets)` (tipos `BucketTargets` con `needs_pct/wants_pct/savings_pct`; fila única `budget_targets` en DB, sin fila = 50/30/20),
 `set_salary`, `upsert_budget_item`, `delete_budget_item`,
-`apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
-`delete_equivalence`, `assign_unassigned`,
+`apply_actuals_to_plan` (+`apply_actuals_to_plan_dated`), `list_equivalences`, `upsert_equivalence`,
+`delete_equivalence`, `assign_unassigned` (+`assign_unassigned_dated`),
 `validate_portfolio_item`, `add_portfolio_item`, `update_portfolio_item`,
 `delete_portfolio_item`, `portfolio_view`,
 `export_db(&Connection, dest)`, `inspect_backup(&Path) -> BackupInfo`,

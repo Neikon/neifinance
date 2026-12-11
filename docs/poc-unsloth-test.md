@@ -161,6 +161,18 @@ planificada solo de los conceptos con real > 0 a su total real del mes
 datos reales en plan» en la pestaña Presupuesto). Los porcentajes objetivo
 de los buckets (por defecto 50/30/20, suma exacta 100) se editan solo desde
 Ajustes de la app; `get_budget` los refleja en `buckets[].target_pct`.
+Los movimientos con categoría reservada «No contable» (dinero que entra y
+sale sin ser del usuario) no cuentan en ningún total: `get_summary` los
+excluye y `get_budget` los devuelve aparte en `non_countable`
+(income_cents/expense_cents/difference_cents del mes y sus movimientos),
+sin pasar por `list_unassigned` ni poder asignarse con
+`assign_unassigned`. Un movimiento puede llevar además
+`effective_date` opcional (p. ej. la nómina de diciembre ingresada el
+29-11): el agente la escribe con `add_transaction`/`update_transaction`
+y la ve en `list_transactions`, pero `get_budget` imputa siempre por la
+fecha real; solo la app, con su checkbox «Por fecha efectiva» (ajuste
+`date_mode`), imputa por la efectiva en Presupuesto, filtro de mes y
+orden de la lista. La huella de duplicado usa siempre la fecha real.
 
 ## 8. Inversiones y ahorros
 

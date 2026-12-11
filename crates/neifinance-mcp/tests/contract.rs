@@ -268,6 +268,16 @@ fn mcp_wire_contract() {
         &tool_text(&mcp.call(33, "list_transactions", serde_json::json!({"limit": 50})))).unwrap();
     assert!(listed.as_array().unwrap().iter().any(|t| t["id"] == id2 && t["amount_cents"] == 1350));
 
+    // Optional effective_date round-trips through list_transactions (the
+    // MCP budget view still imputes by real date; only the app toggles).
+    let eff = ok(&mcp.call(34, "add_transaction", serde_json::json!({
+        "date": "2026-11-29", "kind": "income", "amount": "5",
+        "category": "NominaEff", "effective_date": "2026-12-01"})));
+    assert_eq!(eff["inserted"], true);
+    let listed: serde_json::Value = serde_json::from_str(
+        &tool_text(&mcp.call(35, "list_transactions", serde_json::json!({"limit": 50})))).unwrap();
+    assert!(listed.as_array().unwrap().iter().any(|t| t["id"] == eff["id"] && t["effective_date"] == "2026-12-01"));
+
     mcp.child.kill().ok();
     let _ = std::fs::remove_file(&db);
 
@@ -298,6 +308,17 @@ fn mcp_wire_contract() {
         "month": "2026-12", "from_category": "  SUELDO ", "concept_name": "Extra", "section": "income_extra"}));
     assert_eq!(bad["result"]["isError"], true);
     assert!(!fresh.exists(), "sueldo-income assign_unassigned created the DB file");
+
+    let bad = mcp.call(6, "assign_unassigned", serde_json::json!({
+        "month": "2026-12", "from_category": "no contable", "concept_name": "Extra", "section": "needs"}));
+    assert_eq!(bad["result"]["isError"], true);
+    assert!(!fresh.exists(), "non-countable assign_unassigned created the DB file");
+
+    let bad = mcp.call(7, "add_transaction", serde_json::json!({
+        "date": "2026-11-29", "kind": "income", "amount": "10",
+        "category": "Sueldo", "effective_date": "2026-13-01"}));
+    assert_eq!(bad["result"]["isError"], true);
+    assert!(!fresh.exists(), "invalid effective_date created the DB file");
 
     mcp.child.kill().ok();
     let _ = std::fs::remove_file(&fresh);

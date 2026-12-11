@@ -1,9 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use neifinance_core::{
-    add_portfolio_item as core_add_portfolio_item, apply_actuals_to_plan as core_apply,
-    assign_unassigned as core_assign, bucket_targets as core_bucket_targets,
-    budget_view as core_budget_view, db_path, delete_budget_item as core_delete_item,
+    add_portfolio_item as core_add_portfolio_item, bucket_targets as core_bucket_targets,
+    db_path, delete_budget_item as core_delete_item,
     delete_equivalence as core_delete_eq, delete_portfolio_item as core_delete_portfolio_item,
     list_equivalences as core_list_eq, list_transactions as core_list, open_db,
     parse_amount_to_cents, portfolio_view as core_portfolio_view,
@@ -22,6 +21,15 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+/// Desktop date mode («Por fecha efectiva» checkbox, persisted in
+/// ui-settings): budget reads impute by effective date. Unreadable
+/// settings fall back to the real date instead of breaking the view.
+fn use_effective_dates() -> bool {
+    neifinance_core::load_ui_settings()
+        .map(|s| s.date_mode == "effective")
+        .unwrap_or(false)
+}
+
 #[tauri::command]
 fn list_transactions(limit: i64) -> Result<Vec<Tx>, String> {
     let conn = open_db(&db_path())?;
@@ -29,9 +37,9 @@ fn list_transactions(limit: i64) -> Result<Vec<Tx>, String> {
 }
 
 #[tauri::command]
-fn list_transaction_months() -> Result<Vec<String>, String> {
+fn list_transaction_months(effective: bool) -> Result<Vec<String>, String> {
     let conn = open_db(&db_path())?;
-    neifinance_core::list_transaction_months(&conn)
+    neifinance_core::list_transaction_months(&conn, effective)
 }
 
 #[tauri::command]
@@ -75,7 +83,7 @@ fn get_summary() -> Result<Summary, String> {
 fn get_budget(month: String) -> Result<BudgetView, String> {
     validate_budget_month(&month)?;
     let conn = open_db(&db_path())?;
-    core_budget_view(&conn, &month)
+    neifinance_core::budget_view_dated(&conn, &month, use_effective_dates())
 }
 
 #[tauri::command]
@@ -167,7 +175,7 @@ fn delete_portfolio_item(id: i64) -> Result<PortfolioItem, String> {
 fn apply_actuals_to_plan(month: String) -> Result<ApplySummary, String> {
     validate_budget_month(&month)?;
     let conn = open_db(&db_path())?;
-    core_apply(&conn, &month)
+    neifinance_core::apply_actuals_to_plan_dated(&conn, &month, use_effective_dates())
 }
 
 #[tauri::command]
@@ -197,7 +205,7 @@ fn delete_equivalence(pattern: String, section: String) -> Result<(), String> {
 fn list_unassigned(month: String) -> Result<Vec<UnassignedGroup>, String> {
     validate_budget_month(&month)?;
     let conn = open_db(&db_path())?;
-    Ok(core_budget_view(&conn, &month)?.unassigned)
+    Ok(neifinance_core::budget_view_dated(&conn, &month, use_effective_dates())?.unassigned)
 }
 
 #[tauri::command]
@@ -209,7 +217,14 @@ fn assign_unassigned(
 ) -> Result<AssignSummary, String> {
     neifinance_core::validate_assign_unassigned(&month, &from_category, &concept_name, &section)?;
     let conn = open_db(&db_path())?;
-    core_assign(&conn, &month, &from_category, &concept_name, &section)
+    neifinance_core::assign_unassigned_dated(
+        &conn,
+        &month,
+        &from_category,
+        &concept_name,
+        &section,
+        use_effective_dates(),
+    )
 }
 
 #[derive(serde::Serialize)]

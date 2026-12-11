@@ -117,6 +117,10 @@ struct UpdateTransactionParams {
     category: String,
     #[serde(default)]
     note: String,
+    /// Optional effective date (YYYY-MM-DD): month this transaction counts
+    /// in when the app imputes by effective date. Omit/empty = `date`.
+    #[serde(default)]
+    effective_date: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -135,6 +139,8 @@ struct RestoreTransactionParams {
     category: String,
     #[serde(default)]
     note: String,
+    #[serde(default)]
+    effective_date: Option<String>,
     source: String,
     created_at: String,
 }
@@ -182,7 +188,7 @@ impl NeiFinance {
         "pong".to_string()
     }
 
-    #[tool(description = "Add an income/expense transaction. Returns JSON {\"id\": ..., \"inserted\": bool}; a repeated transaction returns inserted:false with the existing id.")]
+    #[tool(description = "Add an income/expense transaction. Optional effective_date (YYYY-MM-DD) sets the month it counts in when the app imputes by effective date; dedupe always keys on date. Returns JSON {\"id\": ..., \"inserted\": bool}; a repeated transaction returns inserted:false with the existing id.")]
     fn add_transaction(&self, Parameters(p): Parameters<NewTx>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             let tx = p;
@@ -196,7 +202,7 @@ impl NeiFinance {
         })())
     }
 
-    #[tool(description = "Update an existing transaction by id, replacing date/kind/amount/category/note. Returns the updated transaction as JSON (its id is the fingerprint and changes with the content). Fails without writing if the result would duplicate another transaction.")]
+    #[tool(description = "Update an existing transaction by id, replacing date/kind/amount/category/note/effective_date (omit effective_date to clear it). Returns the updated transaction as JSON (its id is the fingerprint and changes with the content). Fails without writing if the result would duplicate another transaction.")]
     fn update_transaction(&self, Parameters(p): Parameters<UpdateTransactionParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             validate_non_empty(&p.id, "transaction id must not be empty")?;
@@ -206,6 +212,7 @@ impl NeiFinance {
                 amount: p.amount.clone(),
                 category: p.category.clone(),
                 note: p.note.clone(),
+                effective_date: p.effective_date.clone(),
             };
             // Validate first: invalid input must not even create the DB file.
             validate_new_tx(&tx)?;
@@ -228,6 +235,7 @@ impl NeiFinance {
                 "amount_cents": t.amount_cents,
                 "category": t.category,
                 "note": t.note,
+                "effective_date": t.effective_date,
                 "source": t.source,
                 "created_at": deleted.created_at,
             })
@@ -247,6 +255,7 @@ impl NeiFinance {
                     category: p.category.clone(),
                     note: p.note.clone(),
                     source: p.source.clone(),
+                    effective_date: p.effective_date.clone(),
                 },
                 created_at: p.created_at.clone(),
             };
@@ -273,6 +282,7 @@ impl NeiFinance {
                         "amount_cents": t.amount_cents,
                         "category": t.category,
                         "note": t.note,
+                        "effective_date": t.effective_date,
                         "source": t.source,
                     })
                 })

@@ -68,6 +68,13 @@ function mockBridge() {
     section, target_pct: bucketTargets[section + "_pct"], target_cents: 0, planned_cents: 0, real_cents: 0, consumed_pct: 0, remaining_cents: 0,
   });
   let backupSettings = { enabled: false, destination: null, interval_days: 7, last_success: null };
+  let uiSettings = { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto", headline_mode: "real", date_mode: "real" };
+  const mockTxs = [
+    { id: "t1", date: "2026-12-10", kind: "expense", amount_cents: 4120, category: "Supermercado", note: "", effective_date: null, source: "manual", created_at: "2026-12-10T00:00:00.000Z" },
+    { id: "t2", date: "2026-12-03", kind: "income", amount_cents: 10000, category: "No contable", note: "móvil", effective_date: null, source: "manual", created_at: "2026-12-03T00:00:00.000Z" },
+    { id: "t3", date: "2026-12-04", kind: "expense", amount_cents: 9700, category: "No contable", note: "móvil", effective_date: null, source: "manual", created_at: "2026-12-04T00:00:00.000Z" },
+    { id: "t0", date: "2026-11-29", kind: "income", amount_cents: 180000, category: "Sueldo", note: "Nómina diciembre", effective_date: "2026-12-01", source: "agent", created_at: "2026-11-29T00:00:00.000Z" },
+  ];
   window.__invokeCalls = [];
   async function invoke(cmd, args = {}) {
     window.__invokeCalls.push({ cmd, args });
@@ -97,9 +104,10 @@ function mockBridge() {
       case "maybe_run_due_backup":
         return "NotConfigured";
       case "get_ui_settings":
-        return { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto", headline_mode: "real" };
+        return { ...uiSettings };
       case "save_ui_settings":
-        return args.settings;
+        uiSettings = { ...args.settings };
+        return { ...uiSettings };
       case "get_bucket_targets":
         return { ...bucketTargets };
       case "set_bucket_targets": {
@@ -141,13 +149,20 @@ function mockBridge() {
       case "get_summary":
         return { income_cents: 0, expense_cents: 0, count: 0 };
       case "list_transactions":
-        return [];
+        return mockTxs.map((t) => ({ ...t }));
+      case "list_transaction_months": {
+        const months = [...new Set(mockTxs.map((t) =>
+          (args.effective && t.effective_date ? t.effective_date : t.date).slice(0, 7)))].sort().reverse();
+        return months;
+      }
       case "list_equivalences":
         return [];
       case "get_budget":
         return {
           month: args.month || "2026-12",
-          salary_planned_cents: 0, salary_real_cents: 0, planned_income_cents: 0,
+          salary_planned_cents: 0,
+          salary_real_cents: uiSettings.date_mode === "effective" ? 180000 : 0,
+          planned_income_cents: 0,
           items: [
             { section: "needs", name: "Exceso", planned_cents: 1000, real_cents: 2500, movements: [
               { date: "2026-12-02", category: "Exceso", note: "Extra", amount_cents: 2500 } ] },
@@ -155,6 +170,13 @@ function mockBridge() {
               { date: "2026-12-06", category: "Ocio", note: "Cine", amount_cents: 2400 },
               { date: "2026-12-14", category: "Ocio", note: "Terraza", amount_cents: 4190 } ] }],
           buckets: [bucket("needs"), bucket("wants"), bucket("savings")], unassigned: [],
+          non_countable: {
+            income_cents: 10000, expense_cents: 9700, difference_cents: 300,
+            movements: [
+              { date: "2026-12-03", kind: "income", category: "No contable", note: "móvil", amount_cents: 10000 },
+              { date: "2026-12-04", kind: "expense", category: "No contable", note: "móvil", amount_cents: 9700 },
+            ],
+          },
         };
       default:
         return {};
@@ -274,6 +296,72 @@ try {
     }));
   check("botón Convertir a plan con tooltip explicativo",
     ((await page.locator("#apply-actuals").getAttribute("data-tip")) || "").includes("totales reales de este mes"));
+  // No contable: aviso arriba solo si el mes no cuadra, apartado desplegable
+  // tras Ahorro, y oculto por defecto en Movimientos.
+  const ncBarText = await page.locator("#nc-bar").innerText();
+  check("aviso superior de no contable descuadrado",
+    await page.locator("#nc-bar").isVisible() && ncBarText.includes("descuadrado")
+    && ncBarText.includes("100,00") && ncBarText.includes("97,00") && ncBarText.includes("3,00"));
+  check("apartado No contable visible tras los bloques con Entró/Salió",
+    await page.locator("#non-countable-section").isVisible()
+    && (await page.locator("#non-countable-section").innerText()).includes("Entró 100,00"));
+  const ncDetail = page.locator("#non-countable .detail");
+  check("detalle no contable cerrado al inicio", !(await ncDetail.isVisible()));
+  await page.getByRole("button", { name: "Ver movimientos no contables" }).click();
+  await ncDetail.waitFor({ state: "visible" });
+  check("detalle no contable lista los movimientos firmados",
+    (await ncDetail.innerText()).includes("móvil") && (await ncDetail.innerText()).includes("100,00"));
+  await page.click('[data-tab="movimientos"]');
+  await page.waitForFunction(() =>
+    document.querySelector("#list")?.textContent.includes("Supermercado"));
+  check("en Movimientos lo no contable va oculto por defecto",
+    !(await page.locator("#list").innerText()).includes("No contable")
+    && !(await page.locator("#tx-show-non-countable").isChecked())
+    && (await page.locator("#movements-note").innerText()).includes("oculto"));
+  await page.click("#tx-show-non-countable");
+  await page.waitForFunction(() =>
+    document.querySelector("#list")?.textContent.includes("No contable"));
+  check("el interruptor muestra los no contables en la lista", true);
+  await page.click('[data-tab="presupuesto"]');
+  await page.waitForFunction(() =>
+    document.querySelector("#non-countable-section") && !document.querySelector("#non-countable-section").hidden);
+
+  // Fecha efectiva: el sueldo entró el 29-11 con efectiva 01-12. Con el
+  // toggle apagado no sale en diciembre; encendido sí, y Presupuesto lo suma.
+  await page.click('[data-tab="movimientos"]');
+  await page.waitForFunction(() =>
+    document.querySelector("#list")?.textContent.includes("Supermercado"));
+  await page.selectOption("#tx-month-filter", "2026-12");
+  await page.waitForFunction(() =>
+    document.querySelector("#movements-note")?.textContent.includes("Mes 2026-12"));
+  check("sin fecha efectiva, el sueldo del 29-11 queda fuera de diciembre",
+    !(await page.locator("#list").innerText()).includes("Sueldo")
+    && !(await page.locator("#tx-date-effective").isChecked()));
+  await page.click("#tx-date-effective");
+  await page.waitForFunction(() =>
+    document.querySelector("#list")?.textContent.includes("Sueldo"));
+  check("con fecha efectiva, el sueldo aparece en diciembre con marca eff",
+    (await page.locator("#list").innerText()).includes("Sueldo")
+    && (await page.locator("#list").innerText()).includes("eff 01 dic")
+    && (await page.locator("#movements-note").innerText()).includes("por fecha efectiva"));
+  check("el toggle guarda date_mode=effective",
+    await page.evaluate(() => window.__invokeCalls.some(
+      (c) => c.cmd === "save_ui_settings" && c.args.settings.date_mode === "effective")));
+  await page.click('[data-tab="presupuesto"]');
+  await page.waitForFunction(() =>
+    document.querySelector("#salary-ratio")?.textContent.includes("1.800,00"));
+  check("en modo efectiva el sueldo suma en diciembre en Presupuesto",
+    await page.locator("#date-mode-tag").isVisible());
+  await page.click('[data-tab="movimientos"]');
+  await page.waitForFunction(() =>
+    document.querySelector("#tx-date-effective")?.checked);
+  await page.click("#tx-date-effective");
+  await page.waitForFunction(() =>
+    !document.querySelector("#list")?.textContent.includes("Sueldo"));
+  check("al apagarlo vuelve a mandar la fecha real", true);
+  await page.click('[data-tab="presupuesto"]');
+  await page.waitForFunction(() =>
+    document.querySelector("#salary-ratio")?.textContent.includes("0,00 € / 0,00 €"));
 
   // 1) Tab switch + populated rendering (amounts and percentages, no NaN).
   await page.click('[data-tab="inversiones"]');

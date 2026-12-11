@@ -18,6 +18,12 @@ pub struct NewTx {
     /// Optional note
     #[serde(default)]
     pub note: String,
+    /// Optional effective date (YYYY-MM-DD): the budget month this
+    /// transaction counts in when the caller imputes by effective date.
+    /// Absent/empty = the transaction `date` itself. Never part of the
+    /// fingerprint (dedupe stays on the real `date`).
+    #[serde(default)]
+    pub effective_date: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -36,6 +42,9 @@ pub struct Tx {
     pub category: String,
     pub note: String,
     pub source: String,
+    /// Effective date if one was set (see `NewTx::effective_date`).
+    #[serde(default)]
+    pub effective_date: Option<String>,
 }
 
 /// A deleted transaction plus its original `created_at`, so undo can
@@ -176,9 +185,22 @@ pub fn open_db(path: &Path) -> Result<Connection, String> {
              category TEXT NOT NULL, \
              note TEXT NOT NULL DEFAULT '', \
              source TEXT NOT NULL, \
-             created_at TEXT NOT NULL)",
+             created_at TEXT NOT NULL, \
+             effective_date TEXT)",
     )
     .map_err(|e| e.to_string())?;
+    // Existing DBs predate effective_date: add it empty (= use `date`).
+    let has_effective: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name = 'effective_date'",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    if has_effective == 0 {
+        conn.execute("ALTER TABLE transactions ADD COLUMN effective_date TEXT", [])
+            .map_err(|e| e.to_string())?;
+    }
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS budget_months(\
              month TEXT PRIMARY KEY, \
@@ -240,6 +262,14 @@ fn normalize(s: &str) -> String {
     s.trim().to_lowercase()
 }
 
+/// Reserved extract category for pass-through money (in and out that is
+/// never yours): excluded from every total and from «Sin asignar».
+pub const NON_COUNTABLE_CATEGORY: &str = "No contable";
+
+pub fn is_non_countable_category(category: &str) -> bool {
+    normalize(category) == normalize(NON_COUNTABLE_CATEGORY)
+}
+
 fn escape_field(s: &str) -> String {
     s.replace('\\', "\\\\").replace('|', "\\|")
 }
@@ -298,8 +328,20 @@ pub fn validate_concept_name(name: &str) -> Result<(), String> {
 /// Validates a candidate transaction and returns its amount in cents.
 /// Callers run this BEFORE opening the DB so invalid input never even
 /// creates the database file.
+/// The set effective date of a candidate transaction, if any (blank = none).
+pub fn effective_date_of(tx: &NewTx) -> Option<String> {
+    tx.effective_date
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
 pub fn validate_new_tx(tx: &NewTx) -> Result<i64, String> {
     validate_date(&tx.date)?;
+    if let Some(eff) = effective_date_of(tx) {
+        validate_date(&eff).map_err(|_| format!("invalid effective_date (expected YYYY-MM-DD): {eff}"))?;
+    }
     if tx.kind != "income" && tx.kind != "expense" {
         return Err(format!("invalid kind (expected income|expense): {}", tx.kind));
     }
@@ -322,9 +364,9 @@ pub fn add_transaction(conn: &Connection, tx: &NewTx, source: &str) -> Result<Ad
         }
     }
     match conn.execute(
-        "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at) \
-         VALUES (?1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
-        params![id, tx.date, tx.kind, amount_cents, tx.category, tx.note, source],
+        "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at, effective_date) \
+         VALUES (?1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, strftime('%Y-%m-%dT%H:%M:%fZ','now'), ?8)",
+        params![id, tx.date, tx.kind, amount_cents, tx.category, tx.note, source, effective_date_of(tx)],
     ) {
         Ok(_) => Ok(AddOutcome::Inserted(id)),
         // Lost a race against the same fingerprint: report the stored row.
@@ -369,8 +411,8 @@ pub fn update_transaction(conn: &Connection, id: &str, tx: &NewTx) -> Result<Tx,
     write
         .execute(
             "UPDATE transactions SET id = ?1, fingerprint = ?1, date = ?2, type = ?3, \
-             amount_cents = ?4, category = ?5, note = ?6 WHERE id = ?7",
-            params![new_id, tx.date, tx.kind, amount_cents, tx.category, tx.note, id],
+             amount_cents = ?4, category = ?5, note = ?6, effective_date = ?7 WHERE id = ?8",
+            params![new_id, tx.date, tx.kind, amount_cents, tx.category, tx.note, effective_date_of(tx), id],
         )
         .map_err(|e| e.to_string())?;
     write.commit().map_err(|e| e.to_string())?;
@@ -382,6 +424,7 @@ pub fn update_transaction(conn: &Connection, id: &str, tx: &NewTx) -> Result<Tx,
         category: tx.category.clone(),
         note: tx.note.clone(),
         source,
+        effective_date: effective_date_of(tx),
     })
 }
 
@@ -392,23 +435,23 @@ pub fn delete_transaction(conn: &Connection, id: &str) -> Result<DeletedTx, Stri
         return Err("transaction id must not be empty".into());
     }
     let write = begin_write_tx(conn)?;
-    let row: Option<(String, String, String, i64, String, String, String, String)> = write
+    let row: Option<(String, String, String, i64, String, String, String, String, Option<String>)> = write
         .query_row(
-            "SELECT id, date, type, amount_cents, category, note, source, created_at \
+            "SELECT id, date, type, amount_cents, category, note, source, created_at, effective_date \
              FROM transactions WHERE id = ?1",
             params![id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)),
         )
         .optional()
         .map_err(|e| e.to_string())?;
-    let (tid, date, kind, amount_cents, category, note, source, created_at) =
+    let (tid, date, kind, amount_cents, category, note, source, created_at, effective_date) =
         row.ok_or_else(|| format!("transaction not found: {id}"))?;
     write
         .execute("DELETE FROM transactions WHERE id = ?1", params![tid])
         .map_err(|e| e.to_string())?;
     write.commit().map_err(|e| e.to_string())?;
     Ok(DeletedTx {
-        tx: Tx { id: tid, date, kind, amount_cents, category, note, source },
+        tx: Tx { id: tid, date, kind, amount_cents, category, note, source, effective_date },
         created_at,
     })
 }
@@ -422,6 +465,9 @@ pub fn validate_deleted_tx(deleted: &DeletedTx) -> Result<(), String> {
     validate_non_empty(&tx.id, "transaction id must not be empty")?;
     validate_non_empty(&deleted.created_at, "created_at must not be empty")?;
     validate_date(&tx.date)?;
+    if let Some(eff) = tx.effective_date.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        validate_date(eff)?;
+    }
     if tx.kind != "income" && tx.kind != "expense" {
         return Err(format!("invalid kind (expected income|expense): {}", tx.kind));
     }
@@ -449,9 +495,10 @@ pub fn restore_transaction(conn: &Connection, deleted: &DeletedTx) -> Result<(),
     }
     write
         .execute(
-            "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at) \
-             VALUES (?1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            params![tx.id, tx.date, tx.kind, tx.amount_cents, tx.category, tx.note, tx.source, deleted.created_at],
+            "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at, effective_date) \
+             VALUES (?1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![tx.id, tx.date, tx.kind, tx.amount_cents, tx.category, tx.note, tx.source, deleted.created_at,
+                tx.effective_date.as_deref().map(str::trim).filter(|s| !s.is_empty())],
         )
         .map_err(|e| e.to_string())?;
     write.commit().map_err(|e| e.to_string())
@@ -461,7 +508,7 @@ pub fn list_transactions(conn: &Connection, limit: i64) -> Result<Vec<Tx>, Strin
     let limit = limit.clamp(0, 1000);
     let mut stmt = conn
         .prepare(
-            "SELECT id, date, type, amount_cents, category, note, source FROM transactions \
+            "SELECT id, date, type, amount_cents, category, note, source, effective_date FROM transactions \
              ORDER BY date DESC, created_at DESC, rowid DESC LIMIT ?1",
         )
         .map_err(|e| e.to_string())?;
@@ -475,6 +522,7 @@ pub fn list_transactions(conn: &Connection, limit: i64) -> Result<Vec<Tx>, Strin
                 category: r.get(4)?,
                 note: r.get(5)?,
                 source: r.get(6)?,
+                effective_date: r.get(7)?,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -487,12 +535,17 @@ pub fn list_transactions(conn: &Connection, limit: i64) -> Result<Vec<Tx>, Strin
 
 /// Distinct `YYYY-MM` months present in transactions, newest first
 /// (independent of any list page size; feeds the Movimientos month filter).
-pub fn list_transaction_months(conn: &Connection) -> Result<Vec<String>, String> {
+/// With `use_effective`, the month of `effective_date` (fallback `date`).
+pub fn list_transaction_months(conn: &Connection, use_effective: bool) -> Result<Vec<String>, String> {
+    let month_expr = if use_effective {
+        "substr(COALESCE(effective_date, date), 1, 7)"
+    } else {
+        "substr(date, 1, 7)"
+    };
     let mut stmt = conn
-        .prepare(
-            "SELECT DISTINCT substr(date, 1, 7) FROM transactions \
-             ORDER BY substr(date, 1, 7) DESC",
-        )
+        .prepare(&format!(
+            "SELECT DISTINCT {month_expr} FROM transactions ORDER BY {month_expr} DESC"
+        ))
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map([], |r| r.get::<_, String>(0))
@@ -510,7 +563,8 @@ pub fn summary(conn: &Connection) -> Result<Summary, String> {
              COALESCE(SUM(CASE WHEN type='income' THEN amount_cents ELSE 0 END), 0), \
              COALESCE(SUM(CASE WHEN type='expense' THEN amount_cents ELSE 0 END), 0), \
              COUNT(*) \
-         FROM transactions",
+         FROM transactions \
+         WHERE lower(trim(category)) <> 'no contable'",
         [],
         |r| {
             Ok(Summary {
@@ -531,6 +585,7 @@ pub struct BudgetMovementView {
     pub category: String,
     pub note: String,
     pub amount_cents: i64,
+    pub effective_date: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -561,6 +616,28 @@ pub struct UnassignedGroup {
     pub count: i64,
 }
 
+/// One pass-through movement of the month (reserved category), with its
+/// kind so the UI can sign it: it carries no budget weight.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct NonCountableMovementView {
+    pub date: String,
+    pub kind: String,
+    pub category: String,
+    pub note: String,
+    pub amount_cents: i64,
+    pub effective_date: Option<String>,
+}
+
+/// Monthly balance of the reserved category: `difference_cents` is
+/// income − expense for that month only (0 = balanced, no warning).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, Default)]
+pub struct NonCountableView {
+    pub income_cents: i64,
+    pub expense_cents: i64,
+    pub difference_cents: i64,
+    pub movements: Vec<NonCountableMovementView>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct BudgetView {
     pub month: String,
@@ -570,6 +647,7 @@ pub struct BudgetView {
     pub items: Vec<BudgetItemView>,
     pub buckets: Vec<BucketView>,
     pub unassigned: Vec<UnassignedGroup>,
+    pub non_countable: NonCountableView,
 }
 
 /// Reusable pre-validation (e.g. before opening the DB): YYYY-MM, month 01-12.
@@ -667,6 +745,18 @@ pub fn set_bucket_targets(conn: &Connection, t: &BucketTargets) -> Result<(), St
 /// nearest stored month < `month` when the month itself has no row) and never
 /// writes. Real totals match by normalized category + section-coherent kind.
 pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String> {
+    budget_view_dated(conn, month, false)
+}
+
+/// Same view, but the month a transaction counts in comes from its
+/// effective date (fallback: real date) when `use_effective` is set —
+/// the desktop app's «Por fecha efectiva» toggle. MCP always uses the
+/// real-date `budget_view`.
+pub fn budget_view_dated(
+    conn: &Connection,
+    month: &str,
+    use_effective: bool,
+) -> Result<BudgetView, String> {
     validate_budget_month(month)?;
 
     // Effective plan month: the month itself, else nearest stored month before it.
@@ -726,11 +816,17 @@ pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>
 
     let mut salary_real_cents: i64 = 0;
     let mut unassigned: Vec<UnassignedGroup> = Vec::new();
+    let mut non_countable = NonCountableView::default();
+    let month_expr = if use_effective {
+        "substr(COALESCE(effective_date, date), 1, 7)"
+    } else {
+        "substr(date, 1, 7)"
+    };
     let mut stmt = conn
-        .prepare(
-            "SELECT type, amount_cents, category, date, note FROM transactions \
-             WHERE substr(date, 1, 7) = ?1 ORDER BY date ASC, created_at ASC, rowid ASC",
-        )
+        .prepare(&format!(
+            "SELECT type, amount_cents, category, date, note, effective_date FROM transactions \
+             WHERE {month_expr} = ?1 ORDER BY date ASC, created_at ASC, rowid ASC"
+        ))
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map(params![month], |r| {
@@ -740,12 +836,29 @@ pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>
                 r.get::<_, String>(2)?,
                 r.get::<_, String>(3)?,
                 r.get::<_, Option<String>>(4)?.unwrap_or_default(),
+                r.get::<_, Option<String>>(5)?,
             ))
         })
         .map_err(|e| e.to_string())?;
     for row in rows {
-        let (kind, amount_cents, category, date, note) = row.map_err(|e| e.to_string())?;
+        let (kind, amount_cents, category, date, note, effective_date) = row.map_err(|e| e.to_string())?;
         let norm = normalize(&category);
+        if is_non_countable_category(&category) {
+            if kind == "income" {
+                non_countable.income_cents = non_countable.income_cents.saturating_add(amount_cents);
+            } else {
+                non_countable.expense_cents = non_countable.expense_cents.saturating_add(amount_cents);
+            }
+            non_countable.movements.push(NonCountableMovementView {
+                date,
+                kind,
+                category,
+                note,
+                amount_cents,
+                effective_date,
+            });
+            continue;
+        }
         if kind == "income" && norm == "sueldo" {
             salary_real_cents = salary_real_cents.saturating_add(amount_cents);
             continue;
@@ -761,6 +874,7 @@ pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>
                     category,
                     note,
                     amount_cents,
+                    effective_date,
                 });
             }
             None => match unassigned
@@ -816,6 +930,9 @@ pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>
         })
         .collect();
 
+    non_countable.difference_cents = non_countable
+        .income_cents
+        .saturating_sub(non_countable.expense_cents);
     Ok(BudgetView {
         month: month.to_string(),
         salary_planned_cents,
@@ -824,6 +941,7 @@ pub fn budget_view(conn: &Connection, month: &str) -> Result<BudgetView, String>
         items,
         buckets,
         unassigned,
+        non_countable,
     })
 }
 
@@ -1092,10 +1210,20 @@ pub struct ApplySummary {
 }
 
 pub fn apply_actuals_to_plan(conn: &Connection, month: &str) -> Result<ApplySummary, String> {
+    apply_actuals_to_plan_dated(conn, month, false)
+}
+
+/// `apply_actuals_to_plan` over the dated budget view (see
+/// `budget_view_dated`): the desktop app passes its effective-date toggle.
+pub fn apply_actuals_to_plan_dated(
+    conn: &Connection,
+    month: &str,
+    use_effective: bool,
+) -> Result<ApplySummary, String> {
     validate_budget_month(month)?;
     let tx = begin_write_tx(conn)?;
     ensure_month_conn(&tx, month)?;
-    let view = budget_view(&tx, month)?;
+    let view = budget_view_dated(&tx, month, use_effective)?;
     let mut updated_items = 0usize;
     for item in &view.items {
         if item.real_cents > 0 && item.real_cents != item.planned_cents {
@@ -1218,6 +1346,10 @@ pub fn validate_assign_unassigned(
     validate_budget_section(section)?;
     validate_non_empty(from_category, "from_category must not be empty")?;
     validate_concept_name(concept_name)?;
+    // Pass-through money is reserved too: it never becomes a budget concept.
+    if is_non_countable_category(from_category) {
+        return Err("cannot assign non-countable movements ('No contable') to a concept".into());
+    }
     // Salary income is reserved: retagging it away would destroy salary_real.
     // (Expense-kind "Sueldo" groups are legitimate unassigned and stay assignable.)
     if section_kind(section) == Some("income") && normalize(from_category) == "sueldo" {
@@ -1233,6 +1365,19 @@ pub fn assign_unassigned(
     concept_name: &str,
     section: &str,
 ) -> Result<AssignSummary, String> {
+    assign_unassigned_dated(conn, month, from_category, concept_name, section, false)
+}
+
+/// `assign_unassigned` over the dated month (see `budget_view_dated`):
+/// retags the transactions whose effective month is `month`.
+pub fn assign_unassigned_dated(
+    conn: &Connection,
+    month: &str,
+    from_category: &str,
+    concept_name: &str,
+    section: &str,
+    use_effective: bool,
+) -> Result<AssignSummary, String> {
     validate_assign_unassigned(month, from_category, concept_name, section)?;
     let tx = begin_write_tx(conn)?;
     // Probe before writing: another section owning this concept in the
@@ -1243,11 +1388,16 @@ pub fn assign_unassigned(
         .ok_or_else(|| format!("invalid section: {section}"))?;
     let from_norm = normalize(from_category);
 
+    let month_expr = if use_effective {
+        "substr(COALESCE(effective_date, date), 1, 7)"
+    } else {
+        "substr(date, 1, 7)"
+    };
     let mut stmt = tx
-        .prepare(
+        .prepare(&format!(
             "SELECT id, date, type, amount_cents, category, note FROM transactions \
-             WHERE substr(date, 1, 7) = ?1 ORDER BY date ASC, created_at ASC, rowid ASC",
-        )
+             WHERE {month_expr} = ?1 ORDER BY date ASC, created_at ASC, rowid ASC"
+        ))
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map(params![month], |r| {
@@ -1819,8 +1969,8 @@ fn parse_iso8601(s: &str) -> Option<i64> {
 
 /// Rows read from a backup file before the destination transaction opens.
 struct SourceRows {
-    // id, fingerprint, date, type, amount_cents, category, note, source, created_at
-    transactions: Vec<(String, String, String, String, i64, String, String, String, String)>,
+    // id, fingerprint, date, type, amount_cents, category, note, source, created_at, effective_date
+    transactions: Vec<(String, String, String, String, i64, String, String, String, String, Option<String>)>,
     budget_months: Vec<(String, i64)>,
     budget_items: Vec<(String, String, String, i64)>, // month, section, name, planned_cents
     equivalences: Vec<(String, String, String)>,     // pattern, concept_name, section
@@ -1839,17 +1989,26 @@ fn read_source_rows(path: &Path) -> Result<SourceRows, String> {
     };
     // transactions is required (inspect_backup already enforced it).
     {
+        // Backups predating effective_date have no such column: read NULL.
+        let eff_expr = if table_columns(&src, "transactions")?
+            .iter()
+            .any(|c| c == "effective_date")
+        {
+            "effective_date"
+        } else {
+            "NULL"
+        };
         let mut stmt = src
-            .prepare(
-                "SELECT id, fingerprint, date, type, amount_cents, category, note, source, created_at \
-                 FROM transactions ORDER BY rowid ASC",
-            )
+            .prepare(&format!(
+                "SELECT id, fingerprint, date, type, amount_cents, category, note, source, created_at, {eff_expr} \
+                 FROM transactions ORDER BY rowid ASC"
+            ))
             .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map([], |r| {
                 Ok((
                     r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?,
-                    r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?,
+                    r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?,
                 ))
             })
             .map_err(|e| e.to_string())?;
@@ -1924,7 +2083,7 @@ pub fn merge_backup(conn: &Connection, path: &Path) -> Result<MergeReport, Strin
     let tx = begin_write_tx(conn)?;
     let mut report = MergeReport::default();
 
-    for (id, fp, date, kind, amount_cents, category, note, source, created_at) in &rows.transactions {
+    for (id, fp, date, kind, amount_cents, category, note, source, created_at, effective_date) in &rows.transactions {
         let recomputed = fingerprint(date, kind, *amount_cents, category, note);
         let legacy = legacy_fingerprint(date, kind, *amount_cents, category, note);
         let mut exists = false;
@@ -1947,9 +2106,9 @@ pub fn merge_backup(conn: &Connection, path: &Path) -> Result<MergeReport, Strin
         } else {
             tx.execute(
                 "INSERT INTO transactions \
-                 (id, fingerprint, date, type, amount_cents, category, note, source, created_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                params![id, fp, date, kind, amount_cents, category, note, source, created_at],
+                 (id, fingerprint, date, type, amount_cents, category, note, source, created_at, effective_date) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                params![id, fp, date, kind, amount_cents, category, note, source, created_at, effective_date],
             )
             .map_err(|e| e.to_string())?;
             report.transactions_inserted += 1;
@@ -2298,6 +2457,9 @@ pub struct UiSettings {
     pub last_tab: String,
     /// Budget headline basis: "real" (movements) | "plan" (planned amounts)
     pub headline_mode: String,
+    /// Which date imputes a transaction to a month in the desktop app:
+    /// "real" (bank date) | "effective" (effective_date, fallback real)
+    pub date_mode: String,
 }
 
 impl Default for UiSettings {
@@ -2309,6 +2471,7 @@ impl Default for UiSettings {
             restore_tab: true,
             last_tab: "presupuesto".to_string(),
             headline_mode: "real".to_string(),
+            date_mode: "real".to_string(),
         }
     }
 }
@@ -2333,6 +2496,9 @@ pub fn validate_ui_settings(settings: &UiSettings) -> Result<(), String> {
     }
     if !matches!(settings.headline_mode.as_str(), "real" | "plan") {
         return Err(format!("invalid headline_mode: {}", settings.headline_mode));
+    }
+    if !matches!(settings.date_mode.as_str(), "real" | "effective") {
+        return Err(format!("invalid date_mode: {}", settings.date_mode));
     }
     Ok(())
 }
@@ -2406,8 +2572,10 @@ mod tests {
             restore_tab: false,
             last_tab: "movimientos".to_string(),
             headline_mode: "plan".to_string(),
+            date_mode: "effective".to_string(),
         };
         assert_eq!(UiSettings::default().headline_mode, "real");
+        assert_eq!(UiSettings::default().date_mode, "real");
         // Legacy file without headline_mode loads with the "real" default.
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
@@ -2417,6 +2585,7 @@ mod tests {
         .unwrap();
         let legacy = load_ui_settings_from(&path).unwrap();
         assert_eq!(legacy.headline_mode, "real");
+        assert_eq!(legacy.date_mode, "real");
         assert_eq!(legacy.theme, "dark");
         save_ui_settings_to(&path, &custom).unwrap();
         assert_eq!(load_ui_settings_from(&path).unwrap(), custom);
@@ -2427,6 +2596,7 @@ mod tests {
             UiSettings { font_scale: 150, ..custom.clone() },
             UiSettings { last_tab: "nope".into(), ..custom.clone() },
             UiSettings { headline_mode: "weekly".into(), ..custom.clone() },
+            UiSettings { date_mode: "bank".into(), ..custom.clone() },
         ] {
             assert!(save_ui_settings_to(&path, &bad).is_err());
             assert_eq!(load_ui_settings_from(&path).unwrap(), custom);
@@ -2479,6 +2649,7 @@ mod tests {
             amount: "12,50".into(),
             category: "Comida".into(),
             note: "Super".into(),
+            effective_date: None,
         };
         assert!(matches!(
             add_transaction(&c, &tx, "agent").unwrap(),
@@ -2500,6 +2671,7 @@ mod tests {
             amount: "1".into(),
             category: "X".into(),
             note: String::new(),
+            effective_date: None,
         };
         assert!(add_transaction(&c, &bad_date, "agent").is_err());
         let bad_kind = NewTx {
@@ -2508,6 +2680,7 @@ mod tests {
             amount: "1".into(),
             category: "X".into(),
             note: String::new(),
+            effective_date: None,
         };
         assert!(add_transaction(&c, &bad_kind, "agent").is_err());
 
@@ -2517,6 +2690,7 @@ mod tests {
             amount: "100".into(),
             category: "Nomina".into(),
             note: String::new(),
+            effective_date: None,
         };
         let second = NewTx {
             date: "2026-12-09".into(),
@@ -2524,6 +2698,7 @@ mod tests {
             amount: "3,25".into(),
             category: "Cafe".into(),
             note: String::new(),
+            effective_date: None,
         };
         add_transaction(&c, &first, "app").unwrap();
         add_transaction(&c, &second, "app").unwrap();
@@ -2544,6 +2719,7 @@ mod tests {
             amount: "12,50".into(),
             category: "Comida".into(),
             note: "a b".into(),
+            effective_date: None,
         };
         assert!(matches!(
             add_transaction(&c, &base, "agent").unwrap(),
@@ -2553,6 +2729,7 @@ mod tests {
         let variant = NewTx {
             category: "  COMIDA ".into(),
             note: "  A B ".into(),
+            effective_date: None,
             ..base.clone()
         };
         assert!(matches!(
@@ -2562,6 +2739,7 @@ mod tests {
         // Internal-spacing variant does not dedupe.
         let spaced = NewTx {
             note: "a  b".into(),
+            effective_date: None,
             ..base
         };
         assert!(matches!(
@@ -2601,6 +2779,7 @@ mod tests {
             amount: "1".into(),
             category: "Viajes".into(),
             note: r"ruta\aqui".into(),
+            effective_date: None,
         };
         match add_transaction(&c, &tx, "agent").unwrap() {
             AddOutcome::Duplicate(existing) => assert_eq!(existing, legacy_id),
@@ -2654,10 +2833,12 @@ mod tests {
             amount: "1".into(),
             category: "x".into(),
             note: "y|z".into(),
+            effective_date: None,
         };
         let b = NewTx {
             category: "x|y".into(),
             note: "z".into(),
+            effective_date: None,
             ..a.clone()
         };
         assert!(matches!(add_transaction(&c, &a, "agent").unwrap(), AddOutcome::Inserted(_)));
@@ -2674,6 +2855,7 @@ mod tests {
             amount: "1".into(),
             category: "  ".into(),
             note: String::new(),
+            effective_date: None,
         };
         assert!(add_transaction(&c, &blank_cat, "agent").is_err());
         let year_zero = NewTx {
@@ -2682,6 +2864,7 @@ mod tests {
             amount: "1".into(),
             category: "X".into(),
             note: String::new(),
+            effective_date: None,
         };
         assert!(add_transaction(&c, &year_zero, "agent").is_err());
 
@@ -2691,6 +2874,7 @@ mod tests {
             amount: "1".into(),
             category: "X".into(),
             note: String::new(),
+            effective_date: None,
         };
         add_transaction(&c, &ok, "agent").unwrap();
         // Negative/zero limits clamp to 0 rows — never SQLite's LIMIT -1 (unlimited).
@@ -2707,6 +2891,7 @@ mod tests {
             amount: "2".into(),
             category: "InsertedFirstDatedLater".into(),
             note: String::new(),
+            effective_date: None,
         };
         let older_date_second = NewTx {
             date: "2026-12-08".into(),
@@ -2714,6 +2899,7 @@ mod tests {
             amount: "100".into(),
             category: "InsertedSecondDatedEarlier".into(),
             note: String::new(),
+            effective_date: None,
         };
         add_transaction(&c, &newer_date_first_inserted, "manual").unwrap();
         add_transaction(&c, &older_date_second, "manual").unwrap();
@@ -2729,6 +2915,7 @@ mod tests {
             amount: amount.into(),
             category: category.into(),
             note: String::new(),
+            effective_date: None,
         }
     }
 
@@ -2843,6 +3030,91 @@ mod tests {
         assert_eq!(v.unassigned[0].kind, "expense");
         assert_eq!(v.unassigned[0].total_cents, 1000);
         assert_eq!(v.unassigned[0].count, 1);
+    }
+
+    #[test]
+    fn non_countable_category_never_counts_and_warns_only_when_unbalanced() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-12", 180000);
+        seed_item(&c, "i1", "2026-12", "needs", "Alquiler", 75000);
+        add_transaction(&c, &tx("2026-12-01", "income", "1800", "Sueldo"), "agent").unwrap();
+        // Pass-through pair (case/space variants of the reserved category)
+        // plus a November leg that must not leak into December's balance.
+        add_transaction(&c, &tx("2026-12-03", "income", "100", "  NO CONTABLE "), "agent").unwrap();
+        add_transaction(&c, &tx("2026-12-04", "expense", "97", "No contable"), "agent").unwrap();
+        add_transaction(&c, &tx("2026-11-30", "income", "50", "No contable"), "agent").unwrap();
+
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.salary_real_cents, 180000);
+        assert!(v.unassigned.is_empty(), "non-countable must not land in Sin asignar");
+        assert_eq!(v.items[0].real_cents, 0);
+        assert_eq!(v.non_countable.income_cents, 10000);
+        assert_eq!(v.non_countable.expense_cents, 9700);
+        assert_eq!(v.non_countable.difference_cents, 300);
+        assert_eq!(v.non_countable.movements.len(), 2);
+        assert_eq!(v.non_countable.movements[0].kind, "income");
+        assert_eq!(v.non_countable.movements[1].kind, "expense");
+
+        // Global summary excludes them entirely, count included.
+        let s = summary(&c).unwrap();
+        assert_eq!((s.income_cents, s.expense_cents, s.count), (180000, 0, 1));
+
+        // And they cannot be assigned away to a concept.
+        assert!(validate_assign_unassigned("2026-12", "no contable", "Concepto", "needs").is_err());
+        assert!(assign_unassigned(&c, "2026-12", "No contable", "Concepto", "needs").is_err());
+
+        // Balancing the December legs silences the warning (difference 0).
+        add_transaction(&c, &tx("2026-12-05", "expense", "3", "No contable"), "agent").unwrap();
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.non_countable.difference_cents, 0);
+    }
+
+    #[test]
+    fn effective_date_moves_the_counted_month_only_in_effective_mode() {
+        let c = open_db_in_memory();
+        seed_month(&c, "2026-11", 180000);
+        seed_month(&c, "2026-12", 180000);
+        // December salary paid 29 Nov, effective 1 Dec.
+        let mut sueldo = tx("2026-11-29", "income", "1800", "Sueldo");
+        sueldo.effective_date = Some("2026-12-01".into());
+        add_transaction(&c, &sueldo, "agent").unwrap();
+        // Dedupe still keys on the real date: same row again = Duplicate.
+        assert!(matches!(
+            add_transaction(&c, &sueldo, "agent").unwrap(),
+            AddOutcome::Duplicate(_)
+        ));
+        // Invalid effective date is rejected before anything is written.
+        let mut bad = tx("2026-11-30", "income", "1", "Sueldo");
+        bad.effective_date = Some("2026-13-01".into());
+        assert!(add_transaction(&c, &bad, "agent").is_err());
+
+        // Real mode (MCP default): counts in November.
+        assert_eq!(budget_view(&c, "2026-11").unwrap().salary_real_cents, 180000);
+        assert_eq!(budget_view(&c, "2026-12").unwrap().salary_real_cents, 0);
+        // Effective mode: counts in December; the movement carries both dates.
+        let dec = budget_view_dated(&c, "2026-12", true).unwrap();
+        assert_eq!(dec.salary_real_cents, 180000);
+        assert_eq!(budget_view_dated(&c, "2026-11", true).unwrap().salary_real_cents, 0);
+        assert_eq!(
+            list_transaction_months(&c, true).unwrap(),
+            vec!["2026-12".to_string()]
+        );
+        assert_eq!(
+            list_transaction_months(&c, false).unwrap(),
+            vec!["2026-11".to_string()]
+        );
+        // Listed transaction exposes the effective date; delete/restore round-trips it.
+        let listed = list_transactions(&c, 10).unwrap();
+        assert_eq!(listed[0].effective_date.as_deref(), Some("2026-12-01"));
+        let deleted = delete_transaction(&c, &listed[0].id).unwrap();
+        assert_eq!(deleted.tx.effective_date.as_deref(), Some("2026-12-01"));
+        restore_transaction(&c, &deleted).unwrap();
+        assert_eq!(list_transactions(&c, 10).unwrap()[0].effective_date.as_deref(), Some("2026-12-01"));
+        // Update can clear it back to the real date.
+        let mut cleared = tx("2026-11-29", "income", "1800", "Sueldo");
+        cleared.effective_date = None;
+        let updated = update_transaction(&c, &listed[0].id, &cleared).unwrap();
+        assert_eq!(updated.effective_date, None);
     }
 
     #[test]
@@ -3119,7 +3391,7 @@ mod tests {
         add_transaction(&c, &tx("2026-12-20", "expense", "11", "B"), "agent").unwrap();
         add_transaction(&c, &tx("2026-10-01", "expense", "12", "C"), "agent").unwrap();
         assert_eq!(
-            list_transaction_months(&c).unwrap(),
+            list_transaction_months(&c, false).unwrap(),
             vec!["2026-12".to_string(), "2026-10".to_string()]
         );
     }
@@ -3202,6 +3474,7 @@ mod tests {
             amount: amount.into(),
             category: category.into(),
             note: "poliza".into(),
+            effective_date: None,
         };
         // Same date/amount/note: after retag the SEGCAIXA row collides with this one.
         add_transaction(&c, &noted("Seguro casa", "750", "2026-12-05"), "agent").unwrap();
