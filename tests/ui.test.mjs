@@ -76,6 +76,41 @@ test("headline modes: plan compares objective vs planned, real compares planned 
   assert.ok(block.includes('"Desviación del plan: "'), "real deviation line missing");
 });
 
+test("no contable: reserved category hooks (bar, section after buckets, hidden in movements)", () => {
+  for (const id of ["nc-bar", "nc-message", "nc-goto", "non-countable-section", "non-countable", "tx-show-non-countable"]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.ok(html.includes('isNonCountableCategory'), "reserved-category helper missing");
+  assert.ok(html.includes('=== "no contable"'), "reserved name must be the normalized «no contable»");
+  assert.ok(html.includes("non_countable"), "budget view must read view.non_countable");
+  assert.ok(html.includes("diferencia de ") && html.includes(" por cuadrar"), "monthly imbalance warning wording missing");
+  // The section lives after the buckets container and before Sin asignar.
+  const iBuckets = html.indexOf('id="buckets"');
+  const iNc = html.indexOf('id="non-countable-section"');
+  const iUn = html.indexOf('aria-label="Sin asignar"');
+  assert.ok(iBuckets >= 0 && iNc > iBuckets && iUn > iNc, "No contable section must sit after Ahorro/buckets, before Sin asignar");
+  // Movements list hides them unless the checkbox is on (unchecked by default).
+  assert.ok(!html.includes('id="tx-show-non-countable" checked'), "non-countable toggle must default to hidden");
+  assert.ok(html.includes("showNc || !isNonCountableCategory"), "movements filter must hide non-countable by default");
+  assert.ok(html.includes("oculto(s) entre los cargados"), "hidden count note missing");
+});
+
+test("fecha efectiva: toggle en filtros, campo en alta/edición y persistencia date_mode", () => {
+  for (const id of ["tx-date-effective", "effective-date", "date-mode-tag"]) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.ok(!html.includes('id="tx-date-effective" checked'), "effective-date toggle must default to real date");
+  assert.ok(html.includes("Por fecha efectiva"), "toggle label missing");
+  assert.ok(html.includes("txImputedDate"), "movements must impute by the toggled date");
+  assert.ok(html.includes("date_mode"), "date_mode must persist in ui settings");
+  assert.ok(html.includes('invoke("list_transaction_months", { effective: dateEffEl.checked })'),
+    "month options must follow the toggle");
+  assert.ok(html.includes("eff \" + movementDate"), "eff marker in the movements list missing");
+  assert.ok(html.includes("effective_date: effText ? effText : null"), "add form must send effective_date");
+  assert.ok(html.includes("effective_date: tx.effective_date || null"), "edit undo must restore effective_date");
+  assert.ok(html.includes("meses por fecha efectiva"), "budget tag wording missing");
+});
+
 test("row-edit update_transaction nests fields under input (Tauri (id, input) shape)", () => {
   // Tauri command is update_transaction(id, input: NewTx): JS must send
   // { id, input: { date, kind, amount, category, note } }, not flat fields.

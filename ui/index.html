@@ -289,6 +289,13 @@
   .donut-tip .t { font-weight: 650; white-space: nowrap; }
   .donut-tip .s { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   #message-bar button { min-height: 36px; }
+  /* Persistent non-countable imbalance notice: same shell as #message-bar,
+     own element so it never fights the transient undo/messages above it. */
+  #nc-bar { position: sticky; top: 0; z-index: 19; background: var(--surface); max-width: 1600px; margin: 8px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center; }
+  #nc-bar[hidden] { display: none; }
+  #nc-message { margin: 0; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: var(--err-bg); color: var(--ink); flex: 1; }
+  #nc-bar button { min-height: 36px; }
+  .nc-tag { color: var(--expense); border-color: var(--expense); background: var(--err-bg); font-weight: 650; }
   .ledger-select {
     appearance: none; -webkit-appearance: none;
     font-family: var(--font-mono); font-size: .9rem; color: var(--ink);
@@ -385,6 +392,8 @@
 
 <div id="message-bar" class="is-empty"><p id="message" role="status"></p><button id="undo-btn" class="ghost" type="button" hidden>Deshacer</button><button id="message-dismiss" class="ghost" type="button" aria-label="Cerrar aviso" hidden>×</button></div>
 
+<div id="nc-bar" hidden><p id="nc-message" role="status"></p><button id="nc-goto" class="ghost" type="button">Ver en Movimientos</button></div>
+
 <main>
   <section id="panel-presupuesto" role="tabpanel" aria-labelledby="tab-presupuesto">
     <div class="panel sheet">
@@ -396,6 +405,7 @@
           <button class="ghost" id="month-next" aria-label="Mes siguiente">›</button>
           <button class="ghost" id="month-today" type="button">Hoy</button>
           <span class="note" id="budget-freshness"></span>
+          <span class="tag kind-income" id="date-mode-tag" hidden>meses por fecha efectiva</span>
         </div>
         <div class="mnav-actions">
           <button class="ghost" id="quick-add" type="button" title="Añadir un movimiento en Movimientos">+ Movimiento</button>
@@ -455,6 +465,10 @@
 
     <div class="buckets" id="buckets"></div>
 
+    <section class="ledger-section" id="non-countable-section" aria-label="No contable" hidden>
+      <div id="non-countable"></div>
+    </section>
+
     <section class="ledger-section" aria-label="Sin asignar">
       <h2>Sin asignar</h2>
       <div id="bulk-bar" class="inline-actions" hidden>
@@ -478,7 +492,7 @@
     </section>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">El plan es tu foto de este mes (sueldo y conceptos con importe previsto). Lo real viene de tus movimientos. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos por bloque se calculan sobre los ingresos planificados y sus porcentajes se ajustan en la pestaña Ajustes. El número grande tiene dos modos (el interruptor recuerda tu elección): en Real, lo que queda del sueldo según tus movimientos (ingresos reales menos lo repartido en Necesidades, Caprichos y Ahorro, ahorro incluido); en Según el plan, lo mismo con tus importes planeados. Lo sin asignar cuenta en real y no entra en el plan.</p>
+        <p class="note">El plan es tu foto de este mes (sueldo y conceptos con importe previsto). Lo real viene de tus movimientos. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos por bloque se calculan sobre los ingresos planificados y sus porcentajes se ajustan en la pestaña Ajustes. El número grande tiene dos modos (el interruptor recuerda tu elección): en Real, lo que queda del sueldo según tus movimientos (ingresos reales menos lo repartido en Necesidades, Caprichos y Ahorro, ahorro incluido); en Según el plan, lo mismo con tus importes planeados. Lo sin asignar cuenta en real y no entra en el plan. Los movimientos con categoría «No contable» (dinero que entra y sale sin ser tuyo) no cuentan en ningún total: solo avisan arriba si en el mes no cuadran, y se ven desplegando su apartado tras Ahorro o mostrándolos en Movimientos.</p>
         <p class="note" id="objectives-note">Objetivos sobre tus ingresos planificados</p>
         <p class="note">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. La diferencia respecto al plan se muestra al final de cada fila, y puedes desplegar un concepto para ver sus movimientos. En modo Según el plan, la cabecera de cada bloque compara su objetivo con lo planeado en sus conceptos; en modo Real, lo planeado con lo real.</p>
       </details>
@@ -571,7 +585,7 @@
     <div class="panel">
       <h2>Movimientos</h2>
       <p id="summary"></p>
-      <p class="note">El resumen es global (todos los meses); los filtros de abajo solo afectan a la lista.</p>
+      <p class="note">El resumen es global (todos los meses) y no incluye los movimientos «No contable»; los filtros de abajo solo afectan a la lista.</p>
       <form id="add-form">
         <label>Fecha <input id="date" type="date" required aria-describedby="add-error"></label>
         <label>Tipo
@@ -581,8 +595,10 @@
           </select>
         </label>
         <label>Importe (€) <input id="amount" class="amt num" type="text" inputmode="decimal" placeholder="0,00" required aria-describedby="add-error"></label>
+        <label>Fecha efectiva (opcional) <input id="effective-date" type="date" aria-describedby="add-error"></label>
         <label>Categoría del extracto <input id="category" type="text" required list="category-list" aria-describedby="add-category-hint add-error"></label>
-        <span class="note" id="add-category-hint">Si la categoría aún no tiene equivalencia, quedará en «Sin asignar» en Presupuesto.</span>
+        <span class="note" id="add-category-hint">Si la categoría aún no tiene equivalencia, quedará en «Sin asignar» en Presupuesto. «No contable» es reservada: dinero que entra y sale sin ser tuyo, no cuenta en ningún total.</span>
+        <span class="note" id="add-effective-hint">Vacía = la fecha. La efectiva solo cambia el mes que manda cuando «Por fecha efectiva» (filtros) está marcado.</span>
         <span class="field-error" id="add-error" hidden></span>
         <label>Nota <input id="note" type="text"></label>
         <button class="ghost" type="submit">Añadir</button>
@@ -596,6 +612,8 @@
           </select>
         </label>
         <label>Buscar <input id="tx-search" type="search" placeholder="categoría o nota" aria-label="Buscar en categoría o nota"></label>
+        <label><input type="checkbox" id="tx-show-non-countable"> Mostrar no contables</label>
+        <label><input type="checkbox" id="tx-date-effective"> Por fecha efectiva</label>
         <button class="ghost" id="load-more" type="button">Cargar más</button>
         <button class="ghost" id="clear-filters" type="button" hidden>Quitar filtros</button>
       </div>
@@ -608,7 +626,7 @@
       <p class="note" id="movements-note"></p>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">La lista carga los movimientos más recientes; «Cargar más» amplía la página. Puedes filtrar por mes y buscar por categoría o nota. Cada fila se puede editar o borrar; al borrar, «Deshacer» restaura el movimiento tal cual. El resumen de arriba siempre es global (todos los meses).</p>
+        <p class="note">La lista carga los movimientos más recientes; «Cargar más» amplía la página. Puedes filtrar por mes y buscar por categoría o nota. Cada fila se puede editar o borrar; al borrar, «Deshacer» restaura el movimiento tal cual. El resumen de arriba siempre es global (todos los meses). Los movimientos «No contable» van ocultos por defecto: marca «Mostrar no contables» para verlos. Un movimiento puede llevar fecha efectiva distinta de la del extracto (p. ej. la nómina de diciembre ingresada el 29-11): con «Por fecha efectiva» marcado, esa fecha manda en el mes de Presupuesto, en el filtro de mes y en el orden de esta lista; apagado, manda la fecha real en las tres cosas.</p>
       </details>
     </div>
   </section>
@@ -718,12 +736,16 @@
   const messageEl = document.getElementById("message");
   const undoBtn = document.getElementById("undo-btn");
   const dateEl = document.getElementById("date");
+  const effDateEl = document.getElementById("effective-date");
 
   function formatCents(cents) {
     const abs = Math.abs(cents);
     const euros = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
     return euros + "," + String(abs % 100).padStart(2, "0") + " €";
   }
+
+  // Reserved pass-through category (core excludes it from every total).
+  const isNonCountableCategory = (c) => String(c || "").trim().toLowerCase() === "no contable";
 
   const messageDismissBtn = document.getElementById("message-dismiss");
   let undoStack = []; // {text, payload}; last element is the visible undo
@@ -992,6 +1014,10 @@
   let movTxs = [];
   const monthFilterEl = document.getElementById("tx-month-filter");
   const searchEl = document.getElementById("tx-search");
+  const showNcEl = document.getElementById("tx-show-non-countable");
+  const dateEffEl = document.getElementById("tx-date-effective");
+  // The date that imputes a movement to a month under the current toggle.
+  const txImputedDate = (tx) => (dateEffEl.checked && tx.effective_date ? tx.effective_date : tx.date);
 
   function setDatalist(id, values) {
     const dl = document.getElementById(id);
@@ -1023,6 +1049,8 @@
     const [tdDate, tdCat, tdNote, tdAmt, tdSrc, tdAct] = cells;
     const dateIn = h("input", "edit-input"); dateIn.type = "date"; dateIn.value = tx.date;
     dateIn.setAttribute("aria-label", "Fecha del movimiento");
+    const effIn = h("input", "edit-input"); effIn.type = "date"; effIn.value = tx.effective_date || "";
+    effIn.setAttribute("aria-label", "Fecha efectiva (vacía: la fecha real)");
     const catIn = h("input", "edit-input"); catIn.type = "text"; catIn.value = tx.category;
     catIn.setAttribute("aria-label", "Categoría del extracto");
     catIn.setAttribute("list", "category-list");
@@ -1039,12 +1067,12 @@
     amtIn.setAttribute("aria-label", "Importe en euros");
     const errSpan = h("span", "field-error"); errSpan.hidden = true;
     errSpan.id = "tx-edit-error-" + (++planErrSeq);
-    for (const inp of [dateIn, catIn, noteIn, amtIn, kindSel]) inp.setAttribute("aria-describedby", errSpan.id);
+    for (const inp of [dateIn, effIn, catIn, noteIn, amtIn, kindSel]) inp.setAttribute("aria-describedby", errSpan.id);
     const errTr = document.createElement("tr");
     const errTd = h("td", null); errTd.colSpan = 6; errTd.appendChild(errSpan);
     errTr.appendChild(errTd);
     tr.after(errTr);
-    tdDate.replaceChildren(dateIn);
+    tdDate.replaceChildren(dateIn, document.createElement("br"), effIn);
     tdCat.replaceChildren(catIn);
     tdNote.replaceChildren(noteIn);
     tdAmt.replaceChildren(kindSel, document.createTextNode(" "), amtIn, document.createTextNode(" €"));
@@ -1053,7 +1081,7 @@
     save.addEventListener("click", async () => {
       errSpan.hidden = true;
       save.disabled = true;
-      const fields = { date: dateIn, kind: kindSel, amount: amtIn, category: catIn };
+      const fields = { date: dateIn, effective_date: effIn, kind: kindSel, amount: amtIn, category: catIn };
       try {
         const updated = await invoke("update_transaction", {
           id: tx.id,
@@ -1063,6 +1091,7 @@
             amount: amtIn.value,
             category: catIn.value,
             note: noteIn.value,
+            effective_date: effIn.value ? effIn.value : null,
           },
         });
         lastSignature = null;
@@ -1070,7 +1099,7 @@
         save.disabled = false;
         showDeleted("Guardado", {
           type: "tx-update", id: updated.id,
-          input: { date: tx.date, kind: tx.kind, amount: centsToText(tx.amount_cents), category: tx.category, note: tx.note || "" },
+          input: { date: tx.date, kind: tx.kind, amount: centsToText(tx.amount_cents), category: tx.category, note: tx.note || "", effective_date: tx.effective_date || null },
         });
       } catch (e) {
         const msg = String(e);
@@ -1078,7 +1107,7 @@
         errSpan.textContent = "No se pudo guardar: " + shown;
         errSpan.title = shown.startsWith("No se pudo completar") ? String(e) : "";
         errSpan.hidden = false;
-        const bad = /amount/i.test(msg) ? amtIn : /date/i.test(msg) ? dateIn
+        const bad = /effective/i.test(msg) ? effIn : /amount/i.test(msg) ? amtIn : /date/i.test(msg) ? dateIn
           : /category/i.test(msg) ? catIn : /kind/i.test(msg) ? kindSel : amtIn;
         bad.setAttribute("aria-invalid", "true");
         bad.focus();
@@ -1094,13 +1123,13 @@
       if (btn) btn.focus();
     };
     cancel.addEventListener("click", cancelEdit);
-    for (const inp of [dateIn, catIn, noteIn, amtIn, kindSel]) {
+    for (const inp of [dateIn, effIn, catIn, noteIn, amtIn, kindSel]) {
       inp.addEventListener("keydown", (e) => {
         if (e.key === "Enter") { e.preventDefault(); save.click(); }
         else if (e.key === "Escape") { e.preventDefault(); cancelEdit(); }
       });
     }
-    for (const inp of [dateIn, catIn, noteIn, amtIn]) {
+    for (const inp of [dateIn, effIn, catIn, noteIn, amtIn]) {
       inp.addEventListener("input", () => inp.removeAttribute("aria-invalid"));
     }
     amtIn.addEventListener("input", () => liveAmountCheck(amtIn, errSpan));
@@ -1110,15 +1139,26 @@
 
   function renderMovements() {
     const q = movSearch.trim().toLowerCase();
-    const visible = movTxs.filter((tx) =>
-      (!movMonth || tx.date.slice(0, 7) === movMonth) &&
+    const showNc = showNcEl.checked;
+    const ordered = dateEffEl.checked
+      ? [...movTxs].sort((a, b) => (txImputedDate(a) < txImputedDate(b) ? 1 : txImputedDate(a) > txImputedDate(b) ? -1 : 0))
+      : movTxs;
+    const visible = ordered.filter((tx) =>
+      (showNc || !isNonCountableCategory(tx.category)) &&
+      (!movMonth || txImputedDate(tx).slice(0, 7) === movMonth) &&
       (!q || tx.category.toLowerCase().includes(q) || (tx.note || "").toLowerCase().includes(q)));
+    const hiddenNc = showNc ? 0 : movTxs.filter((tx) => isNonCountableCategory(tx.category)).length;
     listEl.replaceChildren();
     for (const tx of visible) {
       const tr = document.createElement("tr");
       tr.dataset.txId = tx.id;
       const tdDate = h("td", "date num", movementDate(tx.date));
       tdDate.title = tx.date;
+      if (tx.effective_date && tx.effective_date !== tx.date) {
+        tdDate.title = tx.date + " · efectiva " + tx.effective_date;
+        tdDate.appendChild(document.createElement("br"));
+        tdDate.appendChild(h("span", "tag kind-income", "eff " + movementDate(tx.effective_date)));
+      }
       const tdCat = h("td", null, tx.category);
       const tdNote = h("td", null, tx.note || "");
       const signed = tx.kind === "income" ? tx.amount_cents : -tx.amount_cents;
@@ -1152,7 +1192,7 @@
         const clearBtn = h("button", "ghost", "Quitar filtros"); clearBtn.type = "button";
         clearBtn.addEventListener("click", () => {
           monthFilterEl.value = ""; movMonth = "";
-          searchEl.value = ""; movSearch = "";
+          searchEl.value = ""; movSearch = ""; showNcEl.checked = false;
           renderMovements();
         });
         td.appendChild(document.createTextNode(" "));
@@ -1163,11 +1203,12 @@
     const noteEl = document.getElementById("movements-note");
     const parts = [];
     if (movMonth) {
-      const inMonth = movTxs.filter((tx) => tx.date.slice(0, 7) === movMonth);
+      const inMonth = movTxs.filter((tx) => txImputedDate(tx).slice(0, 7) === movMonth && !isNonCountableCategory(tx.category));
       const inc = inMonth.filter((tx) => tx.kind === "income").reduce((s, tx) => s + tx.amount_cents, 0);
       const exp = inMonth.filter((tx) => tx.kind !== "income").reduce((s, tx) => s + tx.amount_cents, 0);
-      parts.push("Mes " + movMonth + " (solo los " + movTxs.length + " más recientes cargados): ingresos " + formatCents(inc) + " · gastos " + formatCents(exp));
+      parts.push("Mes " + movMonth + " (solo los " + movTxs.length + " más recientes cargados, sin no contables" + (dateEffEl.checked ? ", por fecha efectiva" : "") + "): ingresos " + formatCents(inc) + " · gastos " + formatCents(exp));
     }
+    if (hiddenNc) parts.push(hiddenNc + " movimiento(s) «No contable» oculto(s) entre los cargados");
     if (movTxs.length >= movLimit) parts.push("Mostrando los " + movLimit + " más recientes");
     if (visible.length !== movTxs.length) parts.push(visible.length + " de " + movTxs.length + " cargados coinciden con el filtro");
     noteEl.textContent = parts.join(" · ");
@@ -1182,7 +1223,7 @@
     document.getElementById("panel-movimientos").removeAttribute("aria-busy");
     const signature =
       summary.income_cents + "/" + summary.expense_cents + "/" + summary.count +
-      ":" + txs.map((tx) => tx.id).join(",") + ":" + movLimit;
+      ":" + txs.map((tx) => tx.id).join(",") + ":" + movLimit + ":" + (dateEffEl.checked ? "eff" : "real");
     if (signature === lastSignature) return;
     // Poll gate (same pattern as Presupuesto): never repaint over an
     // in-progress row edit. Signature is left stale, so the next poll
@@ -1208,9 +1249,9 @@
     // preserving the choice; fall back to loaded rows if unavailable.
     let months;
     try {
-      months = await invoke("list_transaction_months");
+      months = await invoke("list_transaction_months", { effective: dateEffEl.checked });
     } catch {
-      months = [...new Set(txs.map((tx) => tx.date.slice(0, 7)))].sort().reverse();
+      months = [...new Set(txs.map((tx) => txImputedDate(tx).slice(0, 7)))].sort().reverse();
     }
     const prev = monthFilterEl.value;
     monthFilterEl.replaceChildren();
@@ -1228,6 +1269,24 @@
     renderMovements();
   }
 
+  showNcEl.addEventListener("change", () => renderMovements());
+  dateEffEl.addEventListener("change", async () => {
+    const eff = dateEffEl.checked;
+    try {
+      uiSettings = await invoke("save_ui_settings", { settings: { ...uiSettings, date_mode: eff ? "effective" : "real" } });
+    } catch (e) {
+      showError("No se pudo guardar el modo de fecha: " + plainError(e));
+    }
+    document.getElementById("date-mode-tag").hidden = !eff;
+    lastSignature = null;
+    await refresh(true).catch(() => {});
+    await refreshBudget().catch(() => {});
+  });
+  document.getElementById("nc-goto").addEventListener("click", () => {
+    showNcEl.checked = true;
+    showTab("movimientos");
+    renderMovements();
+  });
   monthFilterEl.addEventListener("change", () => {
     movMonth = monthFilterEl.value;
     if (movMonth && movLimit < 1000) {
@@ -1238,7 +1297,7 @@
   });
   document.getElementById("clear-filters").addEventListener("click", () => {
     monthFilterEl.value = ""; movMonth = "";
-    searchEl.value = ""; movSearch = "";
+    searchEl.value = ""; movSearch = ""; showNcEl.checked = false;
     renderMovements();
   });
   let searchTimer = null;
@@ -1267,6 +1326,7 @@
   const addErrorEl = document.getElementById("add-error");
   const addFieldEls = {
     date: dateEl,
+    effective_date: effDateEl,
     kind: document.getElementById("kind"),
     amount: document.getElementById("amount"),
     category: document.getElementById("category"),
@@ -1285,6 +1345,7 @@
     const amountText = document.getElementById("amount").value;
     const categoryText = document.getElementById("category").value;
     const dateText = dateEl.value;
+    const effText = effDateEl.value;
     addErrorEl.hidden = true;
     try {
       const result = await invoke("add_transaction", {
@@ -1294,12 +1355,14 @@
           amount: amountText,
           category: categoryText,
           note: document.getElementById("note").value,
+          effective_date: effText ? effText : null,
         },
       });
       if (result.outcome === "Inserted") {
         document.getElementById("amount").value = "";
         document.getElementById("category").value = "";
         document.getElementById("note").value = "";
+        effDateEl.value = "";
       }
       await refresh().catch(() => {});
       if (result.outcome === "Inserted") {
@@ -1318,7 +1381,7 @@
       addErrorEl.textContent = "No se pudo guardar: " + shown;
       addErrorEl.title = shown.startsWith("No se pudo completar") ? String(e) : "";
       addErrorEl.hidden = false;
-      const bad = /amount/i.test(msg) ? addFieldEls.amount : /date/i.test(msg) ? addFieldEls.date
+      const bad = /effective/i.test(msg) ? addFieldEls.effective_date : /amount/i.test(msg) ? addFieldEls.amount : /date/i.test(msg) ? addFieldEls.date
         : /category/i.test(msg) ? addFieldEls.category : /kind/i.test(msg) ? addFieldEls.kind : addFieldEls.amount;
       bad.setAttribute("aria-invalid", "true");
       bad.focus();
@@ -1538,7 +1601,9 @@
       for (const mov of movs) {
         const mr = h("div", "mov");
         mr.append(
-          h("span", null, movementDate(mov.date) + (mov.note ? " · " + mov.note : "")),
+          h("span", null, movementDate(mov.date)
+            + (mov.effective_date && mov.effective_date !== mov.date ? " · eff " + movementDate(mov.effective_date) : "")
+            + (mov.note ? " · " + mov.note : "")),
           h("span", "amt num", signed ? signedCents(mov.amount_cents) : formatCents(mov.amount_cents)));
         det.appendChild(mr);
       }
@@ -1701,7 +1766,7 @@
     try {
       const txs = await invoke("list_transactions", { limit: 1000 });
       const norm = (s) => String(s).trim().toLowerCase();
-      return txs.filter((tx) => tx.date.slice(0, 7) === budgetMonth && tx.kind === kind
+      return txs.filter((tx) => txImputedDate(tx).slice(0, 7) === budgetMonth && tx.kind === kind
         && norm(tx.category) === norm(category));
     } catch { return null; }
   }
@@ -1768,6 +1833,7 @@
     setDatalist("eq-concept-list", [...new Set(knownConcepts.map((c) => c.name))]);
     // ONE month label: the monthnav; the headline keeps its static title.
     document.getElementById("month-label").textContent = monthLabel();
+    document.getElementById("date-mode-tag").hidden = !dateEffEl.checked;
     if (lastAnnouncedMonth !== monthLabel()) {
       lastAnnouncedMonth = monthLabel();
       document.getElementById("month-announcer").textContent = monthLabel();
@@ -1954,6 +2020,68 @@
       addBtn.addEventListener("click", () => addConceptRow(bucket.section, list));
       card.appendChild(addBtn);
       bucketsEl.appendChild(card);
+    }
+
+    // Non-countable (pass-through) money: never in the totals above; it
+    // only warns here when this month's ins and outs do not balance.
+    const nc = view.non_countable || { income_cents: 0, expense_cents: 0, difference_cents: 0, movements: [] };
+    const ncMovs = nc.movements || [];
+    const ncBarEl = document.getElementById("nc-bar");
+    const ncUnbalanced = ncMovs.length > 0 && nc.difference_cents !== 0;
+    ncBarEl.hidden = !ncUnbalanced;
+    if (ncUnbalanced) {
+      document.getElementById("nc-message").textContent =
+        "⚠ No contable descuadrado en " + monthLabel() + ": entró " + formatCents(nc.income_cents)
+        + " y salió " + formatCents(nc.expense_cents)
+        + " · diferencia de " + signedCents(nc.difference_cents) + " por cuadrar";
+    }
+    const ncSectionEl = document.getElementById("non-countable-section");
+    const ncEl = document.getElementById("non-countable");
+    ncEl.replaceChildren();
+    ncSectionEl.hidden = ncMovs.length === 0;
+    if (ncMovs.length) {
+      const ncRow = h("div", "concept-row");
+      const ncOpen = openConcepts.has("non-countable");
+      if (ncOpen) ncRow.classList.add("open");
+      const ncCrow = h("div", "crow");
+      const ncDetailId = "detail-non-countable";
+      const ncChev = h("button", "chev");
+      ncChev.type = "button";
+      ncChev.setAttribute("aria-expanded", String(ncOpen));
+      ncChev.setAttribute("aria-label", "Ver movimientos no contables (" + ncMovs.length + ")");
+      ncChev.setAttribute("aria-controls", ncDetailId);
+      ncChev.appendChild(inlineSvg("", "M6 3l5 5-5 5"));
+      ncChev.addEventListener("click", () => {
+        const open = ncRow.classList.toggle("open");
+        ncChev.setAttribute("aria-expanded", String(open));
+        if (open) openConcepts.add("non-countable"); else openConcepts.delete("non-countable");
+      });
+      ncCrow.appendChild(ncChev);
+      const ncName = h("span", "concept-name");
+      ncName.appendChild(document.createTextNode("No contable "));
+      if (nc.difference_cents !== 0) {
+        ncName.appendChild(h("span", "tag nc-tag", "descuadrado " + signedCents(nc.difference_cents)));
+      }
+      ncCrow.appendChild(ncName);
+      const ncRight = h("span", "right num");
+      ncRight.textContent = "Entró " + formatCents(nc.income_cents) + " · Salió " + formatCents(nc.expense_cents);
+      ncCrow.appendChild(ncRight);
+      ncRow.appendChild(ncCrow);
+      const ncDetail = h("div", "detail");
+      ncDetail.id = ncDetailId;
+      for (const mov of ncMovs) {
+        const mr = h("div", "mov");
+        const amt = mov.kind === "income" ? mov.amount_cents : -mov.amount_cents;
+        mr.append(
+          h("span", null, movementDate(mov.date)
+            + (mov.effective_date && mov.effective_date !== mov.date ? " · eff " + movementDate(mov.effective_date) : "")
+            + (mov.note ? " · " + mov.note : "")),
+          h("span", "amt num " + (mov.kind === "income" ? "pos" : "neg"), signedCents(amt)));
+        ncDetail.appendChild(mr);
+      }
+      ncDetail.appendChild(h("p", "note", "Dinero que entra y sale sin ser tuyo: no suma a ningún bloque ni a «Sin asignar»."));
+      ncRow.appendChild(ncDetail);
+      ncEl.appendChild(ncRow);
     }
 
     const unassignedEl = document.getElementById("unassigned");
@@ -3585,7 +3713,7 @@
   });
 
   // ---------- Preferencias (backend ui-settings.json) ----------
-  let uiSettings = { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto", headline_mode: "real" };
+  let uiSettings = { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto", headline_mode: "real", date_mode: "real" };
   const PREF_TABS = ["presupuesto", "inversiones", "equivalencias", "movimientos", "ajustes"];
   function headlineMode() {
     return uiSettings.headline_mode === "plan" ? "plan" : "real";
@@ -3614,6 +3742,7 @@
     root.dataset.density = uiSettings.density;
     root.dataset.fontscale = String(uiSettings.font_scale);
     paintModeToggle();
+    dateEffEl.checked = uiSettings.date_mode === "effective";
   }
   function paintPrefForm() {
     document.getElementById("pref-theme").value = uiSettings.theme;
