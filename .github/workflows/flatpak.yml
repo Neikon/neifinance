@@ -148,6 +148,50 @@ jobs:
           apt-get update && apt-get install -y python3
           flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 
+      # En algunos runners el overlayfs no puede renombrar directorios de la
+      # capa de la imagen (EXDEV al actualizar el SDK de la imagen:
+      # flatpak/flatpak-github-actions#267). Si la sonda rename(2) falla con
+      # EXDEV se copia la instalación a la capa escribible; si renombra
+      # bien, no se toca nada.
+      - name: Copy Flatpak installations into writable layer if needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          rename_dir() {
+            python3 - "$1" "$2" <<'PY'
+          import errno, os, sys
+          try:
+              os.rename(sys.argv[1], sys.argv[2])
+          except OSError as e:
+              print(f"rename {sys.argv[1]}: {e}", file=sys.stderr)
+              sys.exit(18 if e.errno == errno.EXDEV else 1)
+          PY
+          }
+          for dir in /var/lib/flatpak "${HOME:-/root}/.local/share/flatpak"; do
+            [ -d "$dir/runtime" ] || continue
+            probe="$dir/runtime"
+            status=0
+            rename_dir "$probe" "$probe.rename-probe" 2>/dev/null || status=$?
+            case $status in
+              0)
+                rename_dir "$probe.rename-probe" "$probe"
+                echo "$dir: renombra en sitio, nada que copiar"
+                ;;
+              18)
+                echo "$dir: EXDEV al renombrar; copiando a la capa escribible"
+                cp -a "$dir" "$dir.copy-up"
+                rm -rf "$dir"
+                mv "$dir.copy-up" "$dir"
+                rename_dir "$probe" "$probe.rename-probe"
+                rename_dir "$probe.rename-probe" "$probe"
+                ;;
+              *)
+                echo "::error::$dir: la sonda de rename falló con código $status"
+                exit 1
+                ;;
+            esac
+          done
+
       - name: Assemble Flatpak repo (flatpak-builder)
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:

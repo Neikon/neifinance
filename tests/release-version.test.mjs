@@ -78,3 +78,20 @@ test("release workflow stamps the app version into both binary builds", () => {
   assert.ok(stampAt < buildAt, "stamp must run before compiling the binaries");
   assert.equal(yml.split("Stamp app version").length - 1, 2);
 });
+
+test("flatpak job makes image installs updatable before assembling (EXDEV workaround)", () => {
+  // flatpak/flatpak-github-actions#267: on some runner hosts overlayfs
+  // cannot rename image-layer directories, so updating the baked-in SDK
+  // fails with "Invalid cross-device link". The copy-up step must run
+  // before the builder action.
+  const yml = readFileSync(
+    new URL("../.github/workflows/flatpak.yml", import.meta.url),
+    "utf8",
+  );
+  const job = yml.slice(yml.indexOf("build-flatpak:"), yml.indexOf("build-windows:"));
+  const copyAt = job.indexOf("Copy Flatpak installations into writable layer if needed");
+  const assembleAt = job.indexOf("Assemble Flatpak repo (flatpak-builder)");
+  assert.ok(copyAt > -1, "build-flatpak has no copy-up step");
+  assert.ok(copyAt < assembleAt, "copy-up step must run before assembling");
+  assert.match(job, /\.copy-up/);
+});
