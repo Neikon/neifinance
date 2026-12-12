@@ -563,14 +563,14 @@
       <h2>Equivalencias</h2>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">Cada fila dice: si la categoría de un movimiento contiene este texto del extracto (sin distinguir mayúsculas), al asignarlo va a este concepto del presupuesto. La sección Sueldo es especial: va a la categoría reservada «Sueldo» del salario, sin crear ningún concepto. Las equivalencias se aplican cuando asignas lo sin asignar; borrar una afecta a las asignaciones futuras, no a las ya hechas.</p>
+        <p class="note">Cada fila dice: si la categoría de un movimiento contiene este texto del extracto (sin distinguir mayúsculas), al asignarlo recibe esta categoría (el nombre del concepto del presupuesto en la sección elegida). La sección Sueldo es especial: va a la categoría reservada «Sueldo» del salario, sin crear ningún concepto. Las equivalencias se aplican cuando asignas lo sin asignar; borrar una afecta a las asignaciones futuras, no a las ya hechas.</p>
       </details>
       <p class="note" id="eq-stale" hidden></p>
       <div id="equivalences-list" class="rows"><p class="note">Cargando…</p></div>
       <form id="equivalence-form">
         <p class="note">Coincide si el texto del extracto contiene esto (sin distinguir mayúsculas)</p>
         <label>Texto del extracto <input id="equivalence-pattern" type="text" required list="eq-pattern-list" placeholder="Ej.: SEGCAIXA" aria-describedby="equivalence-error equivalence-preview"></label>
-        <label>Concepto del presupuesto <input id="equivalence-concept" type="text" required list="eq-concept-list" aria-describedby="equivalence-error"></label>
+        <label>Categoría <input id="equivalence-concept" type="text" required list="eq-concept-list" aria-describedby="equivalence-error"></label>
         <span class="field-error" id="equivalence-dup-warning" hidden></span>
         <span class="field-error" id="equivalence-error" hidden></span>
         <span class="note" id="equivalence-preview"></span>
