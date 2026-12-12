@@ -167,7 +167,7 @@
   .concept-row { display:block; border-top: 1px solid var(--line); padding-top: 8px; }
   .crow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "chev name right"; align-items: center; column-gap: 8px; font-size: .95rem; }
   .crow > .chev, .crow > .chev-spacer { grid-area: chev; }
-  .crow > .concept-name { grid-area: name; }
+  .crow > .concept-name { grid-area: name; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crow > .right { grid-area: right; margin-left: auto; display: flex; align-items: center; gap: 12px; }
   @media (max-width: 1100px) {
     .crow { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "chev name" ". right"; row-gap: 2px; }
@@ -188,6 +188,8 @@
   .ratio .real.mut { color: var(--muted); font-weight: 650; }
   .ratio::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; white-space: normal; width: max-content; max-width: min(260px, 90vw); text-align: left; z-index: 6; opacity: 0; pointer-events: none; transition: opacity 100ms; }
   .ratio:hover::after, .ratio:focus-within::after { opacity: 1; }
+  /* Revealing/editing the plan input must not pop the tooltip over the row above. */
+  .ratio:has(> .planwrap:hover)::after, .ratio:has(> .planwrap.editing)::after { opacity: 0; }
   .has-tip { position: relative; }
   .has-tip::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(260px, 90vw); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; font-weight: 400; text-align: left; white-space: normal; opacity: 0; pointer-events: none; transition: opacity 100ms; z-index: 6; }
   .has-tip:hover::after, .has-tip:focus-visible::after { opacity: 1; }
@@ -208,6 +210,12 @@
   .planwrap.editing .plan,
   .planwrap:focus-within .plan { display: none; }
   .planwrap:hover .plan-edit, .planwrap.editing .plan-edit, .planwrap:focus-within .plan-edit { display: inline-flex; }
+  /* While the input is revealed, the trailing labels would push the row
+     past its column; they come back when editing ends. */
+  .crow:has(.planwrap:hover) .ratio .diff, .crow:has(.planwrap.editing) .ratio .diff,
+  .crow:has(.planwrap:focus-within) .ratio .diff,
+  .crow:has(.planwrap:hover) .cmovs, .crow:has(.planwrap.editing) .cmovs,
+  .crow:has(.planwrap:focus-within) .cmovs { display: none; }
   .cmovs { color: var(--muted); font-size: .82rem; white-space: nowrap; }
   .detail { display: none; margin: 6px 0 2px 28px; border-left: 2px solid var(--line); padding-left: 12px; max-width: 620px; }
   .concept-row.open .detail { display: block; }
@@ -1646,7 +1654,9 @@
     } else {
       crow.appendChild(h("span", "chev-spacer"));
     }
-    crow.appendChild(h("span", "concept-name", item.name));
+    const nameEl = h("span", "concept-name", item.name);
+    nameEl.title = item.name; // name may truncate while the plan input is revealed
+    crow.appendChild(nameEl);
     const right = h("span", "right");
     // The planned figure inside the ratio is the editable one: a real pencil
     // button sits right after it; hover or activating it swaps in the input.
