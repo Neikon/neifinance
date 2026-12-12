@@ -974,6 +974,30 @@ pub fn validate_budget_section(section: &str) -> Result<(), String> {
     }
 }
 
+/// Equivalence-only sections: the 4 budget sections plus the "salary"
+/// pseudo-section. Salary is not a budget item: it targets the reserved
+/// "sueldo" income category that feeds `salary_real_cents`.
+pub fn validate_equivalence_section(section: &str) -> Result<(), String> {
+    match section {
+        "income_extra" | "needs" | "wants" | "savings" | "salary" => Ok(()),
+        _ => Err(format!("invalid section: {section}")),
+    }
+}
+
+/// Concept rules for an equivalence: "salary" must target "Sueldo";
+/// other sections keep the usual rule (never the reserved salary name).
+pub fn validate_equivalence_concept(section: &str, concept: &str) -> Result<(), String> {
+    if section == "salary" {
+        validate_non_empty(concept, "concept name must not be empty")?;
+        if normalize(concept) != "sueldo" {
+            return Err("equivalence concept for section 'salary' must be 'Sueldo'".into());
+        }
+        Ok(())
+    } else {
+        validate_concept_name(concept)
+    }
+}
+
 fn section_kind(section: &str) -> Option<&'static str> {
     match section {
         "income_extra" => Some("income"),
@@ -1304,16 +1328,16 @@ pub fn upsert_equivalence(
     concept_name: &str,
     section: &str,
 ) -> Result<(), String> {
-    validate_budget_section(section)?;
+    validate_equivalence_section(section)?;
     if pattern.trim().is_empty() {
         return Err("equivalence pattern must not be empty".into());
     }
-    validate_concept_name(concept_name)?;
+    validate_equivalence_concept(section, concept_name)?;
     save_equivalence(conn, pattern, concept_name, section)
 }
 
 pub fn delete_equivalence(conn: &Connection, pattern: &str, section: &str) -> Result<(), String> {
-    validate_budget_section(section)?;
+    validate_equivalence_section(section)?;
     if pattern.trim().is_empty() {
         return Err("equivalence pattern must not be empty".into());
     }
@@ -3420,6 +3444,23 @@ mod tests {
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].section, "wants");
         delete_equivalence(&c, "segcaixa", "needs").unwrap();
+        assert_eq!(list_equivalences(&c).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn salary_equivalence_requires_sueldo_concept_and_is_not_a_budget_section() {
+        let c = open_db_in_memory();
+        upsert_equivalence(&c, "nomina", "Sueldo", "salary").unwrap();
+        upsert_equivalence(&c, " salario ", "sueldo", "salary").unwrap();
+        let list = list_equivalences(&c).unwrap();
+        assert_eq!(list.len(), 2);
+        assert!(list.iter().all(|e| e.section == "salary"));
+        // Salary equivalences must target the reserved category exactly.
+        assert!(upsert_equivalence(&c, "x", "Nomina", "salary").is_err());
+        assert!(upsert_equivalence(&c, "x", "Sueldo", "needs").is_err());
+        // "salary" stays out of the budget sections themselves.
+        assert!(validate_budget_section("salary").is_err());
+        delete_equivalence(&c, "nomina", "salary").unwrap();
         assert_eq!(list_equivalences(&c).unwrap().len(), 1);
     }
 

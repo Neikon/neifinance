@@ -12,7 +12,8 @@ use neifinance_core::{
     set_salary as core_set_salary, summary as core_summary,
     update_portfolio_item as core_update_portfolio_item, upsert_budget_item as core_upsert_item,
     upsert_equivalence as core_upsert_eq, validate_budget_amount, validate_budget_month,
-    validate_budget_section, validate_concept_name, validate_new_tx, validate_non_empty,
+    validate_budget_section, validate_concept_name, validate_equivalence_concept,
+    validate_equivalence_section, validate_new_tx, validate_non_empty,
     validate_portfolio_item, AddOutcome, DeletedTx, NewTx, Tx,
 };
 use rmcp::{
@@ -371,12 +372,12 @@ impl NeiFinance {
         })())
     }
 
-    #[tool(description = "Save a category->concept equivalence. Returns {\"ok\":true}.")]
+    #[tool(description = "Save a category->concept equivalence. Section is one of needs|wants|savings|income_extra|salary; section 'salary' requires concept_name 'Sueldo' (the reserved salary category). Returns {\"ok\":true}.")]
     fn upsert_equivalence(&self, Parameters(p): Parameters<UpsertEquivalenceParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
-            validate_budget_section(&p.section)?;
+            validate_equivalence_section(&p.section)?;
             validate_non_empty(&p.pattern, "equivalence pattern must not be empty")?;
-            validate_concept_name(&p.concept_name)?;
+            validate_equivalence_concept(&p.section, &p.concept_name)?;
             let conn = open_db(&db_path())?;
             core_upsert_eq(&conn, &p.pattern, &p.concept_name, &p.section)?;
             Ok(OK.to_string())
@@ -386,7 +387,7 @@ impl NeiFinance {
     #[tool(description = "Delete equivalences for a pattern+section. Returns {\"ok\":true}.")]
     fn delete_equivalence(&self, Parameters(p): Parameters<DeleteEquivalenceParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
-            validate_budget_section(&p.section)?;
+            validate_equivalence_section(&p.section)?;
             validate_non_empty(&p.pattern, "equivalence pattern must not be empty")?;
             let conn = open_db(&db_path())?;
             core_delete_eq(&conn, &p.pattern, &p.section)?;
