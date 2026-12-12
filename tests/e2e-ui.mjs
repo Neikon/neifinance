@@ -276,6 +276,13 @@ try {
   });
   check("Enter en el botón del planificado enfoca el input",
     await page.locator(".concept-row", { hasText: "Ocio" }).locator(".plan-edit").isVisible());
+  // While editing, the ratio tooltip must not cover the row above: focusing
+  // the input inside the ratio also matches .ratio:focus-within.
+  check("al editar, el tooltip del ratio no tapa la fila anterior",
+    await page.evaluate(() => {
+      const row = [...document.querySelectorAll(".concept-row")].find((r) => r.textContent.includes("Ocio"));
+      return getComputedStyle(row.querySelector(".ratio"), "::after").opacity === "0";
+    }));
   // Salary row follows the same pattern: the planned salary figure is the edit button.
   check("sueldo: la cifra planificada es el botón de edición",
     await page.locator("#salary-ratio .planwrap .plan-btn").isVisible());
@@ -287,6 +294,31 @@ try {
     getComputedStyle(document.getElementById("salary-edit")).display !== "none");
   check("hover en el sueldo revela su input",
     await page.locator("#salary-input").isVisible());
+  // Wide viewport: the crow is one line, so revealing the input (hover)
+  // widens the right block a lot; the concept name must yield (truncate)
+  // instead of painting over the figures.
+  await page.mouse.move(0, 0);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const excesoWrap = page.locator(".concept-row", { hasText: "Exceso" }).locator(".planwrap");
+  await excesoWrap.scrollIntoViewIfNeeded();
+  const excesoBox = await excesoWrap.boundingBox();
+  await page.mouse.move(excesoBox.x + excesoBox.width / 2, excesoBox.y + excesoBox.height / 2, { steps: 3 });
+  await page.waitForFunction(() => {
+    const row = [...document.querySelectorAll(".concept-row")].find((r) => r.textContent.includes("Exceso"));
+    return row && row.querySelector(".planwrap").matches(":hover") &&
+      getComputedStyle(row.querySelector(".plan-edit")).display !== "none";
+  });
+  check("al revelar el input, el nombre del concepto no se solapa con las cifras",
+    await page.evaluate(() => {
+      const row = [...document.querySelectorAll(".concept-row")].find((r) => r.textContent.includes("Exceso"));
+      const name = row.querySelector(".crow > .concept-name").getBoundingClientRect();
+      const right = row.querySelector(".crow > .right").getBoundingClientRect();
+      const del = row.querySelector(".del").getBoundingClientRect();
+      const rowBox = row.getBoundingClientRect();
+      return name.right <= right.left + 0.5 && del.right <= rowBox.right + 0.5;
+    }));
+  await page.mouse.move(0, 0);
+  await page.setViewportSize({ width: 900, height: 900 });
   check("sección de ingresos con ratio total estilo bucket",
     ((await page.locator("#income-ratio").textContent()).replace(/\s+/g, " ")).includes("0,00 € / 0,00 €"));
   check("controles del mes en la hoja del titular",

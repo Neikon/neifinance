@@ -55,7 +55,11 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   *sidecar* (`externalBin`, ver `src-tauri/tauri.windows.conf.json`) y
   genera un instalador NSIS `.exe` (usuario actual, sin administrador);
   el job `publish-release` crea o actualiza la release de GitHub con el
-  `.flatpak` y el instalador renombrado con el tag. Pages se sigue
+  `.flatpak` y el instalador renombrado con el tag. Las notas de la
+  release son solo el changelog automático (`scripts/release-notes.sh`:
+  asuntos de commits sin merge desde el tag anterior, sin reindexados del
+  grafo ni fixes `Release:`); nada de instrucciones de instalación, que
+  viven en el README. Pages se sigue
   publicando igual. La primera ejecución real en `main` ya ocurrió (los
   merges por PR publicaron releases; el runner de Windows quedó validado).
 - **Backup exportar/importar implementado en la rama `backup-export-import`

@@ -251,6 +251,11 @@ jobs:
     env:
       RELEASE_TAG: ${{ needs.version.outputs.tag }}
     steps:
+      - name: Checkout repository (full history for the changelog)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
       - name: Download Flatpak bundle artifact
         uses: actions/download-artifact@v7
         with:
@@ -278,16 +283,15 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          REPOSITORY_SLUG: ${{ github.repository }}
         run: |
           set -euo pipefail
           windows_asset="release-assets/neifinance_${RELEASE_TAG#v}_x64-setup.exe"
-          cat > release-notes.md <<EOF
-          NeiFinance ${RELEASE_TAG} para Windows y Linux.
-
-          - Windows: ejecuta el instalador. El servidor MCP queda en %LOCALAPPDATA%\\neifinance\\neifinance-mcp.exe; apunta tu agente ahi. El instalador no esta firmado, asi que Windows puede mostrar el aviso de SmartScreen.
-          - Linux (Flatpak): descarga el bundle de esta release o usa el remoto de la pagina del proyecto.
-          EOF
+          # El cuerpo de la release es solo el changelog desde la versión
+          # anterior; cómo instalar ya lo explica el README.
+          bash scripts/release-notes.sh > release-notes.md
           if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release edit "${RELEASE_TAG}" --notes-file release-notes.md --repo "${GITHUB_REPOSITORY}"
             gh release upload "${RELEASE_TAG}" "release-assets/${BUNDLE_NAME}" "${windows_asset}" --clobber --repo "${GITHUB_REPOSITORY}"
           else
             gh release create "${RELEASE_TAG}" "release-assets/${BUNDLE_NAME}" "${windows_asset}" \
