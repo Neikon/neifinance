@@ -169,7 +169,10 @@ function mockBridge() {
             { section: "wants", name: "Ocio", planned_cents: 15000, real_cents: 6590, movements: [
               { date: "2026-12-06", category: "Ocio", note: "Cine", amount_cents: 2400 },
               { date: "2026-12-14", category: "Ocio", note: "Terraza", amount_cents: 4190 } ] }],
-          buckets: [bucket("needs"), bucket("wants"), bucket("savings")], unassigned: [],
+          buckets: [bucket("needs"), bucket("wants"), bucket("savings")],
+          unassigned: [{ category: "Comercio raro", kind: "expense", total_cents: 1234, count: 2, movements: [
+            { date: "2026-12-05", category: "Comercio raro", note: "Compra A", amount_cents: 1000, effective_date: null },
+            { date: "2026-12-09", category: "Comercio raro", note: "Compra B", amount_cents: 234, effective_date: null } ] }],
           non_countable: {
             income_cents: 10000, expense_cents: 9700, difference_cents: 300,
             movements: [
@@ -343,6 +346,17 @@ try {
   await ncDetail.waitFor({ state: "visible" });
   check("detalle no contable lista los movimientos firmados",
     (await ncDetail.innerText()).includes("móvil") && (await ncDetail.innerText()).includes("100,00"));
+  // Sin asignar: mismo desplegable que las demás categorías, con las filas
+  // exactas del grupo (fecha, nota e importe) tras su cabecera.
+  const unRow = page.locator(".unassigned-row", { hasText: "Comercio raro" });
+  const unDetail = unRow.locator(".detail");
+  check("sin asignar: detalle cerrado al inicio", !(await unDetail.isVisible()));
+  await unRow.getByRole("button", { name: "Ver movimientos de Comercio raro (2)" }).click();
+  await unDetail.waitFor({ state: "visible" });
+  const unText = await unDetail.innerText();
+  check("sin asignar: el desplegable lista sus movimientos exactos",
+    unText.includes("Compra A") && unText.includes("10,00 €")
+    && unText.includes("Compra B") && unText.includes("2,34 €"));
   await page.click('[data-tab="movimientos"]');
   await page.waitForFunction(() =>
     document.querySelector("#list")?.textContent.includes("Supermercado"));

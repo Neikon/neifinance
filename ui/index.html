@@ -175,7 +175,7 @@
   }
   .chev { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; flex: none; cursor: pointer; min-width: 36px; min-height: 36px; align-items: center; justify-content: center; }
   .chev svg { transition: transform 120ms; }
-  .concept-row.open .chev svg { transform: rotate(90deg); }
+  .concept-row.open .chev svg, .unassigned-row.open .chev svg { transform: rotate(90deg); }
   .chev-spacer { width: 36px; flex: none; }
   .ratio { position: relative; display: inline-block; padding: 6px 0; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; border-radius: 8px; }
   .ratio .sep { color: var(--muted); }
@@ -218,7 +218,7 @@
   .crow:has(.planwrap:focus-within) .cmovs { display: none; }
   .cmovs { color: var(--muted); font-size: .82rem; white-space: nowrap; }
   .detail { display: none; margin: 6px 0 2px 28px; border-left: 2px solid var(--line); padding-left: 12px; max-width: 620px; }
-  .concept-row.open .detail { display: block; }
+  .concept-row.open .detail, .unassigned-row.open .detail { display: block; }
   .ghead { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; font-weight: 650; margin-top: 7px; font-variant-numeric: tabular-nums; }
   .ghead:first-child { margin-top: 0; }
   .ghead span:first-child { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -325,6 +325,7 @@
   .unassigned-row:hover, .unassigned-row:focus-within { background: var(--nav-selected); }
   .unassigned-row + .unassigned-row { border-top: 1px solid var(--line); }
   .unassigned-row > .rowline { border-top: 0; padding-top: 2px; }
+  .unassigned-row .row-main { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
   .unassigned-row .assign-row { justify-content: flex-end; margin-top: 6px; }
   #unassigned .num { font-weight: 650; }
   .assign-row label { display: inline-flex; gap: 4px; align-items: center; margin-top: 0; font-size: .9rem; font-weight: 600; }
@@ -2117,9 +2118,39 @@
       label.appendChild(document.createTextNode(" " + group.category + " "));
       label.appendChild(h("span", "tag " + (group.kind === "income" ? "kind-income" : "kind-expense"), group.kind === "income" ? "Ingreso" : "Gasto"));
       label.appendChild(document.createTextNode(" · " + group.count + " movimientos"));
-      head.appendChild(label);
+      const rowMain = h("span", "row-main");
+      const groupMovements = group.movements || [];
+      const groupKey = "unassigned|" + group.kind + "|" + group.category;
+      const groupOpen = openConcepts.has(groupKey);
+      if (groupOpen) block.classList.add("open");
+      let groupDetail = null;
+      if (groupMovements.length) {
+        const chev = h("button", "chev");
+        chev.type = "button";
+        chev.setAttribute("aria-expanded", String(groupOpen));
+        chev.setAttribute("aria-label", "Ver movimientos de " + group.category + " (" + groupMovements.length + ")");
+        const detailId = "detail-unassigned-" + (++planErrSeq);
+        chev.setAttribute("aria-controls", detailId);
+        chev.appendChild(inlineSvg("", "M6 3l5 5-5 5"));
+        chev.addEventListener("click", () => {
+          const open = block.classList.toggle("open");
+          chev.setAttribute("aria-expanded", String(open));
+          if (open) openConcepts.add(groupKey); else openConcepts.delete(groupKey);
+        });
+        rowMain.appendChild(chev);
+        // Same unfold as a concept row: reuse detailEl with a stand-in item
+        // (income signs its rows, expense shows unsigned magnitudes).
+        groupDetail = detailEl(
+          { section: group.kind === "income" ? "income_extra" : "needs", name: group.category },
+          groupMovements);
+        groupDetail.id = detailId;
+      }
+      rowMain.appendChild(label);
+      head.appendChild(rowMain);
       head.appendChild(h("span", "num", formatCents(group.total_cents)));
       block.appendChild(head);
+      if (groupDetail) block.appendChild(groupDetail);
+
 
       const coherent = group.kind === "income"
         ? ["income_extra"]
