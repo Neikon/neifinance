@@ -614,6 +614,9 @@ pub struct UnassignedGroup {
     pub kind: String,
     pub total_cents: i64,
     pub count: i64,
+    /// The group's own movements (same shape as an item's), so the UI can
+    /// unfold the exact rows behind `total_cents` like any other category.
+    pub movements: Vec<BudgetMovementView>,
 }
 
 /// One pass-through movement of the month (reserved category), with its
@@ -884,8 +887,22 @@ pub fn budget_view_dated(
                 Some(g) => {
                     g.total_cents = g.total_cents.saturating_add(amount_cents);
                     g.count += 1;
+                    g.movements.push(BudgetMovementView {
+                        date,
+                        category,
+                        note,
+                        amount_cents,
+                        effective_date,
+                    });
                 }
                 None => unassigned.push(UnassignedGroup {
+                    movements: vec![BudgetMovementView {
+                        date,
+                        category: category.clone(),
+                        note,
+                        amount_cents,
+                        effective_date,
+                    }],
                     category,
                     kind,
                     total_cents: amount_cents,
@@ -3054,6 +3071,10 @@ mod tests {
         assert_eq!(v.unassigned[0].kind, "expense");
         assert_eq!(v.unassigned[0].total_cents, 1000);
         assert_eq!(v.unassigned[0].count, 1);
+        assert_eq!(v.unassigned[0].movements.len(), 1);
+        assert_eq!(v.unassigned[0].movements[0].date, "2026-12-03");
+        assert_eq!(v.unassigned[0].movements[0].category, "Comida");
+        assert_eq!(v.unassigned[0].movements[0].amount_cents, 1000);
     }
 
     #[test]
