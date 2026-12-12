@@ -563,7 +563,7 @@
       <h2>Equivalencias</h2>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">Cada fila dice: si la categoría de un movimiento contiene este texto del extracto (sin distinguir mayúsculas), al asignarlo va a este concepto del presupuesto. Las equivalencias se aplican cuando asignas lo sin asignar; borrar una afecta a las asignaciones futuras, no a las ya hechas.</p>
+        <p class="note">Cada fila dice: si la categoría de un movimiento contiene este texto del extracto (sin distinguir mayúsculas), al asignarlo va a este concepto del presupuesto. La sección Sueldo es especial: va a la categoría reservada «Sueldo» del salario, sin crear ningún concepto. Las equivalencias se aplican cuando asignas lo sin asignar; borrar una afecta a las asignaciones futuras, no a las ya hechas.</p>
       </details>
       <p class="note" id="eq-stale" hidden></p>
       <div id="equivalences-list" class="rows"><p class="note">Cargando…</p></div>
@@ -580,6 +580,7 @@
             <option value="wants">Caprichos</option>
             <option value="savings">Ahorro</option>
             <option value="income_extra">Ingreso extra</option>
+            <option value="salary">Sueldo</option>
           </select>
         </label>
         <button class="ghost" type="submit">Añadir</button>
@@ -1420,6 +1421,7 @@
     needs: "Necesidades",
     wants: "Caprichos",
     savings: "Ahorro",
+    salary: "Sueldo",
   };
   const CANONICAL = ["needs", "wants", "savings", "income_extra"];
   const MONTH_NAMES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -2777,7 +2779,7 @@
     const conceptNames = new Set([...knownConcepts.map((c) => c.name), ...eqs.map((e) => e.concept_name)]);
     setDatalist("eq-concept-list", [...conceptNames]);
     for (const c of eqs) {
-      if (!knownConcepts.some((k) => k.name === c.concept_name && k.section === c.section)) {
+      if (c.section !== "salary" && !knownConcepts.some((k) => k.name === c.concept_name && k.section === c.section)) {
         knownConcepts.push({ name: c.concept_name, section: c.section });
       }
     }
@@ -2886,6 +2888,11 @@
   const eqErrorEl = document.getElementById("equivalence-error");
   const eqDupWarnEl = document.getElementById("equivalence-dup-warning");
   function syncEqDupWarning() {
+    if (eqSectionEl.value === "salary") {
+      eqDupWarnEl.textContent = "";
+      eqDupWarnEl.hidden = true;
+      return;
+    }
     const norm = (s) => s.trim().toLowerCase();
     const typed = eqConceptEl.value.trim();
     let warn = "";
@@ -2904,7 +2911,10 @@
     eqErrorEl.hidden = true;
     syncEqDupWarning();
   });
-  eqSectionEl.addEventListener("change", syncEqDupWarning);
+  eqSectionEl.addEventListener("change", () => {
+    if (eqSectionEl.value === "salary") eqConceptEl.value = "Sueldo";
+    syncEqDupWarning();
+  });
   eqPatternEl.addEventListener("input", () => {
     eqPatternEl.removeAttribute("aria-invalid");
     eqErrorEl.hidden = true;
@@ -2935,7 +2945,7 @@
     try {
       await invoke("upsert_equivalence", {
         pattern: eqPatternEl.value.trim(),
-        conceptName: eqConceptEl.value.trim(),
+        conceptName: eqSectionEl.value === "salary" ? "Sueldo" : eqConceptEl.value.trim(),
         section: eqSectionEl.value,
       });
       eqPatternEl.value = "";
@@ -3395,6 +3405,7 @@
   function plainError(e) {
     const msg = String(e);
     if (/concept name must not be 'sueldo'|must not be 'sueldo'/i.test(msg)) return "«Sueldo» está reservado para el salario: elige otro nombre.";
+    if (/for section 'salary' must be 'Sueldo'/i.test(msg)) return "Con la sección Sueldo, el concepto debe ser «Sueldo».";
     if (/would duplicate|already exists/i.test(msg)) return "Ya existe un movimiento igual: no se ha guardado nada duplicado.";
     if (/not found/i.test(msg)) return "No existe: puede que ya se haya borrado.";
     if (/cannot assign salary/i.test(msg)) return "El sueldo no se puede asignar a un concepto.";

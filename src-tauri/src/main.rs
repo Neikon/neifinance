@@ -10,7 +10,8 @@ use neifinance_core::{
     summary as core_summary, update_portfolio_item as core_update_portfolio_item,
     upsert_budget_item as core_upsert_item, upsert_equivalence as core_upsert_eq,
     validate_bucket_targets, validate_budget_amount, validate_budget_month,
-    validate_budget_section, validate_concept_name, validate_new_tx, validate_non_empty,
+    validate_budget_section, validate_concept_name, validate_equivalence_concept,
+    validate_equivalence_section, validate_new_tx, validate_non_empty,
     validate_portfolio_item, AddOutcome, ApplySummary, AssignSummary, BackupInfo,
     BackupOutcome, BackupSettings, BucketTargets, BudgetView, DeletedTx, Equivalence,
     MergeReport, NewTx, PortfolioItem, PortfolioView, Summary, Tx, UiSettings, UnassignedGroup,
@@ -186,16 +187,16 @@ fn list_equivalences() -> Result<Vec<Equivalence>, String> {
 
 #[tauri::command]
 fn upsert_equivalence(pattern: String, concept_name: String, section: String) -> Result<(), String> {
-    validate_budget_section(&section)?;
+    validate_equivalence_section(&section)?;
     validate_non_empty(&pattern, "equivalence pattern must not be empty")?;
-    validate_concept_name(&concept_name)?;
+    validate_equivalence_concept(&section, &concept_name)?;
     let conn = open_db(&db_path())?;
     core_upsert_eq(&conn, &pattern, &concept_name, &section)
 }
 
 #[tauri::command]
 fn delete_equivalence(pattern: String, section: String) -> Result<(), String> {
-    validate_budget_section(&section)?;
+    validate_equivalence_section(&section)?;
     validate_non_empty(&pattern, "equivalence pattern must not be empty")?;
     let conn = open_db(&db_path())?;
     core_delete_eq(&conn, &pattern, &section)

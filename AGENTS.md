@@ -209,7 +209,7 @@ Transporte stdio. Comando vía Flatpak:
 | `delete_budget_item` | `{month, section, name}` | `{"ok":true}` |
 | `apply_actuals_to_plan` | `{month}` | `{"ok":true, "updated_items": N (solo los que cambian), "salary_updated": bool, "unassigned_groups": N}` |
 | `list_equivalences` | — | JSON array de equivalencias (id/pattern/concept_name/section) |
-| `upsert_equivalence` | `{pattern, concept_name, section}` | `{"ok":true}` |
+| `upsert_equivalence` | `{pattern, concept_name, section}` (section admite además `"salary"`, pseudo-sección solo de equivalencias: exige `concept_name` «Sueldo», la categoría reservada del salario; no es una sección de presupuesto) | `{"ok":true}` |
 | `delete_equivalence` | `{pattern, section}` | `{"ok":true}` |
 | `list_unassigned` | `{month?}` (defecto: mes actual) | JSON array de grupos sin asignar del mes |
 | `assign_unassigned` | `{month, from_category, concept_name, section}` | `{"ok":true, "retagged": N, "merged": N, "created_item": bool}` (solo ese mes; crea concepto y equivalencia) |
@@ -223,6 +223,7 @@ API pública de core (consumir tal cual, no renombrar):
 `add_transaction(&Connection, &NewTx, source) -> AddOutcome::{Inserted,Duplicate}`,
 `list_transactions(&Connection, limit)`, `summary(&Connection)`,
 `validate_new_tx(&NewTx)`, `effective_date_of(&NewTx)`, `validate_non_empty`, `validate_concept_name`,
+`validate_equivalence_section`, `validate_equivalence_concept`,
 `is_non_countable_category` (+ const `NON_COUNTABLE_CATEGORY`),
 `validate_deleted_tx`, `validate_assign_unassigned`, `list_transaction_months`,
 `load/save_ui_settings[_from/to]`, `validate_ui_settings` (tipos `UiSettings`), `validate_budget_month/section/amount(...)`,
