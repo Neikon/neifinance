@@ -303,6 +303,35 @@ test("ajustes bucket targets: three pct fields, save, error and invokes", () => 
   assert.ok(!html.includes('id="objectives-note">Objetivos: 50%'), "objectives note must not hardcode 50/30/20");
 });
 
+test("datalist suggestion: Enter completes the match instead of saving the partial text", () => {
+  const block = html.match(/function datalistMatches\(input\) \{[\s\S]*?\n  \}\n  function pickDatalistSuggestion\(input\) \{[\s\S]*?\n  \}/);
+  assert.ok(block, "pickDatalistSuggestion helpers not found in ui/index.html");
+  const pick = new Function(`${block[0]}; return pickDatalistSuggestion;`)();
+  const stub = (values) => {
+    globalThis.document = { getElementById: (id) => (id === "category-list" ? { options: values.map((value) => ({ value })) } : null) };
+  };
+  const input = (value, extra = {}) => ({ value, getAttribute: (n) => (n === "list" ? "category-list" : null), removeAttribute() {}, ...extra });
+  stub(["Supermercado", "Ocio", "No contable"]);
+  // Partial text completed with the (first) datalist match, no save yet.
+  const oc = input("oc");
+  assert.equal(pick(oc), true);
+  assert.equal(oc.value, "Ocio");
+  // Arrow navigation (_dlIndex) picks that suggestion, not the first.
+  stub(["Ocio", "Comercio", "Sueldo"]);
+  const o = input("o", { _dlIndex: 1 });
+  assert.equal(pick(o), true);
+  assert.equal(o.value, "Comercio");
+  // Exact value, no match and no list: nothing to complete, Enter saves as before.
+  const exact = input("Ocio");
+  assert.equal(pick(exact), false);
+  assert.equal(exact.value, "Ocio");
+  assert.equal(pick(input("xyz")), false);
+  assert.equal(pick({ value: "oc", getAttribute: () => null, removeAttribute() {} }), false);
+  // Both inline-edit Enter handlers consult the suggestion before saving.
+  assert.ok(html.includes("pickDatalistSuggestion(inp)"), "transaction edit Enter must complete first");
+  assert.ok(html.includes("pickDatalistSuggestion(e.target)"), "portfolio edit Enter must complete first");
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");

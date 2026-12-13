@@ -444,6 +444,24 @@ try {
   await page.waitForFunction(() =>
     !document.querySelector("#list")?.textContent.includes("Sueldo"));
   check("al apagarlo vuelve a mandar la fecha real", true);
+
+  // Enter en la categoría al editar completa la sugerencia del datalist
+  // («suel» → «Sueldo») sin guardar; el segundo Enter sí guarda.
+  const movRow = page.locator('#list tr[data-tx-id="t1"]');
+  await movRow.getByRole("button", { name: "Editar" }).click();
+  const catIn = page.locator('[aria-label="Categoría del extracto"]');
+  await catIn.fill("suel");
+  await catIn.press("Enter");
+  check("Enter en categoría completa la sugerencia sin guardar",
+    (await catIn.inputValue()) === "Sueldo"
+    && await page.getByRole("button", { name: "Guardar" }).isVisible()
+    && !(await page.evaluate(() => window.__invokeCalls)).some((c) => c.cmd === "update_transaction"));
+  await catIn.press("Enter");
+  await page.waitForFunction(() =>
+    window.__invokeCalls.some((c) => c.cmd === "update_transaction" && c.args.input.category === "Sueldo"));
+  check("el segundo Enter guarda con la categoría completada", true);
+  await page.waitForFunction(() => !document.querySelector('[aria-label="Categoría del extracto"]'));
+
   await page.click('[data-tab="presupuesto"]');
   await page.waitForFunction(() =>
     document.querySelector("#salary-ratio")?.textContent.includes("0,00 € / 0,00 €"));

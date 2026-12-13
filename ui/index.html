@@ -1040,6 +1040,30 @@
     }
   }
 
+  // Enter on a datalist input completes the highlighted suggestion instead of
+  // saving the partial text: matches mirror the native popup (substring,
+  // datalist order) and _dlIndex tracks ArrowUp/Down inside it. True when the
+  // value was completed, so the caller must not save on this Enter.
+  function datalistMatches(input) {
+    const dlId = input.getAttribute ? input.getAttribute("list") : null;
+    const dl = dlId ? document.getElementById(dlId) : null;
+    if (!dl) return [];
+    const typed = input.value.trim().toLowerCase();
+    if (!typed) return [];
+    const values = [...dl.options].map((o) => o.value).filter(Boolean);
+    if (values.some((v) => v.toLowerCase() === typed)) return [];
+    return values.filter((v) => v.toLowerCase().includes(typed));
+  }
+  function pickDatalistSuggestion(input) {
+    const matches = datalistMatches(input);
+    if (!matches.length) return false;
+    const idx = Math.min(Math.max(input._dlIndex || 0, 0), matches.length - 1);
+    input.value = matches[idx];
+    input._dlIndex = 0;
+    input.removeAttribute("aria-invalid");
+    return true;
+  }
+
   async function deleteTransaction(tx) {
     try {
       const deleted = await invoke("delete_transaction", { id: tx.id });
@@ -1135,12 +1159,15 @@
     cancel.addEventListener("click", cancelEdit);
     for (const inp of [dateIn, effIn, catIn, noteIn, amtIn, kindSel]) {
       inp.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") { e.preventDefault(); save.click(); }
+        if (e.key === "Enter") { e.preventDefault(); if (!pickDatalistSuggestion(inp)) save.click(); }
         else if (e.key === "Escape") { e.preventDefault(); cancelEdit(); }
+        else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && inp.getAttribute("list")) {
+          inp._dlIndex = Math.max(0, (inp._dlIndex || 0) + (e.key === "ArrowDown" ? 1 : -1));
+        }
       });
     }
     for (const inp of [dateIn, effIn, catIn, noteIn, amtIn]) {
-      inp.addEventListener("input", () => inp.removeAttribute("aria-invalid"));
+      inp.addEventListener("input", () => { inp.removeAttribute("aria-invalid"); inp._dlIndex = 0; });
     }
     amtIn.addEventListener("input", () => liveAmountCheck(amtIn, errSpan));
     dateIn.focus();
@@ -3094,11 +3121,15 @@
     wrapper.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { e.preventDefault(); cancelEdit(); }
       else if (e.key === "Enter" && (e.target === wrapper || e.target.tagName === "INPUT")) {
-        e.preventDefault(); doSave();
+        e.preventDefault();
+        if (!pickDatalistSuggestion(e.target)) doSave();
+      }
+      else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && e.target.getAttribute && e.target.getAttribute("list")) {
+        e.target._dlIndex = Math.max(0, (e.target._dlIndex || 0) + (e.key === "ArrowDown" ? 1 : -1));
       }
     });
     for (const inp of [entityIn, conceptIn, amtIn]) {
-      inp.addEventListener("input", () => { inp.removeAttribute("aria-invalid"); errSpan.hidden = true; });
+      inp.addEventListener("input", () => { inp.removeAttribute("aria-invalid"); inp._dlIndex = 0; errSpan.hidden = true; });
     }
     amtIn.addEventListener("input", () => liveAmountCheck(amtIn, errSpan));
     sectionSel.addEventListener("input", () => { sectionSel.removeAttribute("aria-invalid"); errSpan.hidden = true; });
