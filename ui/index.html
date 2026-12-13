@@ -1536,9 +1536,9 @@
       tip = diff >= 0 ? "Diferencia +" + formatCents(diff) + " · por debajo del plan"
         : "Te pasas del plan por " + formatCents(-diff);
     }
-    if (plannedCents === 0) tip = "Sin planificado todavía";
+    if (plannedCents === 0 && realCents === 0) tip = "Sin planificado todavía";
     let diffLabel = "", diffCls = "mut";
-    if (plannedCents > 0) {
+    if (plannedCents > 0 || realCents > 0) {
       if (section === "savings") {
         if (diff > 0) diffLabel = "faltan " + formatCents(diff);
         else if (diff < 0) { diffLabel = "superado " + formatCents(-diff); diffCls = "ok"; }
@@ -1673,7 +1673,7 @@
     planErr.id = "plan-error-" + (++planErrSeq);
     input.setAttribute("aria-describedby", planErr.id);
     const hidePlanErr = () => { planErr.hidden = true; };
-    input.addEventListener("input", () => { input.removeAttribute("aria-invalid"); hidePlanErr(); liveAmountCheck(input, planErr); });
+    input.addEventListener("input", () => { input.removeAttribute("aria-invalid"); hidePlanErr(); liveAmountCheck(input, planErr, true); });
     let enterSavedValue = null;
     input.addEventListener("change", () => {
       if (enterSavedValue !== null && input.value === enterSavedValue) { enterSavedValue = null; return; }
@@ -1745,7 +1745,7 @@
     amountInput.value = "";
     amountInput.setAttribute("aria-label", "Importe del concepto");
     amountInput.setAttribute("aria-describedby", errSpan.id);
-    amountInput.addEventListener("input", () => { amountInput.removeAttribute("aria-invalid"); errSpan.hidden = true; liveAmountCheck(amountInput, errSpan); });
+    amountInput.addEventListener("input", () => { amountInput.removeAttribute("aria-invalid"); errSpan.hidden = true; liveAmountCheck(amountInput, errSpan, true); });
     nameInput.addEventListener("input", () => { nameInput.removeAttribute("aria-invalid"); errSpan.hidden = true; });
     const add = h("button", "ghost", "Añadir");
     add.type = "button";

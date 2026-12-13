@@ -102,6 +102,16 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   `apply_actuals_to_plan_dated`/`assign_unassigned_dated` vía Tauri),
   filtro de mes y orden de la lista. El MCP escribe/lee el campo pero
   imputa siempre por fecha real (`budget_view` sin variante denota real).
+- **Plan 0 € en conceptos implementado (2026-12-13, issue #29):** el importe
+  planeado de un concepto acepta cero exacto (`0`, `0,00`) en las cuatro
+  secciones vía `parse_planned_cents` (el mismo criterio que el sueldo);
+  los movimientos siguen exigiendo > 0. En DB, `budget_items.planned_cents`
+  pasa a `CHECK(planned_cents>=0)` con migración en `open_db` que recrea la
+  tabla en DBs antiguas conservando las filas. La copia al mes nuevo y el
+  merge de backups conservan el 0; `apply_actuals_to_plan` (acción explícita,
+  listada en la confirmación de la UI) sí fija el 0 al real, igual que el
+  sueldo. El ratio de la UI muestra la diferencia sobre el plan cero cuando
+  hay real. Sin herramientas MCP nuevas (21).
 
 ## Memoria del proyecto (codebase-memory)
 

@@ -220,6 +220,17 @@ fn mcp_wire_contract() {
         &tool_text(&mcp.call(23, "get_budget", serde_json::json!({"month": "2026-12"})))).unwrap();
     assert!(v["items"].as_array().unwrap().iter().all(|i| i["name"] != "Ocio"));
 
+    // A planned amount of exact zero is valid for budget items (unlike
+    // movements or portfolio amounts): plan 0 on Dietas, real comes later.
+    assert_eq!(ok(&mcp.call(36, "upsert_budget_item", serde_json::json!({
+        "month": "2026-12", "section": "income_extra", "name": "Dietas", "amount": "0,00"}))),
+        serde_json::json!({"ok": true}));
+    let v: serde_json::Value = serde_json::from_str(
+        &tool_text(&mcp.call(37, "get_budget", serde_json::json!({"month": "2026-12"})))).unwrap();
+    let dietas = item(&v, "Dietas");
+    assert_eq!(dietas["planned_cents"], 0);
+    assert_eq!(v["planned_income_cents"], 180000);
+
     assert_eq!(ok(&mcp.call(24, "upsert_equivalence", serde_json::json!({
         "pattern": "CAFEJOHN", "concept_name": "Cafe", "section": "wants"}))),
         serde_json::json!({"ok": true}));

@@ -336,7 +336,7 @@ impl NeiFinance {
             validate_budget_month(&p.month)?;
             validate_budget_section(&p.section)?;
             validate_concept_name(&p.name)?;
-            validate_budget_amount(&p.amount, false)?;
+            validate_budget_amount(&p.amount, true)?;
             let conn = open_db(&db_path())?;
             core_upsert_item(&conn, &p.month, &p.section, &p.name, &p.amount)?;
             Ok(OK.to_string())
