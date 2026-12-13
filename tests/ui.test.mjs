@@ -332,6 +332,11 @@ test("datalist suggestion: Enter completes the match instead of saving the parti
   assert.ok(html.includes("pickDatalistSuggestion(e.target)"), "portfolio edit Enter must complete first");
 });
 
+test("text selection stands out: accent background with accent-ink text, no muted --selection token", () => {
+  assert.match(html, /::selection \{ background: var\(--accent\); color: var\(--accent-ink\); \}/);
+  assert.ok(!html.includes("--selection"), "unused --selection tokens must be gone");
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");

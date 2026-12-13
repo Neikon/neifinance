@@ -12,7 +12,7 @@
     --bg: #e9e2cf; --surface: #f7f3e8; --ink: #211d16; --muted: #6b6353;
     --line: #cfc4a8; --accent: #146c43; --accent-ink: #ffffff; --expense: #b3261e;
     --income: #146c43; --radius: 6px;
-    --track: #e4dcc6; --selection: #d9c9a3; --focus-ring: #33526b;
+    --track: #e4dcc6; --focus-ring: #33526b;
     --nav-selected: #e7dfc9; --neutral-bg: #ece5d3;
     --accent-hover: #0f5937; --ok-bg: #dfeadd; --err-bg: #f3ddd4;
     --shadow: 0 10px 30px rgba(33, 29, 22, .14);
@@ -24,7 +24,7 @@
       color-scheme: dark;
       --bg: #12100d; --surface: #1b1813; --ink: #ece5d4; --muted: #a89d86;
       --line: #3d362a; --accent: #4cc38a; --accent-ink: #10130d; --expense: #e0705a; --income: #4cc38a;
-      --track: #2c2618; --selection: #4a3d22; --focus-ring: #9db8cc;
+      --track: #2c2618; --focus-ring: #9db8cc;
       --accent-hover: #63d69c; --ok-bg: #1e3324; --err-bg: #2e1d17;
       --shadow: 0 10px 30px rgba(0, 0, 0, .45);
       --b-needs: #8fb0c9; --b-wants: #d89a84; --b-savings: #4cc38a; --b-income: #4cc38a;
@@ -40,7 +40,7 @@
     color-scheme: dark;
       --bg: #12100d; --surface: #1b1813; --ink: #ece5d4; --muted: #a89d86;
       --line: #3d362a; --accent: #4cc38a; --accent-ink: #10130d; --expense: #e0705a; --income: #4cc38a;
-      --track: #2c2618; --selection: #4a3d22; --focus-ring: #9db8cc;
+      --track: #2c2618; --focus-ring: #9db8cc;
       --accent-hover: #63d69c; --ok-bg: #1e3324; --err-bg: #2e1d17;
       --shadow: 0 10px 30px rgba(0, 0, 0, .45);
       --b-needs: #8fb0c9; --b-wants: #d89a84; --b-savings: #4cc38a; --b-income: #4cc38a;
@@ -54,7 +54,7 @@
     --bg: #e9e2cf; --surface: #f7f3e8; --ink: #211d16; --muted: #6b6353;
     --line: #cfc4a8; --accent: #146c43; --accent-ink: #ffffff; --expense: #b3261e;
     --income: #146c43; --radius: 6px;
-    --track: #e4dcc6; --selection: #d9c9a3; --focus-ring: #33526b;
+    --track: #e4dcc6; --focus-ring: #33526b;
     --nav-selected: #e7dfc9; --neutral-bg: #ece5d3;
     --accent-hover: #0f5937; --ok-bg: #dfeadd; --err-bg: #f3ddd4;
     --shadow: 0 10px 30px rgba(33, 29, 22, .14);
@@ -66,7 +66,7 @@
     font: 1rem/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
     background: var(--bg); color: var(--ink); margin: 0;
   }
-  ::selection { background: var(--selection); }
+  ::selection { background: var(--accent); color: var(--accent-ink); }
   button { font: inherit; cursor: pointer; transition: background-color 120ms; }
   button:disabled, input:disabled, select:disabled { opacity: .7; }
   button:focus-visible, input:focus-visible, select:focus-visible, .ratio:focus-visible {
