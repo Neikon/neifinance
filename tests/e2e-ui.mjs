@@ -69,6 +69,13 @@ function mockBridge() {
   });
   let backupSettings = { enabled: false, destination: null, interval_days: 7, last_success: null };
   let uiSettings = { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto", headline_mode: "real", date_mode: "real" };
+  // Stateful budget items so upsert_budget_item edits show up on refresh.
+  const budgetItems = [
+    { section: "needs", name: "Exceso", planned_cents: 1000, real_cents: 2500, movements: [
+      { date: "2026-12-02", category: "Exceso", note: "Extra", amount_cents: 2500 } ] },
+    { section: "wants", name: "Ocio", planned_cents: 15000, real_cents: 6590, movements: [
+      { date: "2026-12-06", category: "Ocio", note: "Cine", amount_cents: 2400 },
+      { date: "2026-12-14", category: "Ocio", note: "Terraza", amount_cents: 4190 } ] }];
   const mockTxs = [
     { id: "t1", date: "2026-12-10", kind: "expense", amount_cents: 4120, category: "Supermercado", note: "", effective_date: null, source: "manual", created_at: "2026-12-10T00:00:00.000Z" },
     { id: "t2", date: "2026-12-03", kind: "income", amount_cents: 10000, category: "No contable", note: "móvil", effective_date: null, source: "manual", created_at: "2026-12-03T00:00:00.000Z" },
@@ -163,12 +170,7 @@ function mockBridge() {
           salary_planned_cents: 0,
           salary_real_cents: uiSettings.date_mode === "effective" ? 180000 : 0,
           planned_income_cents: 0,
-          items: [
-            { section: "needs", name: "Exceso", planned_cents: 1000, real_cents: 2500, movements: [
-              { date: "2026-12-02", category: "Exceso", note: "Extra", amount_cents: 2500 } ] },
-            { section: "wants", name: "Ocio", planned_cents: 15000, real_cents: 6590, movements: [
-              { date: "2026-12-06", category: "Ocio", note: "Cine", amount_cents: 2400 },
-              { date: "2026-12-14", category: "Ocio", note: "Terraza", amount_cents: 4190 } ] }],
+          items: budgetItems.map((i) => ({ ...i })),
           buckets: [bucket("needs"), bucket("wants"), bucket("savings")],
           unassigned: [{ category: "Comercio raro", kind: "expense", total_cents: 1234, count: 2, movements: [
             { date: "2026-12-05", category: "Comercio raro", note: "Compra A", amount_cents: 1000, effective_date: null },
@@ -181,6 +183,19 @@ function mockBridge() {
             ],
           },
         };
+      case "upsert_budget_item": {
+        // Planned amounts accept exact zero (>= 0), unlike movements/portfolio.
+        let t = String(args.amount).trim().replace(/\s/g, "");
+        if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+        const n = Number(t);
+        if (!t || !Number.isFinite(n) || n < 0) throw "invalid plan amount: " + args.amount;
+        const cents = Math.round(n * 100);
+        const found = budgetItems.find((i) => i.section === args.section &&
+          i.name.trim().toLowerCase() === String(args.name).trim().toLowerCase());
+        if (found) found.planned_cents = cents;
+        else budgetItems.push({ section: args.section, name: args.name, planned_cents: cents, real_cents: 0, movements: [] });
+        return {};
+      }
       default:
         return {};
     }
@@ -286,6 +301,29 @@ try {
       const row = [...document.querySelectorAll(".concept-row")].find((r) => r.textContent.includes("Ocio"));
       return getComputedStyle(row.querySelector(".ratio"), "::after").opacity === "0";
     }));
+  // Plan 0 € en un concepto: teclear 0 no marca error, Enter guarda, y el
+  // ratio muestra la diferencia sobre el plan cero (nada de «sin planificado»).
+  const ocioInput = page.locator(".concept-row", { hasText: "Ocio" }).locator(".plan-edit input");
+  await ocioInput.fill("0");
+  check("plan 0: la validación en vivo no marca error",
+    await page.evaluate(() => {
+      const row = [...document.querySelectorAll(".concept-row")].find((r) => r.textContent.includes("Ocio"));
+      const input = row.querySelector(".plan-edit input");
+      return !input.hasAttribute("aria-invalid") && row.querySelector(".field-error").hidden;
+    }));
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() =>
+    window.__invokeCalls.some((c) => c.cmd === "upsert_budget_item" && c.args.name === "Ocio" && c.args.amount === "0"));
+  check("plan 0: Enter guarda el concepto con importe 0", true);
+  await page.waitForFunction(() => {
+    const row = [...document.querySelectorAll(".concept-row")].find((r) => r.textContent.includes("Ocio"));
+    return row && row.querySelector(".ratio").textContent.includes("65,90 € / 0,00 €");
+  });
+  const ocioRatioZero = page.locator(".concept-row", { hasText: "Ocio" }).locator(".ratio");
+  check("plan 0: el tooltip muestra la diferencia sobre el plan cero",
+    ((await ocioRatioZero.getAttribute("data-tip")) || "").includes("Te pasas del plan por 65,90 €"));
+  check("plan 0: el ratio etiqueta el exceso",
+    ((await ocioRatioZero.textContent()) || "").includes("exceso 65,90 €"));
   // Salary row follows the same pattern: the planned salary figure is the edit button.
   check("sueldo: la cifra planificada es el botón de edición",
     await page.locator("#salary-ratio .planwrap .plan-btn").isVisible());
@@ -302,7 +340,8 @@ try {
   // instead of painting over the figures.
   await page.mouse.move(0, 0);
   await page.setViewportSize({ width: 1280, height: 900 });
-  const excesoWrap = page.locator(".concept-row", { hasText: "Exceso" }).locator(".planwrap");
+  // Exact concept name: Ocio's ratio may also carry an "exceso" diff label.
+  const excesoWrap = page.locator(".concept-row").filter({ has: page.getByText("Exceso", { exact: true }) }).locator(".planwrap");
   await excesoWrap.scrollIntoViewIfNeeded();
   const excesoBox = await excesoWrap.boundingBox();
   await page.mouse.move(excesoBox.x + excesoBox.width / 2, excesoBox.y + excesoBox.height / 2, { steps: 3 });
@@ -434,6 +473,8 @@ try {
     await page.locator("#donut-box-savings .donut-seg").count() === 0);
   // Point on the largest slice's ring (svg 168: mid-angle 36°, r=66);
   // a bbox-center hover would land in the donut hole.
+  // Hover coordinates are viewport-relative: bring the donut into view first.
+  await page.locator("#donut-box-investments svg").scrollIntoViewIfNeeded();
   const svgBox = await page.locator("#donut-box-investments svg").boundingBox();
   await page.mouse.move(svgBox.x + (137 / 168) * svgBox.width, svgBox.y + (123 / 168) * svgBox.height);
   await page.waitForFunction(() => document.getElementById("donut-tip-investments").classList.contains("on"));

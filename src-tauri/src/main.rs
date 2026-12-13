@@ -119,7 +119,7 @@ fn upsert_budget_item(
     validate_budget_month(&month)?;
     validate_budget_section(&section)?;
     validate_concept_name(&name)?;
-    validate_budget_amount(&amount, false)?;
+    validate_budget_amount(&amount, true)?;
     let conn = open_db(&db_path())?;
     core_upsert_item(&conn, &month, &section, &name, &amount)
 }

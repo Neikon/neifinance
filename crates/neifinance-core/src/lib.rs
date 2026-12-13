@@ -210,7 +210,7 @@ pub fn open_db(path: &Path) -> Result<Connection, String> {
              month TEXT NOT NULL, \
              section TEXT NOT NULL, \
              name TEXT NOT NULL, \
-             planned_cents INTEGER NOT NULL CHECK(planned_cents>0)); \
+             planned_cents INTEGER NOT NULL CHECK(planned_cents>=0)); \
          CREATE TABLE IF NOT EXISTS equivalences(\
              id TEXT PRIMARY KEY, \
              pattern TEXT NOT NULL, \
@@ -229,6 +229,36 @@ pub fn open_db(path: &Path) -> Result<Connection, String> {
              savings_pct INTEGER NOT NULL)",
     )
     .map_err(|e| e.to_string())?;
+    // DBs created before zero plans were allowed carry CHECK(planned_cents>0):
+    // rebuild budget_items once with CHECK(planned_cents>=0), rows preserved.
+    let budget_items_sql: Option<String> = conn
+        .query_row(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'budget_items'",
+            [],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    if budget_items_sql
+        .map(|s| s.replace(' ', "").contains("planned_cents>0"))
+        .unwrap_or(false)
+    {
+        let tx = begin_write_tx(&conn)?;
+        tx.execute_batch(
+            "CREATE TABLE budget_items_new(\
+                 id TEXT PRIMARY KEY, \
+                 month TEXT NOT NULL, \
+                 section TEXT NOT NULL, \
+                 name TEXT NOT NULL, \
+                 planned_cents INTEGER NOT NULL CHECK(planned_cents>=0)); \
+             INSERT INTO budget_items_new (id, month, section, name, planned_cents) \
+                 SELECT id, month, section, name, planned_cents FROM budget_items; \
+             DROP TABLE budget_items; \
+             ALTER TABLE budget_items_new RENAME TO budget_items;",
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+    }
     Ok(conn)
 }
 
@@ -1127,18 +1157,18 @@ fn ensure_month_conn(conn: &Connection, month: &str) -> Result<(), String> {
 /// the writes themselves; `allow_zero` also accepts exact zero ("0", "0,00").
 pub fn validate_budget_amount(amount: &str, allow_zero: bool) -> Result<(), String> {
     if allow_zero {
-        parse_salary_cents(amount).map(|_| ())
+        parse_planned_cents(amount).map(|_| ())
     } else {
         parse_amount_to_cents(amount).map(|_| ())
     }
 }
 
-fn parse_salary_cents(s: &str) -> Result<i64, String> {
+fn parse_planned_cents(s: &str) -> Result<i64, String> {
     match parse_amount_to_cents(s) {
         Ok(v) => Ok(v),
         Err(e) => {
-            // Exact zero text ("0", "0,00") is a valid salary; every other
-            // parse rule is unchanged.
+            // Exact zero text ("0", "0,00") is a valid planned amount
+            // (salary or budget item); every other parse rule is unchanged.
             let t = s.trim().replace(',', ".");
             let mut parts = t.split('.');
             let int_part = parts.next().unwrap_or("");
@@ -1169,7 +1199,7 @@ fn begin_write_tx(conn: &Connection) -> Result<Transaction<'_>, String> {
 
 pub fn set_salary(conn: &Connection, month: &str, amount_text: &str) -> Result<(), String> {
     validate_budget_month(month)?;
-    let cents = parse_salary_cents(amount_text)?;
+    let cents = parse_planned_cents(amount_text)?;
     let tx = begin_write_tx(conn)?;
     ensure_month_conn(&tx, month)?;
     tx.execute(
@@ -1190,7 +1220,9 @@ pub fn upsert_budget_item(
     validate_budget_month(month)?;
     validate_budget_section(section)?;
     validate_concept_name(name)?;
-    let cents = parse_amount_to_cents(amount_text)?;
+    // Planned amounts accept exact zero ("I don't know it yet"); every
+    // other parse rule matches movements.
+    let cents = parse_planned_cents(amount_text)?;
     let tx = begin_write_tx(conn)?;
     check_concept_free(&tx, month, section, name)?;
     ensure_month_conn(&tx, month)?;
@@ -3382,7 +3414,6 @@ mod tests {
             ("needs", "Sueldo", "10"),
             ("fun", "X", "10"),
             ("needs", "   ", "10"),
-            ("needs", "X", "0"),
             ("needs", "X", "abc"),
         ] {
             assert!(
@@ -3396,6 +3427,91 @@ mod tests {
         }
         assert_eq!(budget_count(&c, "budget_months", Some("2027-02")), 0);
         assert!(set_salary(&c, "2027-13", "10").is_err());
+    }
+
+    #[test]
+    fn budget_item_plan_accepts_exact_zero_in_every_section() {
+        let c = open_db_in_memory();
+        // Exact zero parses as a plan amount ("I don't know it yet"), like salary.
+        for (section, name) in [
+            ("income_extra", "Dietas"),
+            ("needs", "Imprevistos"),
+            ("wants", "Ocio"),
+            ("savings", "Colchon"),
+        ] {
+            upsert_budget_item(&c, "2026-12", section, name, "0").unwrap();
+            upsert_budget_item(&c, "2026-12", section, name, "0,00").unwrap();
+        }
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.items.len(), 4);
+        assert!(v.items.iter().all(|i| i.planned_cents == 0), "{:?}", v.items);
+        // Anything that is not exact zero in valid format is still rejected,
+        // and rejected writes leave no row behind.
+        for bad in ["0,001", "-0", "abc", ""] {
+            assert!(upsert_budget_item(&c, "2026-12", "needs", "X", bad).is_err(), "{bad}");
+        }
+        assert_eq!(budget_count(&c, "budget_items", Some("2026-12")), 4);
+    }
+
+    #[test]
+    fn zero_plan_copies_to_next_month_applies_and_merges_from_backup() {
+        let c = open_db_in_memory();
+        upsert_budget_item(&c, "2026-12", "income_extra", "Dietas", "0").unwrap();
+        add_transaction(&c, &tx("2026-12-10", "income", "276,42", "Dietas"), "agent").unwrap();
+        // Copy-on-write: writing January copies the zero plan verbatim.
+        set_salary(&c, "2027-01", "1800").unwrap();
+        let jan = budget_view(&c, "2027-01").unwrap();
+        assert_eq!(jan.items.iter().find(|i| i.name == "Dietas").unwrap().planned_cents, 0);
+
+        // Backup taken now (planned 0) merges into a fresh DB as planned 0.
+        let dir = backup_temp_dir("zero-plan");
+        let backup = dir.join("backup.db");
+        export_db(&c, &backup).unwrap();
+        let dest = open_db(&dir.join("dest.db")).unwrap();
+        let report = merge_backup(&dest, &backup).unwrap();
+        assert_eq!(report.budget_items_inserted, 2); // Dietas in Dec + its Jan copy
+        let merged = budget_view(&dest, "2026-12").unwrap();
+        let dietas = merged.items.iter().find(|i| i.name == "Dietas").unwrap();
+        assert_eq!((dietas.planned_cents, dietas.real_cents), (0, 27642));
+
+        // apply_actuals is explicit (the UI confirm lists the change), so it
+        // does fix a zero plan to the real amount when the user asks for it.
+        let s = apply_actuals_to_plan(&c, "2026-12").unwrap();
+        assert_eq!(s.updated_items, 1);
+        let dec = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(dec.items.iter().find(|i| i.name == "Dietas").unwrap().planned_cents, 27642);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn open_db_migrates_budget_items_to_allow_zero_plan() {
+        let path = std::env::temp_dir().join(format!(
+            "neifinance-core-test-zero-plan-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        // Pre-migration schema: planned_cents had CHECK(planned_cents>0).
+        {
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch(
+                "CREATE TABLE budget_items(\
+                     id TEXT PRIMARY KEY, \
+                     month TEXT NOT NULL, \
+                     section TEXT NOT NULL, \
+                     name TEXT NOT NULL, \
+                     planned_cents INTEGER NOT NULL CHECK(planned_cents>0)); \
+                 INSERT INTO budget_items VALUES ('i1', '2026-12', 'needs', 'Alquiler', 75000);",
+            )
+            .unwrap();
+        }
+        let c = open_db(&path).unwrap();
+        upsert_budget_item(&c, "2026-12", "income_extra", "Dietas", "0").unwrap();
+        let v = budget_view(&c, "2026-12").unwrap();
+        assert_eq!(v.items.len(), 2);
+        let planned = |n: &str| v.items.iter().find(|i| i.name == n).unwrap().planned_cents;
+        assert_eq!(planned("Alquiler"), 75000);
+        assert_eq!(planned("Dietas"), 0);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
