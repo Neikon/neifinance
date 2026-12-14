@@ -112,6 +112,13 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   listada en la confirmación de la UI) sí fija el 0 al real, igual que el
   sueldo. El ratio de la UI muestra la diferencia sobre el plan cero cuando
   hay real. Sin herramientas MCP nuevas (21).
+- **Lápiz de edición desde Presupuesto (2026-12-14):** cada fila del detalle
+  de un concepto, de «Sin asignar» y de «No contable» lleva un botón ✎ que
+  salta a Movimientos con la edición de ese movimiento abierta (limpia
+  filtros, activa «Ver no contables» si aplica y sube el límite si no está
+  cargado). Para localizar la fila exacta, `BudgetMovementView` y
+  `NonCountableMovementView` llevan ahora `id` (salida de `get_budget`).
+  Sin herramientas MCP nuevas (21).
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -213,7 +220,7 @@ Transporte stdio. Comando vía Flatpak:
 | `restore_transaction` | `{id, date, kind, amount_cents, category, note?, effective_date?, source, created_at}` (los campos de `delete_transaction`) | `{"ok":true}`; error si ya existe |
 | `list_transactions` | `{limit?=20}` | JSON array de movimientos |
 | `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` (excluye la categoría reservada «No contable») |
-| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents/movements[] con date/category/note/amount_cents de los movimientos que suman el real), `buckets[]` por objetivo global (section/target_pct/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents; `target_pct` por defecto 50/30/20, editable en Ajustes de la app —sin herramienta MCP nueva— y con suma exacta 100), `unassigned[]` (category/kind/total_cents/count/movements[] con date/category/note/amount_cents/effective_date de los movimientos del grupo), `non_countable` (income_cents/expense_cents/difference_cents del mes y movements[] con date/kind/category/note/amount_cents de la categoría reservada «No contable», que no suma a nada más) |
+| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents/movements[] con id/date/category/note/amount_cents/effective_date de los movimientos que suman el real), `buckets[]` por objetivo global (section/target_pct/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents; `target_pct` por defecto 50/30/20, editable en Ajustes de la app —sin herramienta MCP nueva— y con suma exacta 100), `unassigned[]` (category/kind/total_cents/count/movements[] con id/date/category/note/amount_cents/effective_date de los movimientos del grupo), `non_countable` (income_cents/expense_cents/difference_cents del mes y movements[] con id/date/kind/category/note/amount_cents/effective_date de la categoría reservada «No contable», que no suma a nada más) |
 | `set_salary` | `{month, amount}` | `{"ok":true}` |
 | `upsert_budget_item` | `{month, section: "income_extra\|needs\|wants\|savings", name, amount}` | `{"ok":true}` |
 | `delete_budget_item` | `{month, section, name}` | `{"ok":true}` |

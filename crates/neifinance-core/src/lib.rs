@@ -611,6 +611,7 @@ pub fn summary(conn: &Connection) -> Result<Summary, String> {
 /// rule: normalized category == concept name, section-coherent kind).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct BudgetMovementView {
+    pub id: String,
     pub date: String,
     pub category: String,
     pub note: String,
@@ -653,6 +654,7 @@ pub struct UnassignedGroup {
 /// kind so the UI can sign it: it carries no budget weight.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct NonCountableMovementView {
+    pub id: String,
     pub date: String,
     pub kind: String,
     pub category: String,
@@ -857,7 +859,7 @@ pub fn budget_view_dated(
     };
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT type, amount_cents, category, date, note, effective_date FROM transactions \
+            "SELECT id, type, amount_cents, category, date, note, effective_date FROM transactions \
              WHERE {month_expr} = ?1 ORDER BY date ASC, created_at ASC, rowid ASC"
         ))
         .map_err(|e| e.to_string())?;
@@ -865,16 +867,17 @@ pub fn budget_view_dated(
         .query_map(params![month], |r| {
             Ok((
                 r.get::<_, String>(0)?,
-                r.get::<_, i64>(1)?,
-                r.get::<_, String>(2)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, i64>(2)?,
                 r.get::<_, String>(3)?,
-                r.get::<_, Option<String>>(4)?.unwrap_or_default(),
-                r.get::<_, Option<String>>(5)?,
+                r.get::<_, String>(4)?,
+                r.get::<_, Option<String>>(5)?.unwrap_or_default(),
+                r.get::<_, Option<String>>(6)?,
             ))
         })
         .map_err(|e| e.to_string())?;
     for row in rows {
-        let (kind, amount_cents, category, date, note, effective_date) = row.map_err(|e| e.to_string())?;
+        let (id, kind, amount_cents, category, date, note, effective_date) = row.map_err(|e| e.to_string())?;
         let norm = normalize(&category);
         if is_non_countable_category(&category) {
             if kind == "income" {
@@ -883,6 +886,7 @@ pub fn budget_view_dated(
                 non_countable.expense_cents = non_countable.expense_cents.saturating_add(amount_cents);
             }
             non_countable.movements.push(NonCountableMovementView {
+                id,
                 date,
                 kind,
                 category,
@@ -903,6 +907,7 @@ pub fn budget_view_dated(
             Some(item) => {
                 item.real_cents = item.real_cents.saturating_add(amount_cents);
                 item.movements.push(BudgetMovementView {
+                    id,
                     date,
                     category,
                     note,
@@ -918,6 +923,7 @@ pub fn budget_view_dated(
                     g.total_cents = g.total_cents.saturating_add(amount_cents);
                     g.count += 1;
                     g.movements.push(BudgetMovementView {
+                        id,
                         date,
                         category,
                         note,
@@ -927,6 +933,7 @@ pub fn budget_view_dated(
                 }
                 None => unassigned.push(UnassignedGroup {
                     movements: vec![BudgetMovementView {
+                        id,
                         date,
                         category: category.clone(),
                         note,
@@ -3107,6 +3114,12 @@ mod tests {
         assert_eq!(v.unassigned[0].movements[0].date, "2026-12-03");
         assert_eq!(v.unassigned[0].movements[0].category, "Comida");
         assert_eq!(v.unassigned[0].movements[0].amount_cents, 1000);
+        // Detail movements carry the transaction id so the UI can jump to
+        // the exact row in Movimientos (same-day rows may share the rest).
+        let listed = list_transactions(&c, 10).unwrap();
+        let by_date = |d: &str| listed.iter().find(|t| t.date == d).unwrap().id.clone();
+        assert_eq!(alquiler.movements[0].id, by_date("2026-12-02"));
+        assert_eq!(v.unassigned[0].movements[0].id, by_date("2026-12-03"));
     }
 
     #[test]
@@ -3131,6 +3144,10 @@ mod tests {
         assert_eq!(v.non_countable.movements.len(), 2);
         assert_eq!(v.non_countable.movements[0].kind, "income");
         assert_eq!(v.non_countable.movements[1].kind, "expense");
+        let listed = list_transactions(&c, 10).unwrap();
+        let by_date = |d: &str| listed.iter().find(|t| t.date == d).unwrap().id.clone();
+        assert_eq!(v.non_countable.movements[0].id, by_date("2026-12-03"));
+        assert_eq!(v.non_countable.movements[1].id, by_date("2026-12-04"));
 
         // Global summary excludes them entirely, count included.
         let s = summary(&c).unwrap();
