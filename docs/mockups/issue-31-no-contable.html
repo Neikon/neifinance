@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup issue #31 — Enviar a No contable desde Sin asignar</title>
+<style>
+  /* App tokens (scoped to the mock sheet, from ui/index.html) */
+  .mock {
+    --font-serif: ui-serif, Georgia, "Noto Serif", serif;
+    --font-mono: ui-monospace, "DejaVu Sans Mono", "Noto Sans Mono", monospace;
+    --bg: #e9e2cf; --surface: #f7f3e8; --ink: #211d16; --muted: #6b6353;
+    --line: #cfc4a8; --accent: #146c43; --accent-ink: #ffffff; --expense: #b3261e;
+    --income: #146c43; --radius: 6px;
+    --track: #e4dcc6; --focus-ring: #33526b;
+    --nav-selected: #e7dfc9; --neutral-bg: #ece5d3;
+    --accent-hover: #0f5937; --ok-bg: #dfeadd; --err-bg: #f3ddd4;
+    --shadow: 0 10px 30px rgba(33, 29, 22, .14);
+    color: var(--ink);
+    font: 1rem/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    .mock {
+      --bg: #12100d; --surface: #1b1813; --ink: #ece5d4; --muted: #a89d86;
+      --line: #3d362a; --accent: #4cc38a; --accent-ink: #10130d; --expense: #e0705a; --income: #4cc38a;
+      --track: #2c2618; --focus-ring: #9db8cc;
+      --nav-selected: #2a251b; --neutral-bg: #2c2618;
+      --accent-hover: #63d69c; --ok-bg: #1e3324; --err-bg: #2e1d17;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .45);
+    }
+  }
+  .mock * { box-sizing: border-box; }
+  .mock button { font: inherit; cursor: pointer; }
+  .mock button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+  .mock .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .mock .serif { font-family: var(--font-serif); }
+  .mock .note { font-size: .88rem; color: var(--muted); margin: 4px 0 0; }
+  .mock .ghost { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-weight: 600; min-height: 36px; }
+  .mock .ghost:hover { background: var(--track); }
+  .mock .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; min-height: 36px; }
+  .mock .del-confirm { color: var(--expense); border-color: var(--expense); background: var(--surface); }
+  .mock .tag { font-size: .78rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); white-space: nowrap; }
+  .mock .tag.kind-income { color: var(--income); border-color: var(--income); background: var(--ok-bg); font-weight: 650; }
+  .mock .tag.kind-expense { color: var(--expense); border-color: var(--expense); background: var(--err-bg); font-weight: 650; }
+  .mock .tag.nc-tag { color: var(--expense); border-color: var(--expense); background: var(--err-bg); font-weight: 650; }
+  .mock .ledger-select {
+    appearance: none; -webkit-appearance: none; font-family: var(--font-mono); font-size: .9rem; color: var(--ink);
+    background-color: var(--surface); border: 1px solid var(--muted); border-radius: 6px;
+    padding: 7px 30px 7px 10px; min-height: 36px; max-width: 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4-4' fill='none' stroke='%236b6353' stroke-width='2'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 9px center;
+  }
+  .mock .sheet { box-shadow: var(--shadow); padding: 20px 24px; background: var(--surface); border-radius: var(--radius); }
+  .mock .monthnav { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .mock .mnav-main { display: inline-flex; align-items: center; gap: 8px; }
+  .mock .mlabel { font-size: 1.15rem; margin: 0; }
+  .mock .closing { display: flex; align-items: baseline; gap: 10px; border-bottom: 3px double var(--ink); padding-bottom: 6px; margin-top: 14px; }
+  .mock .closing .leader { flex: 1; min-width: 2rem; border-bottom: 2px dotted var(--muted); }
+  .mock .balance { font-family: var(--font-serif); font-size: 2.1rem; font-weight: 750; letter-spacing: -.03em; margin: 0; }
+  .mock .headline-sub { font-size: .88rem; color: var(--muted); margin: 6px 0 0; text-align: right; }
+  .mock .ledger-section { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .mock .ledger-section > h2 { font-family: var(--font-serif); font-size: 1.15rem; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 10px; }
+  .mock .ledger-section[hidden] { display: none; }
+  .mock .concept-row { border-top: 1px solid var(--line); padding-top: 8px; }
+  .mock .crow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .mock .concept-name { font-family: var(--font-mono); font-size: .92rem; }
+  .mock .right { margin-left: auto; font-size: .95rem; }
+  .mock .mov { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0 3px 40px; font-size: .9rem; }
+  .mock .mov .amt { white-space: nowrap; }
+  .mock .pos { color: var(--income); font-weight: 650; }
+  .mock .neg { color: var(--expense); font-weight: 650; }
+  .mock .unassigned-row { padding: 8px; margin-inline: -8px; border-radius: 6px; }
+  .mock .unassigned-row + .unassigned-row { border-top: 1px solid var(--line); }
+  .mock .unassigned-row:hover, .mock .unassigned-row:focus-within { background: var(--nav-selected); }
+  .mock .rowline { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 2px; font-size: .95rem; }
+  .mock .row-main { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+  .mock .chev { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; min-width: 36px; min-height: 36px; align-items: center; justify-content: center; cursor: pointer; }
+  .mock .chev svg { transition: transform 120ms; }
+  .mock .unassigned-row.open .chev svg, .mock .concept-row.open .chev svg { transform: rotate(90deg); }
+  .mock .detail { display: none; }
+  .mock .open .detail { display: block; }
+  .mock .assign-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; justify-content: flex-end; }
+  .mock .sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 2px; }
+  .mock input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); vertical-align: -3px; }
+  .mock .confirm-panel { border: 1px solid var(--expense); border-radius: var(--radius); padding: 16px 20px; margin-top: 12px; background: var(--surface); }
+  .mock .confirm-panel[hidden] { display: none; }
+  .mock .confirm-panel p { margin: 0; }
+  .mock .inline-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .mock .message-bar { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; }
+  .mock .message-bar[hidden] { display: none; }
+  .mock #message { margin: 0; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: var(--ok-bg); color: var(--ink); flex: 1; font-size: .92rem; }
+  .mock .nc-bar { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; }
+  .mock .nc-bar[hidden] { display: none; }
+  .mock #nc-message { margin: 0; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: var(--err-bg); color: var(--ink); flex: 1; font-size: .92rem; }
+  .mock .anno-row { display: flex; gap: 10px; margin-top: 10px; align-items: flex-start; }
+  .mock .anno-n { flex: none; width: 24px; height: 24px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: .82rem; display: grid; place-items: center; margin-top: 1px; }
+  .mock .anno-row p { margin: 0; font-size: .92rem; }
+  .mock .impl { font-family: var(--font-mono); font-size: .86rem; background: var(--track); border-radius: var(--radius); padding: 12px 16px; margin-top: 10px; overflow-x: auto; white-space: pre; }
+  .mock .new-btn-pulse { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 4px 2px 8px; }
+  .mock-intro { font-size: .92rem; opacity: .85; margin: 0 0 14px; color: CanvasText; }
+  .mock-intro b { font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="mock-intro"><b>Mockup interactivo — issue #31.</b> Pulsa «Enviar a No contable» en «Transferencia puente»: sale la confirmación inline, el grupo desaparece de «Sin asignar», aparece arriba el aviso de descuadre y en la hoja el apartado «No contable». «Deshacer» lo revierte. Los números ①②③④ de abajo explican el porqué de cada pieza.</p>
+
+<div class="mock" id="mock">
+  <div class="nc-bar" id="nc-bar" hidden>
+    <p id="nc-message" role="status"></p>
+    <button class="ghost" type="button">Ver en Movimientos</button>
+  </div>
+
+  <div class="message-bar" id="message-bar" hidden>
+    <p id="message" role="status"></p>
+    <button class="ghost" type="button" id="undo-btn">Deshacer</button>
+  </div>
+
+  <div class="sheet">
+    <div class="monthnav">
+      <div class="mnav-main">
+        <button class="ghost" type="button" aria-label="Mes anterior">‹</button>
+        <h2 class="mlabel num">diciembre 2026</h2>
+        <button class="ghost" type="button" aria-label="Mes siguiente">›</button>
+        <button class="ghost" type="button">Hoy</button>
+      </div>
+      <button class="primary" type="button">Convertir a plan</button>
+    </div>
+
+    <div class="closing">
+      <p style="margin:0">Queda del sueldo</p>
+      <span class="leader" aria-hidden="true"></span>
+      <div class="balance num" id="headline-balance">412,38 €</div>
+    </div>
+    <p class="headline-sub" id="headline-sub">· Sin asignar: 127,50 € (5 mov.)</p>
+
+    <!-- Non-countable: hidden until there are movements (existing behaviour) -->
+    <section class="ledger-section" id="non-countable-section" aria-label="No contable" hidden>
+      <div id="non-countable"></div>
+    </section>
+
+    <section class="ledger-section" aria-label="Sin asignar">
+      <h2>Sin asignar</h2>
+      <p class="note">Asignar mueve los movimientos de este mes a un concepto, crea el concepto en el plan si falta y guarda la equivalencia (texto del extracto → concepto) para la próxima vez.</p>
+      <div id="unassigned"></div>
+      <p class="note" id="unassigned-empty" hidden>Nada sin asignar.</p>
+    </section>
+  </div>
+
+  <div style="margin-top:18px">
+    <div class="anno-row"><span class="anno-n">1</span><p><b>El botón, en la misma fila de acciones del grupo</b> (junto a «Asignar», no flotante ni en una barra nueva): es la alternativa simétrica a asignar — «esto no va a ningún concepto, es dinero que entra y sale». <span class="num">ghost</span>, nunca primario: el primario sigue siendo escaso («Convertir a plan»).</p></div>
+    <div class="anno-row"><span class="anno-n">2</span><p><b>Confirmación inline dentro del grupo</b> (patrón <span class="num">.confirm-panel</span> de «Convertir a plan»), con foco inicial en «Cancelar». Nombra categoría, nº de movimientos e importe total, y deja claro qué se conserva (fecha real/efectiva, importe, nota, tipo) y qué cambia: solo la categoría. El botón de confirmar en <span class="num">.del-confirm</span> (borde rojo de exceso) porque saca dinero de los totales.</p></div>
+    <div class="anno-row"><span class="anno-n">3</span><p><b>Tras confirmar: el grupo sale de «Sin asignar»</b>, el subtítulo del número grande se recalcula, aparece el apartado «No contable» tras Ahorro (con su aviso «⚠ descuadrado» si entra ≠ sale, como ya funciona hoy) y la barra de avisos muestra «Deshacer» pegajoso — misma foto previa (<span class="num">captureGroupRows</span>) que usa «Asignar», sin caducidad.</p></div>
+    <div class="anno-row"><span class="anno-n">4</span><p><b>Sin cambios en Movimientos:</b> los movimientos retagados se ven allí con el interruptor «Mostrar no contables», editables como cualquier otro (su <span class="num">id</span> cambia: la huella incluye la categoría).</p></div>
+
+    <div class="impl">Implementación que implica (core manda, la UI solo invoca):
+  core:  send_unassigned_to_non_countable(conn, month, from_category, kind)
+         + variante *_dated si manda la fecha efectiva (como assign_unassigned)
+         → una transacción: UPDATE transactions SET category='No contable',
+           id = huella recalculada, WHERE mes/tipo/categoría del grupo
+  Tauri: comando send_to_non_countable {month, fromCategory, kind} → {retagged}
+  UI:    botón + confirm-panel por grupo; undo reutiliza el payload "unassign"
+  MCP:   decidir paridad (hoy assign_unassigned rechaza destino no contable)</div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var CHEV = '<svg width="18" height="18" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+    var fmt = function (cents) {
+      var sign = cents < 0 ? "-" : ""; var a = Math.abs(cents);
+      var euros = String(Math.floor(a / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      var c = ("0" + (a % 100)).slice(-2);
+      return sign + euros + "," + c + " €";
+    };
+    var signed = function (cents) { return (cents > 0 ? "+" : cents < 0 ? "-" : "") + fmt(Math.abs(cents)).replace("-", ""); };
+
+    var groups = [
+      { id: "g1", category: "Transferencia puente", kind: "income", total: 8500, sent: false,
+        movs: [
+          { date: "05-12", note: "puente nómina", amt: 4000 },
+          { date: "12-12", note: "puente nómina", amt: 3000 },
+          { date: "19-12", note: "puente nómina · eff 18-12", amt: 1500 }
+        ] },
+      { id: "g2", category: "Pago duplicado tienda", kind: "expense", total: 4250, sent: false,
+        movs: [
+          { date: "09-12", note: "cargo duplicado", amt: -2125 },
+          { date: "09-12", note: "cargo duplicado", amt: -2125 }
+        ] }
+    ];
+
+    var root = document.getElementById("mock");
+    var unassignedEl = document.getElementById("unassigned");
+    var emptyEl = document.getElementById("unassigned-empty");
+    var ncSection = document.getElementById("non-countable-section");
+    var ncEl = document.getElementById("non-countable");
+    var ncBar = document.getElementById("nc-bar");
+    var ncMsg = document.getElementById("nc-message");
+    var msgBar = document.getElementById("message-bar");
+    var msgEl = document.getElementById("message");
+    var subEl = document.getElementById("headline-sub");
+    var lastSent = null;
+
+    function el(tag, cls, text) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text != null) n.textContent = text;
+      return n;
+    }
+
+    function render() {
+      // Headline sub + empty state
+      var alive = groups.filter(function (g) { return !g.sent; });
+      var tot = alive.reduce(function (a, g) { return a + g.total; }, 0);
+      var cnt = alive.reduce(function (a, g) { return a + g.movs.length; }, 0);
+      subEl.textContent = tot > 0 ? "· Sin asignar: " + fmt(tot) + " (" + cnt + " mov.)" : "· Nada sin asignar este mes";
+      emptyEl.hidden = alive.length > 0;
+
+      // Non-countable section + warning bar
+      var sent = groups.filter(function (g) { return g.sent; });
+      var ncIn = 0, ncOut = 0;
+      sent.forEach(function (g) { g.movs.forEach(function (m) { if (m.amt > 0) ncIn += m.amt; else ncOut += -m.amt; }); });
+      var ncCount = sent.reduce(function (a, g) { return a + g.movs.length; }, 0);
+      ncSection.hidden = ncCount === 0;
+      var diff = ncIn - ncOut;
+      ncBar.hidden = !(ncCount > 0 && diff !== 0);
+      if (!ncBar.hidden) {
+        ncMsg.textContent = "⚠ No contable descuadrado en diciembre 2026: entró " + fmt(ncIn) +
+          " y salió " + fmt(ncOut) + " · diferencia de " + signed(diff) + " por cuadrar";
+      }
+      ncEl.replaceChildren();
+      if (ncCount > 0) {
+        var row = el("div", "concept-row open");
+        var crow = el("div", "crow");
+        var name = el("span", "concept-name", "No contable ");
+        if (diff !== 0) name.appendChild(el("span", "tag nc-tag", "descuadrado " + signed(diff)));
+        var right = el("span", "right num", "Entró " + fmt(ncIn) + " · Salió " + fmt(ncOut));
+        crow.append(el("span", null), name, right);
+        row.appendChild(crow);
+        var detail = el("div", "detail");
+        sent.forEach(function (g) {
+          g.movs.forEach(function (m) {
+            var mr = el("div", "mov");
+            mr.appendChild(el("span", null, m.date + " · " + m.note));
+            mr.appendChild(el("span", "amt num " + (m.amt > 0 ? "pos" : "neg"), signed(m.amt)));
+            detail.appendChild(mr);
+          });
+        });
+        detail.appendChild(el("p", "note", "Dinero que entra y sale sin ser tuyo: no suma a ningún bloque ni a «Sin asignar»."));
+        row.appendChild(detail);
+        ncEl.appendChild(row);
+      }
+
+      // Unassigned groups
+      unassignedEl.replaceChildren();
+      alive.forEach(function (g) { unassignedEl.appendChild(renderGroup(g)); });
+    }
+
+    function renderGroup(g) {
+      var block = el("div", "unassigned-row" + (g.id === "g1" ? " open" : ""));
+      block.setAttribute("data-group", g.id);
+      var head = el("div", "rowline");
+      var rowMain = el("span", "row-main");
+      var chev = el("button", "chev"); chev.type = "button"; chev.innerHTML = CHEV;
+      chev.setAttribute("aria-label", "Ver movimientos de " + g.category + " (" + g.movs.length + ")");
+      chev.addEventListener("click", function () { block.classList.toggle("open"); });
+      var label = el("label", "concept-name");
+      var cb = document.createElement("input"); cb.type = "checkbox";
+      cb.setAttribute("aria-label", "Seleccionar «" + g.category + "» para asignar en lote");
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(" " + g.category + " "));
+      var tag = el("span", "tag " + (g.kind === "income" ? "kind-income" : "kind-expense"), g.kind === "income" ? "Ingreso" : "Gasto");
+      label.appendChild(tag);
+      label.appendChild(document.createTextNode(" · " + g.movs.length + " movimientos"));
+      rowMain.append(chev, label);
+      head.append(rowMain, el("span", "num", fmt(g.total)));
+      block.appendChild(head);
+
+      var detail = el("div", "detail");
+      g.movs.forEach(function (m) {
+        var mr = el("div", "mov");
+        mr.appendChild(el("span", null, m.date + " · " + m.note));
+        mr.appendChild(el("span", "amt num " + (m.amt > 0 ? "pos" : "neg"), g.kind === "income" ? signed(m.amt) : fmt(-m.amt)));
+        detail.appendChild(mr);
+      });
+      block.appendChild(detail);
+
+      var controls = el("div", "assign-row");
+      var picker = el("select", "ledger-select");
+      picker.setAttribute("aria-label", "Destino para " + g.category);
+      picker.innerHTML = '<option value="">(elige destino)</option><option>Alquiler</option><option>Compra</option><option value="__new__">+ Nuevo concepto…</option>';
+      var assignBtn = el("button", "ghost", "Asignar"); assignBtn.type = "button";
+      var sep = el("span", "sep");
+      var ncBtn = el("button", "ghost" + (g.id === "g1" ? " new-btn-pulse" : ""), "Enviar a No contable");
+      ncBtn.type = "button";
+      ncBtn.setAttribute("aria-label", "Enviar los " + g.movs.length + " movimientos de «" + g.category + "» (" + fmt(g.total) + ") a la categoría reservada «No contable»");
+      controls.append(picker, assignBtn, sep, ncBtn);
+      block.appendChild(controls);
+
+      var panel = el("div", "confirm-panel"); panel.hidden = true;
+      panel.appendChild(el("p", null,
+        "Enviar a «No contable» los " + g.movs.length + " movimientos de «" + g.category + "» (" + fmt(g.total) +
+        ") de diciembre de 2026? Conservarán fecha (real y efectiva), importe, nota y tipo; solo cambia la categoría. " +
+        "Dejarán de contar en los totales y se verán en el apartado «No contable». Podrás deshacerlo desde la barra de avisos."));
+      var actions = el("div", "inline-actions");
+      var cancelBtn = el("button", "ghost", "Cancelar"); cancelBtn.type = "button";
+      var confirmBtn = el("button", "ghost del-confirm", "Sí, enviar a No contable"); confirmBtn.type = "button";
+      actions.append(cancelBtn, confirmBtn);
+      panel.appendChild(actions);
+      block.appendChild(panel);
+
+      ncBtn.addEventListener("click", function () {
+        panel.hidden = false; controls.hidden = true; cancelBtn.focus();
+      });
+      cancelBtn.addEventListener("click", function () {
+        panel.hidden = true; controls.hidden = false; ncBtn.focus();
+      });
+      panel.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") { panel.hidden = true; controls.hidden = false; ncBtn.focus(); }
+      });
+      confirmBtn.addEventListener("click", function () {
+        g.sent = true; lastSent = g;
+        msgEl.textContent = "Enviado a «No contable»: " + g.movs.length + " movimientos de «" + g.category + "» (" + fmt(g.total) + ")";
+        msgBar.hidden = false;
+        render();
+        document.getElementById("undo-btn").focus();
+      });
+      return block;
+    }
+
+    document.getElementById("undo-btn").addEventListener("click", function () {
+      if (!lastSent) return;
+      lastSent.sent = false;
+      var g = lastSent; lastSent = null;
+      msgBar.hidden = true;
+      render();
+      var restored = unassignedEl.querySelector('[data-group="' + g.id + '"] .ghost');
+      if (restored) restored.focus();
+    });
+
+    render();
+  })();
+</script>
+</body>
+</html>
