@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup issue #31 — Movimientos con los retaggeados a «No contable»</title>
+<style>
+  .mock {
+    --font-serif: ui-serif, Georgia, "Noto Serif", serif;
+    --font-mono: ui-monospace, "DejaVu Sans Mono", "Noto Sans Mono", monospace;
+    --surface: #f7f3e8; --ink: #211d16; --muted: #6b6353;
+    --line: #cfc4a8; --accent: #146c43; --accent-ink: #ffffff; --expense: #b3261e;
+    --income: #146c43; --radius: 6px;
+    --track: #e4dcc6; --focus-ring: #33526b;
+    --nav-selected: #e7dfc9;
+    --accent-hover: #0f5937; --ok-bg: #dfeadd; --err-bg: #f3ddd4;
+    --shadow: 0 10px 30px rgba(33, 29, 22, .14);
+    color: var(--ink);
+    font: 1rem/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    .mock {
+      --surface: #1b1813; --ink: #ece5d4; --muted: #a89d86;
+      --line: #3d362a; --accent: #4cc38a; --accent-ink: #10130d; --expense: #e0705a; --income: #4cc38a;
+      --track: #2c2618; --focus-ring: #9db8cc; --nav-selected: #2a251b;
+      --accent-hover: #63d69c; --ok-bg: #1e3324; --err-bg: #2e1d17;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .45);
+    }
+  }
+  .mock * { box-sizing: border-box; }
+  .mock button { font: inherit; cursor: pointer; }
+  .mock button:focus-visible, .mock input:focus-visible, .mock select:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+  .mock .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .mock .note { font-size: .88rem; color: var(--muted); margin: 4px 0 0; }
+  .mock .ghost { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-weight: 600; min-height: 36px; }
+  .mock .ghost:hover { background: var(--track); }
+  .mock .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; min-height: 36px; }
+  .mock .primary:hover { background: var(--accent-hover); }
+  .mock .del { background: none; border: 0; color: var(--expense); font-weight: 700; padding: 6px 10px; min-height: 36px; min-width: 36px; }
+  .mock .tag { font-size: .78rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); white-space: nowrap; }
+  .mock .tag.kind-income { color: var(--income); border-color: var(--income); background: var(--ok-bg); font-weight: 650; }
+  .mock .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+  .mock h2 { font-family: var(--font-serif); font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -.02em; font-weight: 700; }
+  .mock input[type="text"], .mock input[type="search"], .mock input[type="date"] {
+    font: inherit; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--muted); border-radius: 8px; padding: .35rem .5rem; min-height: 36px;
+  }
+  .mock .ledger-select {
+    appearance: none; -webkit-appearance: none; font-family: var(--font-mono); font-size: .9rem; color: var(--ink);
+    background-color: var(--surface); border: 1px solid var(--muted); border-radius: 6px;
+    padding: 7px 30px 7px 10px; min-height: 36px; max-width: 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4-4' fill='none' stroke='%236b6353' stroke-width='2'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 9px center;
+  }
+  @media (prefers-color-scheme: dark) {
+    .mock .ledger-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4-4' fill='none' stroke='%23a89d86' stroke-width='2'/%3E%3C/svg%3E"); }
+  }
+  .mock .inline-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  .mock .inline-actions label { display: inline-flex; gap: 6px; align-items: center; min-height: 36px; font-size: .95rem; }
+  .mock input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .mock .table-scroll { overflow-x: auto; margin-top: 12px; }
+  .mock table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  .mock th { text-align: left; color: var(--muted); font-weight: 600; font-size: .82rem; padding: 6px; border-bottom: 1px solid var(--line); }
+  .mock td { padding: 7px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; vertical-align: middle; }
+  .mock td.amt { text-align: right; font-weight: 650; white-space: nowrap; }
+  .mock td.date { color: var(--muted); white-space: nowrap; }
+  .mock .pos { color: var(--income); font-weight: 650; }
+  .mock .neg { color: var(--expense); font-weight: 650; }
+  .mock .row-actions { display: flex; gap: 4px; align-items: center; }
+  .mock tr.nc-row td { background: var(--nav-selected); }
+  .mock .nc-cat { font-weight: 650; }
+  .mock .edit-input { max-width: 100%; }
+  .mock td.amt .edit-input { width: 6.5rem; }
+  .mock .anno-row { display: flex; gap: 10px; margin-top: 10px; align-items: flex-start; }
+  .mock .anno-n { flex: none; width: 24px; height: 24px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: .82rem; display: grid; place-items: center; margin-top: 1px; }
+  .mock .anno-row p { margin: 0; font-size: .92rem; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 4px 2px 8px; }
+  .mock-intro { font-size: .92rem; opacity: .85; margin: 0 0 14px; color: CanvasText; }
+  .mock-intro b { font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="mock-intro"><b>Mockup — pestaña Movimientos tras el envío del issue #31.</b> Empieza con el interruptor apagado (como viene por defecto): los 5 movimientos retaggeados no se ven y la nota bajo la tabla lo dice. Marca «Mostrar no contables» y aparecen intercalados por fecha. Prueba también «Editar» en una fila «No contable» y devuelve la categoría a «Transferencia puente» al guardar.</p>
+
+<div class="mock" id="mock">
+  <div class="panel">
+    <h2>Movimientos</h2>
+    <p id="summary" class="num" style="margin:4px 0 0"></p>
+    <p class="note">El resumen es global (todos los meses) y no incluye los movimientos «No contable»; los filtros de abajo solo afectan a la lista.</p>
+
+    <div class="inline-actions">
+      <label>Mes
+        <select id="tx-month-filter" class="ledger-select" aria-label="Filtrar por mes">
+          <option value="">Todos</option>
+          <option value="2026-12" selected>diciembre 2026</option>
+          <option value="2026-11">noviembre 2026</option>
+        </select>
+      </label>
+      <label>Buscar <input id="tx-search" type="search" placeholder="categoría o nota" aria-label="Buscar en categoría o nota"></label>
+      <label><input type="checkbox" id="tx-show-non-countable"> Mostrar no contables</label>
+      <label><input type="checkbox" id="tx-date-effective"> Por fecha efectiva</label>
+      <button class="ghost" id="clear-filters" type="button" hidden>Quitar filtros</button>
+    </div>
+
+    <div class="table-scroll">
+      <table id="movements-table">
+        <thead><tr><th scope="col">Fecha</th><th scope="col">Categoría del extracto</th><th scope="col">Nota</th><th scope="col">Importe</th><th scope="col">Origen</th><th scope="col">Acciones</th></tr></thead>
+        <tbody id="list"></tbody>
+      </table>
+    </div>
+    <p class="note" id="movements-note"></p>
+  </div>
+
+  <div style="margin-top:18px">
+    <div class="anno-row"><span class="anno-n">1</span><p><b>Nada nuevo que construir aquí:</b> el interruptor «Mostrar no contables», el aviso «5 movimiento(s) «No contable» oculto(s) entre los cargados» y la exclusión del resumen ya funcionan hoy (categoría reservada en core). El issue solo <i>alimenta</i> esa categoría desde Presupuesto.</p></div>
+    <div class="anno-row"><span class="anno-n">2</span><p><b>Al mostrarlos</b> (o al llegar desde el «Ver en Movimientos» del aviso ⚠ de Presupuesto, que ya activa el interruptor) aparecen <b>intercalados por fecha</b>, no agrupados ni al final. Lo único distinto en la fila es la celda de categoría: «No contable». Nota, fecha efectiva (etiqueta <span class="num">eff</span>), importe con signo y origen («Agente») quedan intactos. El resumen global y el desglose por mes bajo la tabla los siguen excluyendo siempre.</p></div>
+    <div class="anno-row"><span class="anno-n">3</span><p><b>Editar una fila retaggeada funciona igual que cualquier otra:</b> si devuelves la categoría a «Transferencia puente», la fila vuelve a contar en totales al momento (y si el interruptor está apagado, desaparece de la lista). Ojo: la categoría original <b>no</b> se conserva en la fila — solo queda en la nota si la traía —, así que el camino cómodo de vuelta es el «Deshacer» en bloque de Presupuesto, no este.</p></div>
+    <div class="anno-row"><span class="anno-n">4</span><p><b>Buscar:</b> «puente» encuentra las notas solo con el interruptor activado; buscar la categoría antigua ya no devuelve nada, porque la categoría ahora es «No contable». Sin cambios de contrato: <span class="num">list_transactions</span> ya devuelve el campo tal cual.</p></div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var MONTH_SHORT = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+    function fmt(cents) {
+      var sign = cents < 0 ? "-" : ""; var a = Math.abs(cents);
+      var euros = String(Math.floor(a / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      var c = ("0" + (a % 100)).slice(-2);
+      return sign + euros + "," + c + " €";
+    }
+    function signedCents(cents) {
+      if (cents > 0) return "+" + fmt(cents);
+      if (cents < 0) return "-" + fmt(-cents);
+      return fmt(0);
+    }
+    function movementDate(iso) {
+      return iso.slice(8, 10) + " " + MONTH_SHORT[Number(iso.slice(5, 7)) - 1];
+    }
+    function isNc(cat) { return cat.trim().toLowerCase() === "no contable"; }
+
+    // State after the Presupuesto action in the previous mockup: countable
+    // rows + the 5 retagged ones (category replaced, everything else intact).
+    var txs = [
+      { id: 1, date: "2026-12-19", effective_date: "2026-12-18", kind: "income", amount_cents: 1500, category: "No contable", note: "puente nómina", source: "agent" },
+      { id: 2, date: "2026-12-12", effective_date: null, kind: "income", amount_cents: 3000, category: "No contable", note: "puente nómina", source: "agent" },
+      { id: 3, date: "2026-12-10", effective_date: null, kind: "expense", amount_cents: 8520, category: "Compra", note: "Mercadona", source: "agent" },
+      { id: 4, date: "2026-12-09", effective_date: null, kind: "expense", amount_cents: 2125, category: "No contable", note: "cargo duplicado", source: "agent" },
+      { id: 5, date: "2026-12-09", effective_date: null, kind: "expense", amount_cents: 2125, category: "No contable", note: "cargo duplicado", source: "agent" },
+      { id: 8, date: "2026-12-05", effective_date: null, kind: "income", amount_cents: 4000, category: "No contable", note: "puente nómina", source: "agent" },
+      { id: 6, date: "2026-12-05", effective_date: null, kind: "expense", amount_cents: 75000, category: "Alquiler", note: "", source: "manual" },
+      { id: 7, date: "2026-12-01", effective_date: null, kind: "income", amount_cents: 210000, category: "Nómina", note: "", source: "manual" }
+    ];
+    var editingId = null;
+
+    var listEl = document.getElementById("list");
+    var noteEl = document.getElementById("movements-note");
+    var summaryEl = document.getElementById("summary");
+    var showNcEl = document.getElementById("tx-show-non-countable");
+    var dateEffEl = document.getElementById("tx-date-effective");
+    var monthEl = document.getElementById("tx-month-filter");
+    var searchEl = document.getElementById("tx-search");
+    var clearEl = document.getElementById("clear-filters");
+
+    function el(tag, cls, text) {
+      var n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text != null) n.textContent = text;
+      return n;
+    }
+    function imputed(tx) { return dateEffEl.checked && tx.effective_date ? tx.effective_date : tx.date; }
+
+    function renderSummary() {
+      var countable = txs.filter(function (tx) { return !isNc(tx.category); });
+      var inc = countable.filter(function (tx) { return tx.kind === "income"; }).reduce(function (s, tx) { return s + tx.amount_cents; }, 0);
+      var exp = countable.filter(function (tx) { return tx.kind !== "income"; }).reduce(function (s, tx) { return s + tx.amount_cents; }, 0);
+      summaryEl.textContent = "Todos los meses — Ingresos: " + fmt(inc) + " · Gastos: " + fmt(exp) + " · Movimientos: " + countable.length;
+    }
+
+    function render() {
+      renderSummary();
+      var q = searchEl.value.trim().toLowerCase();
+      var showNc = showNcEl.checked;
+      var ordered = txs.slice().sort(function (a, b) {
+        var da = imputed(a), db = imputed(b);
+        return da < db ? 1 : da > db ? -1 : 0;
+      });
+      var visible = ordered.filter(function (tx) {
+        return (showNc || !isNc(tx.category)) &&
+          (!monthEl.value || imputed(tx).slice(0, 7) === monthEl.value) &&
+          (!q || tx.category.toLowerCase().includes(q) || (tx.note || "").toLowerCase().includes(q));
+      });
+      var hiddenNc = showNc ? 0 : txs.filter(function (tx) { return isNc(tx.category); }).length;
+
+      listEl.replaceChildren();
+      visible.forEach(function (tx) {
+        listEl.appendChild(tx.id === editingId ? renderEditRow(tx) : renderRow(tx));
+      });
+      if (!visible.length) {
+        var tr = el("tr"); var td = el("td", null, "Sin movimientos con este filtro.");
+        td.colSpan = 6; tr.appendChild(td); listEl.appendChild(tr);
+      }
+
+      var parts = [];
+      if (monthEl.value) {
+        var inMonth = txs.filter(function (tx) { return imputed(tx).slice(0, 7) === monthEl.value && !isNc(tx.category); });
+        var inc = inMonth.filter(function (tx) { return tx.kind === "income"; }).reduce(function (s, tx) { return s + tx.amount_cents; }, 0);
+        var exp = inMonth.filter(function (tx) { return tx.kind !== "income"; }).reduce(function (s, tx) { return s + tx.amount_cents; }, 0);
+        parts.push("Mes " + monthEl.value + " (solo los " + txs.length + " más recientes cargados, sin no contables" + (dateEffEl.checked ? ", por fecha efectiva" : "") + "): ingresos " + fmt(inc) + " · gastos " + fmt(exp));
+      }
+      if (hiddenNc) parts.push(hiddenNc + " movimiento(s) «No contable» oculto(s) entre los cargados");
+      if (visible.length !== txs.length) parts.push(visible.length + " de " + txs.length + " cargados coinciden con el filtro");
+      noteEl.textContent = parts.join(" · ");
+      clearEl.hidden = !(monthEl.value || searchEl.value);
+    }
+
+    function renderRow(tx) {
+      var tr = el("tr");
+      if (isNc(tx.category)) tr.className = "nc-row";
+      var tdDate = el("td", "date num", movementDate(tx.date));
+      tdDate.title = tx.date;
+      if (tx.effective_date && tx.effective_date !== tx.date) {
+        tdDate.title = tx.date + " · efectiva " + tx.effective_date;
+        tdDate.appendChild(document.createElement("br"));
+        tdDate.appendChild(el("span", "tag kind-income", "eff " + movementDate(tx.effective_date)));
+      }
+      var tdCat = el("td", isNc(tx.category) ? "nc-cat" : null, tx.category);
+      var tdNote = el("td", null, tx.note || "");
+      var signed = tx.kind === "income" ? tx.amount_cents : -tx.amount_cents;
+      var tdAmt = el("td", "amt num " + (tx.kind === "income" ? "pos" : "neg"), signedCents(signed));
+      var tdSrc = el("td");
+      tdSrc.appendChild(el("span", "tag", tx.source === "manual" ? "Manual" : "Agente"));
+      var tdAct = el("td");
+      var wrap = el("div", "row-actions");
+      var editBtn = el("button", "ghost", "Editar"); editBtn.type = "button";
+      editBtn.addEventListener("click", function () { editingId = tx.id; render(); });
+      var delBtn = el("button", "del", "×"); delBtn.type = "button";
+      delBtn.setAttribute("aria-label", "Borrar movimiento " + tx.category + " " + fmt(tx.amount_cents));
+      delBtn.addEventListener("click", function () {
+        txs = txs.filter(function (t) { return t.id !== tx.id; });
+        render();
+      });
+      wrap.append(editBtn, delBtn);
+      tdAct.appendChild(wrap);
+      tr.append(tdDate, tdCat, tdNote, tdAmt, tdSrc, tdAct);
+      return tr;
+    }
+
+    function renderEditRow(tx) {
+      var tr = el("tr");
+      if (isNc(tx.category)) tr.className = "nc-row";
+      var dateIn = el("input", "edit-input"); dateIn.type = "date"; dateIn.value = tx.date;
+      dateIn.setAttribute("aria-label", "Fecha del movimiento");
+      var effIn = el("input", "edit-input"); effIn.type = "date"; effIn.value = tx.effective_date || "";
+      effIn.setAttribute("aria-label", "Fecha efectiva (vacía: la fecha real)");
+      var tdDate = el("td"); tdDate.append(dateIn, document.createElement("br"), effIn);
+
+      var catIn = el("input", "edit-input"); catIn.type = "text"; catIn.value = tx.category;
+      catIn.setAttribute("aria-label", "Categoría del extracto");
+      var tdCat = el("td"); tdCat.appendChild(catIn);
+
+      var noteIn = el("input", "edit-input"); noteIn.type = "text"; noteIn.value = tx.note || "";
+      noteIn.setAttribute("aria-label", "Nota");
+      var tdNote = el("td"); tdNote.appendChild(noteIn);
+
+      var kindSel = el("select", "edit-input ledger-select");
+      kindSel.setAttribute("aria-label", "Tipo");
+      [["expense", "Gasto"], ["income", "Ingreso"]].forEach(function (pair) {
+        var o = el("option", null, pair[1]); o.value = pair[0];
+        if (tx.kind === pair[0]) o.selected = true;
+        kindSel.appendChild(o);
+      });
+      var amtIn = el("input", "amt num edit-input"); amtIn.type = "text";
+      amtIn.value = String(Math.floor(tx.amount_cents / 100)) + "," + ("0" + (tx.amount_cents % 100)).slice(-2);
+      amtIn.setAttribute("aria-label", "Importe en euros");
+      var tdAmt = el("td", "amt"); tdAmt.append(kindSel, document.createTextNode(" "), amtIn, document.createTextNode(" €"));
+
+      var tdSrc = el("td");
+      tdSrc.appendChild(el("span", "tag", tx.source === "manual" ? "Manual" : "Agente"));
+
+      var tdAct = el("td");
+      var wrap = el("div", "row-actions");
+      var save = el("button", "primary", "Guardar"); save.type = "button";
+      var cancel = el("button", "ghost", "Cancelar"); cancel.type = "button";
+      save.addEventListener("click", function () {
+        var cents = Math.round(parseFloat(amtIn.value.replace(/\./g, "").replace(",", ".")) * 100);
+        if (cents > 0) tx.amount_cents = cents;
+        tx.date = dateIn.value || tx.date;
+        tx.effective_date = effIn.value ? effIn.value : null;
+        tx.category = catIn.value.trim() || tx.category;
+        tx.note = noteIn.value;
+        tx.kind = kindSel.value;
+        editingId = null;
+        render();
+      });
+      cancel.addEventListener("click", function () { editingId = null; render(); });
+      wrap.append(save, cancel);
+      tdAct.appendChild(wrap);
+
+      tr.append(tdDate, tdCat, tdNote, tdAmt, tdSrc, tdAct);
+      return tr;
+    }
+
+    showNcEl.addEventListener("change", render);
+    dateEffEl.addEventListener("change", render);
+    monthEl.addEventListener("change", render);
+    searchEl.addEventListener("input", render);
+    clearEl.addEventListener("click", function () {
+      monthEl.value = ""; searchEl.value = ""; showNcEl.checked = false; editingId = null; render();
+    });
+
+    render();
+  })();
+</script>
+</body>
+</html>

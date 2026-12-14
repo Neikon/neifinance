@@ -72,15 +72,20 @@ function mockBridge() {
   // Stateful budget items so upsert_budget_item edits show up on refresh.
   const budgetItems = [
     { section: "needs", name: "Exceso", planned_cents: 1000, real_cents: 2500, movements: [
-      { date: "2026-12-02", category: "Exceso", note: "Extra", amount_cents: 2500 } ] },
+      { id: "t7", date: "2026-12-02", category: "Exceso", note: "Extra", amount_cents: 2500, effective_date: null } ] },
     { section: "wants", name: "Ocio", planned_cents: 15000, real_cents: 6590, movements: [
-      { date: "2026-12-06", category: "Ocio", note: "Cine", amount_cents: 2400 },
-      { date: "2026-12-14", category: "Ocio", note: "Terraza", amount_cents: 4190 } ] }];
+      { id: "t5", date: "2026-12-06", category: "Ocio", note: "Cine", amount_cents: 2400, effective_date: null },
+      { id: "t6", date: "2026-12-14", category: "Ocio", note: "Terraza", amount_cents: 4190, effective_date: null } ] }];
   const mockTxs = [
     { id: "t1", date: "2026-12-10", kind: "expense", amount_cents: 4120, category: "Supermercado", note: "", effective_date: null, source: "manual", created_at: "2026-12-10T00:00:00.000Z" },
     { id: "t2", date: "2026-12-03", kind: "income", amount_cents: 10000, category: "No contable", note: "móvil", effective_date: null, source: "manual", created_at: "2026-12-03T00:00:00.000Z" },
     { id: "t3", date: "2026-12-04", kind: "expense", amount_cents: 9700, category: "No contable", note: "móvil", effective_date: null, source: "manual", created_at: "2026-12-04T00:00:00.000Z" },
     { id: "t0", date: "2026-11-29", kind: "income", amount_cents: 180000, category: "Sueldo", note: "Nómina diciembre", effective_date: "2026-12-01", source: "agent", created_at: "2026-11-29T00:00:00.000Z" },
+    { id: "t5", date: "2026-12-06", kind: "expense", amount_cents: 2400, category: "Ocio", note: "Cine", effective_date: null, source: "agent", created_at: "2026-12-06T00:00:00.000Z" },
+    { id: "t6", date: "2026-12-14", kind: "expense", amount_cents: 4190, category: "Ocio", note: "Terraza", effective_date: null, source: "agent", created_at: "2026-12-14T00:00:00.000Z" },
+    { id: "t7", date: "2026-12-02", kind: "expense", amount_cents: 2500, category: "Exceso", note: "Extra", effective_date: null, source: "agent", created_at: "2026-12-02T00:00:00.000Z" },
+    { id: "t8", date: "2026-12-05", kind: "expense", amount_cents: 1000, category: "Comercio raro", note: "Compra A", effective_date: null, source: "agent", created_at: "2026-12-05T00:00:00.000Z" },
+    { id: "t9", date: "2026-12-09", kind: "expense", amount_cents: 234, category: "Comercio raro", note: "Compra B", effective_date: null, source: "agent", created_at: "2026-12-09T00:00:00.000Z" },
   ];
   window.__invokeCalls = [];
   async function invoke(cmd, args = {}) {
@@ -173,13 +178,13 @@ function mockBridge() {
           items: budgetItems.map((i) => ({ ...i })),
           buckets: [bucket("needs"), bucket("wants"), bucket("savings")],
           unassigned: [{ category: "Comercio raro", kind: "expense", total_cents: 1234, count: 2, movements: [
-            { date: "2026-12-05", category: "Comercio raro", note: "Compra A", amount_cents: 1000, effective_date: null },
-            { date: "2026-12-09", category: "Comercio raro", note: "Compra B", amount_cents: 234, effective_date: null } ] }],
+            { id: "t8", date: "2026-12-05", category: "Comercio raro", note: "Compra A", amount_cents: 1000, effective_date: null },
+            { date: "2026-12-09", id: "t9", category: "Comercio raro", note: "Compra B", amount_cents: 234, effective_date: null } ] }],
           non_countable: {
             income_cents: 10000, expense_cents: 9700, difference_cents: 300,
             movements: [
-              { date: "2026-12-03", kind: "income", category: "No contable", note: "móvil", amount_cents: 10000 },
-              { date: "2026-12-04", kind: "expense", category: "No contable", note: "móvil", amount_cents: 9700 },
+              { id: "t2", date: "2026-12-03", kind: "income", category: "No contable", note: "móvil", amount_cents: 10000 },
+              { id: "t3", date: "2026-12-04", kind: "expense", category: "No contable", note: "móvil", amount_cents: 9700 },
             ],
           },
         };
@@ -246,6 +251,18 @@ try {
   check("desplegable lista los movimientos exactos",
     detailText.includes("Cine") && detailText.includes("24,00 €") && detailText.includes("Terraza"));
   check("sin fila «Total real» redundante", !detailText.includes("Total real"));
+  // Lápiz en el detalle: salta a Movimientos con la edición de ese movimiento
+  // ya abierta en su fila (destellada), sin pasar por el botón Editar de allí.
+  await ocioDetail.getByRole("button", { name: /Editar movimiento Ocio 24,00/ }).click();
+  await page.waitForFunction(() => document.querySelector('[data-tx-id="t5"].mov-goto-flash'));
+  check("el lápiz del detalle abre la edición en Movimientos",
+    ((await page.locator('#list tr[data-tx-id="t5"]').getAttribute("class")) || "").includes("mov-goto-flash")
+    && (await page.locator('[aria-label="Categoría del extracto"]').inputValue()) === "Ocio"
+    && (await page.locator('[aria-label="Importe en euros"]').inputValue()) === "24,00");
+  await page.locator('#list tr[data-tx-id="t5"]').getByRole("button", { name: "Cancelar" }).click();
+  await page.click('[data-tab="presupuesto"]');
+  await page.waitForFunction(() =>
+    document.querySelector("#tab-presupuesto")?.getAttribute("aria-selected") === "true");
   // Over-plan spending turns the real red and says so in the tooltip.
   const excesoRatio = page.locator(".concept-row", { hasText: "Exceso" }).locator(".ratio");
   check("real por encima del plan va en rojo",
@@ -396,6 +413,18 @@ try {
   check("sin asignar: el desplegable lista sus movimientos exactos",
     unText.includes("Compra A") && unText.includes("10,00 €")
     && unText.includes("Compra B") && unText.includes("2,34 €"));
+  // El lápiz de «No contable» activa «Ver no contables» al saltar (si no, la
+  // fila quedaría oculta) y abre su edición; al cancelar se restaura.
+  await ncDetail.getByRole("button", { name: /Editar movimiento No contable 100,00/ }).click();
+  await page.waitForFunction(() => document.querySelector('[data-tx-id="t2"].mov-goto-flash'));
+  check("el lápiz de No contable salta mostrándolos y editando el movimiento",
+    await page.locator("#tx-show-non-countable").isChecked()
+    && (await page.locator('[aria-label="Categoría del extracto"]').inputValue()) === "No contable");
+  await page.locator('#list tr[data-tx-id="t2"]').getByRole("button", { name: "Cancelar" }).click();
+  await page.click("#tx-show-non-countable");
+  await page.click('[data-tab="presupuesto"]');
+  await page.waitForFunction(() =>
+    document.querySelector("#tab-presupuesto")?.getAttribute("aria-selected") === "true");
   await page.click('[data-tab="movimientos"]');
   await page.waitForFunction(() =>
     document.querySelector("#list")?.textContent.includes("Supermercado"));

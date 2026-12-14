@@ -223,7 +223,10 @@
   .ghead:first-child { margin-top: 0; }
   .ghead span:first-child { white-space: pre-wrap; overflow-wrap: anywhere; }
   .mov { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .mov .amt { color: var(--ink); }
+  .mov .amt { color: var(--ink); margin-left: auto; }
+  .mov-edit { background: none; border: 1px solid transparent; border-radius: 8px; color: var(--muted); min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; line-height: 1; flex: none; }
+  .mov-edit:hover, .mov-edit:focus-visible { color: var(--ink); border-color: var(--line); background: var(--surface); }
+  #movements-table tr.mov-goto-flash td { background: var(--ok-bg); }
   .monthnav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .mnav-main { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; }
   .mnav-actions { display: flex; gap: 8px; flex: 1 1 auto; justify-content: flex-end; align-items: center; }
@@ -1174,6 +1177,44 @@
     dateIn.select && dateIn.select();
   }
 
+  // Pencil button on a Presupuesto detail row: jumps to that exact movement
+  // in Movimientos and opens its inline edit there. A row without id (older
+  // shapes) gets no button rather than a guess.
+  function movEditBtn(mov, isNonCountable) {
+    if (!mov || !mov.id) return null;
+    const btn = h("button", "mov-edit");
+    btn.type = "button";
+    btn.title = "Editar movimiento";
+    btn.setAttribute("aria-label", "Editar movimiento " + mov.category + " " + formatCents(mov.amount_cents) + " (" + movementDate(mov.date) + ")");
+    const glyph = h("span", null, "✎");
+    glyph.setAttribute("aria-hidden", "true");
+    btn.appendChild(glyph);
+    btn.addEventListener("click", () => gotoEditTransaction(mov.id, isNonCountable));
+    return btn;
+  }
+
+  async function gotoEditTransaction(id, isNonCountable) {
+    monthFilterEl.value = ""; movMonth = "";
+    searchEl.value = ""; movSearch = "";
+    if (isNonCountable) showNcEl.checked = true;
+    showTab("movimientos");
+    if (!movTxs.some((tx) => tx.id === id)) {
+      movLimit = 1000;
+      lastSignature = null;
+    }
+    await refresh(true).catch(() => {});
+    renderMovements();
+    const tr = [...listEl.querySelectorAll("tr")].find((r) => r.dataset.txId === id);
+    const tx = movTxs.find((t) => t.id === id);
+    if (!tr || !tx) {
+      showError("No se encuentra ese movimiento entre los cargados en Movimientos.");
+      return;
+    }
+    tr.classList.add("mov-goto-flash");
+    tr.scrollIntoView({ block: "center" });
+    editTransaction(tx, tr, [...tr.children]);
+  }
+
   function renderMovements() {
     const q = movSearch.trim().toLowerCase();
     const showNc = showNcEl.checked;
@@ -1643,6 +1684,8 @@
             + (mov.effective_date && mov.effective_date !== mov.date ? " · eff " + movementDate(mov.effective_date) : "")
             + (mov.note ? " · " + mov.note : "")),
           h("span", "amt num", signed ? signedCents(mov.amount_cents) : formatCents(mov.amount_cents)));
+        const editBtn = movEditBtn(mov, false);
+        if (editBtn) mr.appendChild(editBtn);
         det.appendChild(mr);
       }
     }
@@ -2117,6 +2160,8 @@
             + (mov.effective_date && mov.effective_date !== mov.date ? " · eff " + movementDate(mov.effective_date) : "")
             + (mov.note ? " · " + mov.note : "")),
           h("span", "amt num " + (mov.kind === "income" ? "pos" : "neg"), signedCents(amt)));
+        const ncEditBtn = movEditBtn(mov, true);
+        if (ncEditBtn) mr.appendChild(ncEditBtn);
         ncDetail.appendChild(mr);
       }
       ncDetail.appendChild(h("p", "note", "Dinero que entra y sale sin ser tuyo: no suma a ningún bloque ni a «Sin asignar»."));
