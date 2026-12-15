@@ -214,6 +214,7 @@ impl NeiFinance {
                 category: p.category.clone(),
                 note: p.note.clone(),
                 effective_date: p.effective_date.clone(),
+                section: None,
             };
             // Validate first: invalid input must not even create the DB file.
             validate_new_tx(&tx)?;
@@ -257,6 +258,7 @@ impl NeiFinance {
                     note: p.note.clone(),
                     source: p.source.clone(),
                     effective_date: p.effective_date.clone(),
+                    section: None,
                 },
                 created_at: p.created_at.clone(),
             };

@@ -24,6 +24,10 @@ pub struct NewTx {
     /// fingerprint (dedupe stays on the real `date`).
     #[serde(default)]
     pub effective_date: Option<String>,
+    /// Optional budget section: `ingresos|needs|wants|savings|non_countable`.
+    /// Absent = unassigned. Never part of the fingerprint.
+    #[serde(default)]
+    pub section: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -45,6 +49,9 @@ pub struct Tx {
     /// Effective date if one was set (see `NewTx::effective_date`).
     #[serde(default)]
     pub effective_date: Option<String>,
+    /// Budget section if one was set (see `NewTx::section`).
+    #[serde(default)]
+    pub section: Option<String>,
 }
 
 /// A deleted transaction plus its original `created_at`, so undo can
@@ -186,7 +193,8 @@ pub fn open_db(path: &Path) -> Result<Connection, String> {
              note TEXT NOT NULL DEFAULT '', \
              source TEXT NOT NULL, \
              created_at TEXT NOT NULL, \
-             effective_date TEXT)",
+             effective_date TEXT, \
+             section TEXT)",
     )
     .map_err(|e| e.to_string())?;
     // Existing DBs predate effective_date: add it empty (= use `date`).
@@ -199,6 +207,18 @@ pub fn open_db(path: &Path) -> Result<Connection, String> {
         .map_err(|e| e.to_string())?;
     if has_effective == 0 {
         conn.execute("ALTER TABLE transactions ADD COLUMN effective_date TEXT", [])
+            .map_err(|e| e.to_string())?;
+    }
+    // Same for `section` (added later; NULL = unassigned).
+    let has_section: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name = 'section'",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    if has_section == 0 {
+        conn.execute("ALTER TABLE transactions ADD COLUMN section TEXT", [])
             .map_err(|e| e.to_string())?;
     }
     conn.execute_batch(
@@ -367,6 +387,26 @@ pub fn effective_date_of(tx: &NewTx) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Validates an optional transaction section against its kind and returns
+/// it normalized (trimmed, lowercase). `None` stays `None` (unassigned);
+/// an unknown section or a kind mismatch is an error with no write.
+pub fn validate_tx_section(section: Option<&str>, kind: &str) -> Result<Option<String>, String> {
+    let Some(raw) = section else {
+        return Ok(None);
+    };
+    let section = normalize(raw);
+    let coherent = match section.as_str() {
+        "ingresos" => kind == "income",
+        "needs" | "wants" | "savings" => kind == "expense",
+        "non_countable" => kind == "income" || kind == "expense",
+        _ => return Err(format!("invalid section: {raw}")),
+    };
+    if !coherent {
+        return Err(format!("section '{section}' does not accept kind '{kind}'"));
+    }
+    Ok(Some(section))
+}
+
 pub fn validate_new_tx(tx: &NewTx) -> Result<i64, String> {
     validate_date(&tx.date)?;
     if let Some(eff) = effective_date_of(tx) {
@@ -375,6 +415,7 @@ pub fn validate_new_tx(tx: &NewTx) -> Result<i64, String> {
     if tx.kind != "income" && tx.kind != "expense" {
         return Err(format!("invalid kind (expected income|expense): {}", tx.kind));
     }
+    validate_tx_section(tx.section.as_deref(), &tx.kind)?;
     if tx.category.trim().is_empty() {
         return Err("category must not be empty".into());
     }
@@ -383,6 +424,7 @@ pub fn validate_new_tx(tx: &NewTx) -> Result<i64, String> {
 
 pub fn add_transaction(conn: &Connection, tx: &NewTx, source: &str) -> Result<AddOutcome, String> {
     let amount_cents = validate_new_tx(tx)?;
+    let section = validate_tx_section(tx.section.as_deref(), &tx.kind)?;
     let id = fingerprint(&tx.date, &tx.kind, amount_cents, &tx.category, &tx.note);
     if let Some(existing) = existing_id(conn, &id)? {
         return Ok(AddOutcome::Duplicate(existing));
@@ -394,9 +436,9 @@ pub fn add_transaction(conn: &Connection, tx: &NewTx, source: &str) -> Result<Ad
         }
     }
     match conn.execute(
-        "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at, effective_date) \
-         VALUES (?1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, strftime('%Y-%m-%dT%H:%M:%fZ','now'), ?8)",
-        params![id, tx.date, tx.kind, amount_cents, tx.category, tx.note, source, effective_date_of(tx)],
+        "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at, effective_date, section) \
+         VALUES (?1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, strftime('%Y-%m-%dT%H:%M:%fZ','now'), ?8, ?9)",
+        params![id, tx.date, tx.kind, amount_cents, tx.category, tx.note, source, effective_date_of(tx), section],
     ) {
         Ok(_) => Ok(AddOutcome::Inserted(id)),
         // Lost a race against the same fingerprint: report the stored row.
@@ -413,6 +455,7 @@ pub fn add_transaction(conn: &Connection, tx: &NewTx, source: &str) -> Result<Ad
 /// with a different existing row (current or legacy fingerprint).
 pub fn update_transaction(conn: &Connection, id: &str, tx: &NewTx) -> Result<Tx, String> {
     let amount_cents = validate_new_tx(tx)?;
+    let section = validate_tx_section(tx.section.as_deref(), &tx.kind)?;
     if id.trim().is_empty() {
         return Err("transaction id must not be empty".into());
     }
@@ -441,8 +484,8 @@ pub fn update_transaction(conn: &Connection, id: &str, tx: &NewTx) -> Result<Tx,
     write
         .execute(
             "UPDATE transactions SET id = ?1, fingerprint = ?1, date = ?2, type = ?3, \
-             amount_cents = ?4, category = ?5, note = ?6, effective_date = ?7 WHERE id = ?8",
-            params![new_id, tx.date, tx.kind, amount_cents, tx.category, tx.note, effective_date_of(tx), id],
+             amount_cents = ?4, category = ?5, note = ?6, effective_date = ?7, section = ?8 WHERE id = ?9",
+            params![new_id, tx.date, tx.kind, amount_cents, tx.category, tx.note, effective_date_of(tx), section.clone(), id],
         )
         .map_err(|e| e.to_string())?;
     write.commit().map_err(|e| e.to_string())?;
@@ -455,6 +498,7 @@ pub fn update_transaction(conn: &Connection, id: &str, tx: &NewTx) -> Result<Tx,
         note: tx.note.clone(),
         source,
         effective_date: effective_date_of(tx),
+        section,
     })
 }
 
@@ -465,23 +509,23 @@ pub fn delete_transaction(conn: &Connection, id: &str) -> Result<DeletedTx, Stri
         return Err("transaction id must not be empty".into());
     }
     let write = begin_write_tx(conn)?;
-    let row: Option<(String, String, String, i64, String, String, String, String, Option<String>)> = write
+    let row: Option<(String, String, String, i64, String, String, String, String, Option<String>, Option<String>)> = write
         .query_row(
-            "SELECT id, date, type, amount_cents, category, note, source, created_at, effective_date \
+            "SELECT id, date, type, amount_cents, category, note, source, created_at, effective_date, section \
              FROM transactions WHERE id = ?1",
             params![id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?)),
         )
         .optional()
         .map_err(|e| e.to_string())?;
-    let (tid, date, kind, amount_cents, category, note, source, created_at, effective_date) =
+    let (tid, date, kind, amount_cents, category, note, source, created_at, effective_date, section) =
         row.ok_or_else(|| format!("transaction not found: {id}"))?;
     write
         .execute("DELETE FROM transactions WHERE id = ?1", params![tid])
         .map_err(|e| e.to_string())?;
     write.commit().map_err(|e| e.to_string())?;
     Ok(DeletedTx {
-        tx: Tx { id: tid, date, kind, amount_cents, category, note, source, effective_date },
+        tx: Tx { id: tid, date, kind, amount_cents, category, note, source, effective_date, section },
         created_at,
     })
 }
@@ -501,6 +545,7 @@ pub fn validate_deleted_tx(deleted: &DeletedTx) -> Result<(), String> {
     if tx.kind != "income" && tx.kind != "expense" {
         return Err(format!("invalid kind (expected income|expense): {}", tx.kind));
     }
+    validate_tx_section(tx.section.as_deref(), &tx.kind)?;
     validate_non_empty(&tx.category, "category must not be empty")?;
     if tx.amount_cents <= 0 {
         return Err("amount_cents must be positive".into());
@@ -518,6 +563,7 @@ pub fn validate_deleted_tx(deleted: &DeletedTx) -> Result<(), String> {
 pub fn restore_transaction(conn: &Connection, deleted: &DeletedTx) -> Result<(), String> {
     validate_deleted_tx(deleted)?;
     let tx = &deleted.tx;
+    let section = validate_tx_section(tx.section.as_deref(), &tx.kind)?;
     let recomputed = tx.id.clone();
     let write = begin_write_tx(conn)?;
     if existing_id(&write, &recomputed)?.is_some() {
@@ -525,10 +571,10 @@ pub fn restore_transaction(conn: &Connection, deleted: &DeletedTx) -> Result<(),
     }
     write
         .execute(
-            "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at, effective_date) \
-             VALUES (?1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at, effective_date, section) \
+             VALUES (?1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![tx.id, tx.date, tx.kind, tx.amount_cents, tx.category, tx.note, tx.source, deleted.created_at,
-                tx.effective_date.as_deref().map(str::trim).filter(|s| !s.is_empty())],
+                tx.effective_date.as_deref().map(str::trim).filter(|s| !s.is_empty()), section],
         )
         .map_err(|e| e.to_string())?;
     write.commit().map_err(|e| e.to_string())
@@ -538,7 +584,7 @@ pub fn list_transactions(conn: &Connection, limit: i64) -> Result<Vec<Tx>, Strin
     let limit = limit.clamp(0, 1000);
     let mut stmt = conn
         .prepare(
-            "SELECT id, date, type, amount_cents, category, note, source, effective_date FROM transactions \
+            "SELECT id, date, type, amount_cents, category, note, source, effective_date, section FROM transactions \
              ORDER BY date DESC, created_at DESC, rowid DESC LIMIT ?1",
         )
         .map_err(|e| e.to_string())?;
@@ -553,6 +599,7 @@ pub fn list_transactions(conn: &Connection, limit: i64) -> Result<Vec<Tx>, Strin
                 note: r.get(5)?,
                 source: r.get(6)?,
                 effective_date: r.get(7)?,
+                section: r.get(8)?,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -2730,6 +2777,7 @@ mod tests {
             category: "Comida".into(),
             note: "Super".into(),
             effective_date: None,
+            section: None,
         };
         assert!(matches!(
             add_transaction(&c, &tx, "agent").unwrap(),
@@ -2752,6 +2800,7 @@ mod tests {
             category: "X".into(),
             note: String::new(),
             effective_date: None,
+            section: None,
         };
         assert!(add_transaction(&c, &bad_date, "agent").is_err());
         let bad_kind = NewTx {
@@ -2761,6 +2810,7 @@ mod tests {
             category: "X".into(),
             note: String::new(),
             effective_date: None,
+            section: None,
         };
         assert!(add_transaction(&c, &bad_kind, "agent").is_err());
 
@@ -2771,6 +2821,7 @@ mod tests {
             category: "Nomina".into(),
             note: String::new(),
             effective_date: None,
+            section: None,
         };
         let second = NewTx {
             date: "2026-12-09".into(),
@@ -2779,6 +2830,7 @@ mod tests {
             category: "Cafe".into(),
             note: String::new(),
             effective_date: None,
+            section: None,
         };
         add_transaction(&c, &first, "app").unwrap();
         add_transaction(&c, &second, "app").unwrap();
@@ -2800,6 +2852,7 @@ mod tests {
             category: "Comida".into(),
             note: "a b".into(),
             effective_date: None,
+            section: None,
         };
         assert!(matches!(
             add_transaction(&c, &base, "agent").unwrap(),
@@ -2810,6 +2863,7 @@ mod tests {
             category: "  COMIDA ".into(),
             note: "  A B ".into(),
             effective_date: None,
+            section: None,
             ..base.clone()
         };
         assert!(matches!(
@@ -2820,6 +2874,7 @@ mod tests {
         let spaced = NewTx {
             note: "a  b".into(),
             effective_date: None,
+            section: None,
             ..base
         };
         assert!(matches!(
@@ -2860,6 +2915,7 @@ mod tests {
             category: "Viajes".into(),
             note: r"ruta\aqui".into(),
             effective_date: None,
+            section: None,
         };
         match add_transaction(&c, &tx, "agent").unwrap() {
             AddOutcome::Duplicate(existing) => assert_eq!(existing, legacy_id),
@@ -2914,11 +2970,13 @@ mod tests {
             category: "x".into(),
             note: "y|z".into(),
             effective_date: None,
+            section: None,
         };
         let b = NewTx {
             category: "x|y".into(),
             note: "z".into(),
             effective_date: None,
+            section: None,
             ..a.clone()
         };
         assert!(matches!(add_transaction(&c, &a, "agent").unwrap(), AddOutcome::Inserted(_)));
@@ -2936,6 +2994,7 @@ mod tests {
             category: "  ".into(),
             note: String::new(),
             effective_date: None,
+            section: None,
         };
         assert!(add_transaction(&c, &blank_cat, "agent").is_err());
         let year_zero = NewTx {
@@ -2945,6 +3004,7 @@ mod tests {
             category: "X".into(),
             note: String::new(),
             effective_date: None,
+            section: None,
         };
         assert!(add_transaction(&c, &year_zero, "agent").is_err());
 
@@ -2955,6 +3015,7 @@ mod tests {
             category: "X".into(),
             note: String::new(),
             effective_date: None,
+            section: None,
         };
         add_transaction(&c, &ok, "agent").unwrap();
         // Negative/zero limits clamp to 0 rows — never SQLite's LIMIT -1 (unlimited).
@@ -2972,6 +3033,7 @@ mod tests {
             category: "InsertedFirstDatedLater".into(),
             note: String::new(),
             effective_date: None,
+            section: None,
         };
         let older_date_second = NewTx {
             date: "2026-12-08".into(),
@@ -2980,6 +3042,7 @@ mod tests {
             category: "InsertedSecondDatedEarlier".into(),
             note: String::new(),
             effective_date: None,
+            section: None,
         };
         add_transaction(&c, &newer_date_first_inserted, "manual").unwrap();
         add_transaction(&c, &older_date_second, "manual").unwrap();
@@ -2996,7 +3059,28 @@ mod tests {
             category: category.into(),
             note: String::new(),
             effective_date: None,
+            section: None,
         }
+    }
+
+    #[test]
+    fn section_must_be_coherent_with_kind_and_keeps_id_when_only_section_changes() {
+        let c = open_db_in_memory();
+        let mut t = tx("2026-12-01", "expense", "10", "Ryuu");
+        t.section = Some("income".into()); // valor inexistente
+        assert!(add_transaction(&c, &t, "manual").is_err());
+        t.section = Some("ingresos".into()); // sección de ingreso con gasto
+        assert!(add_transaction(&c, &t, "manual").is_err());
+        t.section = Some("needs".into());
+        let id = match add_transaction(&c, &t, "manual").unwrap() {
+            AddOutcome::Inserted(id) => id,
+            _ => panic!("expected inserted"),
+        };
+        let mut moved = t.clone();
+        moved.section = Some("wants".into());
+        let updated = update_transaction(&c, &id, &moved).unwrap();
+        assert_eq!(updated.id, id); // la sección no entra en la huella
+        assert_eq!(updated.section.as_deref(), Some("wants"));
     }
 
     fn seed_month(c: &Connection, month: &str, salary_cents: i64) {
@@ -3670,6 +3754,7 @@ mod tests {
             category: category.into(),
             note: "poliza".into(),
             effective_date: None,
+            section: None,
         };
         // Same date/amount/note: after retag the SEGCAIXA row collides with this one.
         add_transaction(&c, &noted("Seguro casa", "750", "2026-12-05"), "agent").unwrap();
