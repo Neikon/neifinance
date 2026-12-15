@@ -374,6 +374,12 @@ test("categoría/concepto: columnas renombradas, payloads y validación por fech
   assert.ok(!html.includes('"+ concepto"'), "budget concepto buttons must be gone");
   assert.ok(html.includes("id=\"tx-category-filter\""), "category filter missing");
   assert.ok(html.includes("no existe en el plan de esa sección"), "plainError must explain unknown categories");
+  // Cabeceras alineadas con sus valores: solo Importe (6ª columna) va a la
+  // derecha, como td.amt; Concepto (4ª) y Nota (5ª) quedan a la izquierda.
+  assert.ok(html.includes("#movements-table th:nth-child(6) { text-align: right; }"),
+    "Importe header must right-align (6th column)");
+  assert.ok(!html.includes("#movements-table th:nth-child(4)"),
+    "Concepto header must not right-align (4th column)");
 });
 
 test("text selection stands out: accent background with accent-ink text, no muted --selection token", () => {
