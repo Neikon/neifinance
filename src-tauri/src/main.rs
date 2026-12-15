@@ -121,7 +121,7 @@ fn upsert_budget_item(
 fn delete_budget_item(month: String, section: String, name: String) -> Result<(), String> {
     validate_budget_month(&month)?;
     validate_budget_section(&section)?;
-    validate_non_empty(&name, "concept name must not be empty")?;
+    validate_non_empty(&name, "category name must not be empty")?;
     let conn = open_db(&db_path())?;
     core_delete_item(&conn, &month, &section, &name)
 }
@@ -131,7 +131,7 @@ fn reorder_budget_items(month: String, section: String, names: Vec<String>) -> R
     validate_budget_month(&month)?;
     validate_budget_section(&section)?;
     for name in &names {
-        validate_non_empty(name, "concept name must not be empty")?;
+        validate_non_empty(name, "category name must not be empty")?;
     }
     let conn = open_db(&db_path())?;
     core_reorder_items(&conn, &month, &section, &names)
@@ -190,12 +190,12 @@ fn list_equivalences() -> Result<Vec<Equivalence>, String> {
 }
 
 #[tauri::command]
-fn upsert_equivalence(pattern: String, concept_name: String, section: String) -> Result<(), String> {
+fn upsert_equivalence(pattern: String, category: String, section: String) -> Result<(), String> {
     validate_equivalence_section(&section)?;
     validate_non_empty(&pattern, "equivalence pattern must not be empty")?;
-    validate_concept_name(&concept_name)?;
+    validate_concept_name(&category)?;
     let conn = open_db(&db_path())?;
-    core_upsert_eq(&conn, &pattern, &concept_name, &section)
+    core_upsert_eq(&conn, &pattern, &category, &section)
 }
 
 #[tauri::command]

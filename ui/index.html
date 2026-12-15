@@ -269,7 +269,8 @@
   #add-form label { margin-top: .5rem; }
   #add-form input, #add-form select { width: 100%; margin-top: 4px; }
   #add-form .field-error { grid-column: 1 / -1; }
-  #add-form label:has(#note) { grid-column: 1 / -1; }
+  #add-form label:has(#note), #add-form label:has(#concept) { grid-column: 1 / -1; }
+  #tx-category-new { margin-top: 4px; }
   #add-form button { justify-self: start; }
   @media (max-width: 700px) { #add-form { grid-template-columns: 1fr; } }
   .rowline label { display: inline; margin-top: 0; font-weight: 600; }
@@ -458,7 +459,7 @@
         </div>
         <div class="mnav-actions">
           <button class="ghost" id="quick-add" type="button" title="Añadir un movimiento en Movimientos">+ Movimiento</button>
-          <button class="primary has-tip" id="apply-actuals" aria-label="Convertir a plan: copia los totales reales de este mes sobre los conceptos del plan. Podrás deshacerlo." data-tip="Copia los totales reales de este mes sobre los conceptos del plan. Podrás deshacerlo.">Convertir a plan</button>
+          <button class="primary has-tip" id="apply-actuals" aria-label="Convertir a plan: copia los totales reales de este mes sobre las categorías del plan. Podrás deshacerlo." data-tip="Copia los totales reales de este mes sobre las categorías del plan. Podrás deshacerlo.">Convertir a plan</button>
         </div>
       </div>
       <div class="confirm-panel" id="apply-confirm" hidden>
@@ -484,9 +485,9 @@
       </div>
       <p class="headline-dev num" id="headline-dev" hidden></p>
       <button class="ghost" id="headline-salary-cta" type="button" hidden>Apuntar ingresos</button>
-      <p class="note" id="guidance-steps" hidden>1 · Crea el concepto «Sueldo» en Ingresos con su importe previsto &nbsp; 2 · Añade tus conceptos con su importe previsto &nbsp; 3 · Lo real de tus movimientos se compara solo.</p>
+      <p class="note" id="guidance-steps" hidden>1 · Crea la categoría «Sueldo» en Ingresos con su importe previsto &nbsp; 2 · Añade tus categorías con su importe previsto &nbsp; 3 · Lo real de tus movimientos se compara solo.</p>
       <span id="stale-announcer" class="sr-only" aria-live="polite"></span>
-      <p class="ledger-cols">Concepto · Real / Planificado (editable) · Diferencia — la barra reparte el objetivo; el relleno es lo real</p>
+      <p class="ledger-cols">Categoría · Real / Planificado (editable) · Diferencia — la barra reparte el objetivo; el relleno es lo real</p>
       <section class="ledger-section" aria-label="Ingresos">
       <div class="bucket-head">
         <h2 class="bucket-title">Ingresos</h2>
@@ -498,7 +499,7 @@
       <div class="rows ledger-rows">
         <div id="income-extras"></div>
       </div>
-      <button class="ghost add-concept" id="add-income-extra" aria-label="+ concepto" title="+ concepto">+ concepto</button>
+      <button class="ghost add-concept" id="add-income-extra" aria-label="+ categoría" title="+ categoría">+ categoría</button>
       </section>
 
     <div class="buckets" id="buckets"></div>
@@ -514,9 +515,9 @@
     </section>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">El plan es tu foto de este mes (ingresos y conceptos con importe previsto, «Sueldo» incluido como un concepto más de Ingresos). Lo real viene de tus movimientos, cada uno con su sección. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos por bloque se calculan sobre los ingresos planificados y sus porcentajes se ajustan en la pestaña Ajustes. El número grande tiene dos modos (el interruptor recuerda tu elección): en Real, lo que queda de los ingresos según tus movimientos (ingresos reales menos lo repartido en Necesidades, Caprichos y Ahorro, ahorro incluido); en Según el plan, lo mismo con tus importes planeados. Lo sin asignar cuenta en real y no entra en el plan. Los movimientos de la sección «No contable» (dinero que entra y sale sin ser tuyo) no cuentan en ningún total: solo avisan arriba si en el mes no cuadran, y se ven desplegando su apartado tras Ahorro o mostrándolos en Movimientos.</p>
+        <p class="note">El plan es tu foto de este mes (ingresos y categorías con importe previsto, «Sueldo» incluido como una categoría más de Ingresos). Lo real viene de tus movimientos, cada uno con su sección. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos por bloque se calculan sobre los ingresos planificados y sus porcentajes se ajustan en la pestaña Ajustes. El número grande tiene dos modos (el interruptor recuerda tu elección): en Real, lo que queda de los ingresos según tus movimientos (ingresos reales menos lo repartido en Necesidades, Caprichos y Ahorro, ahorro incluido); en Según el plan, lo mismo con tus importes planeados. Lo sin asignar cuenta en real y no entra en el plan. Los movimientos de la sección «No contable» (dinero que entra y sale sin ser tuyo) no cuentan en ningún total: solo avisan arriba si en el mes no cuadran, y se ven desplegando su apartado tras Ahorro o mostrándolos en Movimientos.</p>
         <p class="note" id="objectives-note">Objetivos sobre tus ingresos planificados</p>
-        <p class="note">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. La diferencia respecto al plan se muestra al final de cada fila, y puedes desplegar un concepto para ver sus movimientos. En modo Según el plan, la cabecera de cada bloque compara su objetivo con lo planeado en sus conceptos; en modo Real, lo planeado con lo real.</p>
+        <p class="note">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. La diferencia respecto al plan se muestra al final de cada fila, y puedes desplegar una categoría para ver sus movimientos. En modo Según el plan, la cabecera de cada bloque compara su objetivo con lo planeado en sus categorías; en modo Real, lo planeado con lo real.</p>
       </details>
     </div>
   </section>
@@ -577,14 +578,14 @@
       <h2>Equivalencias</h2>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">Cada fila dice: si la categoría de un movimiento contiene este texto del extracto (sin distinguir mayúsculas), en el futuro debería recibir esta categoría (el nombre del concepto del presupuesto en la sección elegida). Es tu memoria para el agente: la app no clasifica nada con esto automáticamente, y borrar una fila no toca asignaciones ya hechas.</p>
+        <p class="note">Cada fila dice: si el <b>concepto</b> bancario de un movimiento contiene este texto del extracto (sin distinguir mayúsculas), en el futuro debería recibir esta <b>categoría</b> (el nombre de la categoría del presupuesto en la sección elegida). Es tu memoria para el agente: la app no clasifica nada con esto automáticamente, y borrar una fila no toca asignaciones ya hechas.</p>
       </details>
       <p class="note" id="eq-stale" hidden></p>
       <div id="equivalences-list" class="rows"><p class="note">Cargando…</p></div>
       <form id="equivalence-form">
         <p class="note">Coincide si el texto del extracto contiene esto (sin distinguir mayúsculas)</p>
         <label>Texto del extracto <input id="equivalence-pattern" type="text" required list="eq-pattern-list" placeholder="Ej.: SEGCAIXA" aria-describedby="equivalence-error equivalence-preview"></label>
-        <label>Categoría <input id="equivalence-concept" type="text" required list="eq-concept-list" aria-describedby="equivalence-error"></label>
+        <label>Categoría <input id="equivalence-concept" type="text" required list="eq-category-list" aria-describedby="equivalence-error"></label>
         <span class="field-error" id="equivalence-dup-warning" hidden></span>
         <span class="field-error" id="equivalence-error" hidden></span>
         <span class="note" id="equivalence-preview"></span>
@@ -599,7 +600,7 @@
         <button class="ghost" type="submit">Añadir</button>
       </form>
       <datalist id="eq-pattern-list"></datalist>
-      <datalist id="eq-concept-list"></datalist>
+      <datalist id="eq-category-list"></datalist>
     </div>
   </section>
 
@@ -618,7 +619,6 @@
         </label>
         <label>Importe (€) <input id="amount" class="amt num" type="text" inputmode="decimal" placeholder="0,00" required aria-describedby="add-error"></label>
         <label>Fecha efectiva (opcional) <input id="effective-date" type="date" aria-describedby="add-error"></label>
-        <label>Categoría del extracto <input id="category" type="text" required list="category-list" aria-describedby="add-category-hint add-error"></label>
         <label>Sección
           <select id="tx-section" class="ledger-select" aria-describedby="add-category-hint add-error">
             <option value="">Sin asignar</option>
@@ -629,14 +629,21 @@
             <option value="non_countable">No contable</option>
           </select>
         </label>
-        <span class="note" id="add-category-hint">La sección dice en qué bloque cuenta el movimiento; sin sección queda en «Sin asignar». La sección «No contable» es dinero que entra y sale sin ser tuyo: no cuenta en ningún total.</span>
+        <label>Categoría
+          <select id="tx-category" class="ledger-select" disabled aria-describedby="add-category-hint add-error">
+            <option value="">— Sin categoría —</option>
+          </select>
+          <input id="tx-category-new" type="text" placeholder="Nombre de la nueva categoría" hidden aria-label="Nombre de la nueva categoría">
+        </label>
+        <span class="note" id="add-category-hint">La categoría es la fila del plan en Presupuesto: solo salen las de la sección elegida en el mes de la fecha efectiva (sin efectiva, el de la fecha). Sin sección o en «No contable» no hay categoría. El concepto es el texto tal cual del extracto bancario.</span>
         <span class="note" id="add-effective-hint">Vacía = la fecha. La efectiva solo cambia el mes que manda cuando «Por fecha efectiva» (filtros) está marcado.</span>
         <span class="field-error" id="add-error" hidden></span>
-        <label>Nota <input id="note" type="text"></label>
+        <label>Concepto <input id="concept" type="text" required list="concept-list" aria-describedby="add-category-hint add-error"></label>
+        <label>Nota <input id="note" type="text" placeholder="Recordatorio personal (opcional)"></label>
         <button class="ghost" type="submit">Añadir</button>
         <button type="button" id="refresh" class="ghost">Actualizar</button>
       </form>
-      <datalist id="category-list"></datalist>
+      <datalist id="concept-list"></datalist>
       <div class="inline-actions">
         <label>Mes
           <select id="tx-month-filter" class="ledger-select" aria-label="Filtrar por mes">
@@ -654,7 +661,11 @@
             <option value="non_countable">No contable</option>
           </select>
         </label>
-        <label>Buscar <input id="tx-search" type="search" placeholder="categoría o nota" aria-label="Buscar en categoría o nota"></label>
+        <label>Categoría <select id="tx-category-filter" class="ledger-select" aria-label="Filtrar por categoría">
+          <option value="">Todas</option>
+          <option value="__none">— Sin categoría —</option>
+        </select></label>
+        <label>Buscar <input id="tx-search" type="search" placeholder="concepto, categoría o nota" aria-label="Buscar en concepto, categoría o nota"></label>
         <label><input type="checkbox" id="tx-show-non-countable"> Mostrar no contables</label>
         <label><input type="checkbox" id="tx-date-effective"> Por fecha efectiva</label>
         <button class="ghost" id="load-more" type="button">Cargar más</button>
@@ -662,14 +673,14 @@
       </div>
       <div class="table-scroll">
       <table id="movements-table">
-        <thead><tr><th scope="col">Fecha</th><th scope="col">Sección</th><th scope="col">Categoría del extracto</th><th scope="col">Nota</th><th scope="col">Importe</th><th scope="col">Origen</th><th scope="col">Acciones</th></tr></thead>
-        <tbody id="list"><tr><td colspan="7">Cargando…</td></tr></tbody>
+        <thead><tr><th scope="col">Fecha</th><th scope="col">Sección</th><th scope="col">Categoría</th><th scope="col">Concepto</th><th scope="col">Nota</th><th scope="col">Importe</th><th scope="col">Origen</th><th scope="col">Acciones</th></tr></thead>
+        <tbody id="list"><tr><td colspan="8">Cargando…</td></tr></tbody>
       </table>
       </div>
       <p class="note" id="movements-note"></p>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">La lista carga los movimientos más recientes; «Cargar más» amplía la página. Puedes filtrar por mes y por sección, y buscar por categoría o nota. Cada fila se puede editar o borrar; al borrar, «Deshacer» restaura el movimiento tal cual. El resumen de arriba siempre es global (todos los meses). Los movimientos «No contable» van ocultos por defecto: marca «Mostrar no contables» para verlos, o elígelos en el filtro «Sección». Un movimiento puede llevar fecha efectiva distinta de la del extracto (p. ej. la nómina de diciembre ingresada el 29-11): con «Por fecha efectiva» marcado, esa fecha manda en el mes de Presupuesto, en el filtro de mes y en el orden de esta lista; apagado, manda la fecha real en las tres cosas.</p>
+        <p class="note">La lista carga los movimientos más recientes; «Cargar más» amplía la página. Puedes filtrar por mes, sección y categoría, y buscar por concepto, categoría o nota. La categoría de un movimiento es la fila de su sección en Presupuesto y se valida en el mes de su fecha efectiva; el concepto es el texto tal cual del extracto. Cada fila se puede editar o borrar; al borrar, «Deshacer» restaura el movimiento tal cual. El resumen de arriba siempre es global (todos los meses). Los movimientos «No contable» van ocultos por defecto: marca «Mostrar no contables» para verlos, o elígelos en el filtro «Sección». Un movimiento puede llevar fecha efectiva distinta de la del extracto (p. ej. la nómina de diciembre ingresada el 29-11): con «Por fecha efectiva» marcado, esa fecha manda en el mes de Presupuesto, en el filtro de mes y en el orden de esta lista; apagado, manda la fecha real en las tres cosas.</p>
       </details>
     </div>
   </section>
@@ -958,11 +969,11 @@
         await refreshPortfolio(true).catch(() => {});
       } else if (payload.rows) {
         for (const r of payload.rows) {
-          await invoke("upsert_equivalence", { pattern: r.pattern, conceptName: r.conceptName, section: r.section });
+          await invoke("upsert_equivalence", { pattern: r.pattern, category: r.category, section: r.section });
         }
         await refreshEquivalences(true).catch(() => {});
       } else {
-        await invoke("upsert_equivalence", { pattern: payload.pattern, conceptName: payload.conceptName, section: payload.section });
+        await invoke("upsert_equivalence", { pattern: payload.pattern, category: payload.category, section: payload.section });
         await refreshEquivalences(true).catch(() => {});
       }
       const next = topUndo();
@@ -1033,14 +1044,55 @@
   let movMonth = "";
   let movSearch = "";
   let movSection = "";
+  let movCategory = "";
   let movTxs = [];
   const monthFilterEl = document.getElementById("tx-month-filter");
   const sectionFilterEl = document.getElementById("tx-section-filter");
+  const categoryFilterEl = document.getElementById("tx-category-filter");
   const searchEl = document.getElementById("tx-search");
   const showNcEl = document.getElementById("tx-show-non-countable");
   const dateEffEl = document.getElementById("tx-date-effective");
   // The date that imputes a movement to a month under the current toggle.
   const txImputedDate = (tx) => (dateEffEl.checked && tx.effective_date ? tx.effective_date : tx.date);
+
+  // Budget categories (Presupuesto rows) of a section for a month, via the
+  // dated budget view (which resolves the plan copy like the real totals).
+  // A category is validated against the movement's effective-date month.
+  const budgetCatCache = new Map();
+  async function budgetCategoriesFor(month, section) {
+    if (!month || !section || section === "non_countable") return [];
+    const key = month + "|" + section;
+    if (budgetCatCache.has(key)) return budgetCatCache.get(key);
+    let names = [];
+    try {
+      const view = await invoke("get_budget", { month });
+      names = (view.items || []).filter((i) => i.section === section && !i.synthetic).map((i) => i.name);
+    } catch { names = []; }
+    budgetCatCache.set(key, names);
+    return names;
+  }
+  function categoryMonthOf(dateStr, effStr) {
+    const d = (effStr || dateStr || "").trim();
+    return d.length >= 7 ? d.slice(0, 7) : "";
+  }
+  // Rebuilds a category <select>: «— Sin categoría —», the plan categories
+  // of section/month, and «+ Nueva categoría…». Disabled (no category at
+  // all) without a countable budget section. Keeps `keep` when still listed.
+  async function fillCategorySelect(sel, section, month, keep) {
+    const names = await budgetCategoriesFor(month, section);
+    sel.replaceChildren();
+    const none = h("option", null, "— Sin categoría —"); none.value = "";
+    sel.appendChild(none);
+    for (const n of names) {
+      const o = h("option", null, n); o.value = n;
+      sel.appendChild(o);
+    }
+    const neu = h("option", null, "+ Nueva categoría…"); neu.value = "__new";
+    sel.appendChild(neu);
+    sel.disabled = !section || section === "non_countable";
+    sel.value = names.includes(keep) ? keep : "";
+    return sel.value;
+  }
 
   function setDatalist(id, values) {
     const dl = document.getElementById(id);
@@ -1083,7 +1135,7 @@
       lastSignature = null;
       await refresh(true).catch(() => {});
       showDeleted(
-        "Borrado «" + tx.category + "» (" + formatCents(tx.amount_cents) + ")",
+        "Borrado «" + tx.concept + "» (" + formatCents(tx.amount_cents) + ")",
         { type: "transaction", deleted }
       );
       undoBtn.focus();
@@ -1093,7 +1145,7 @@
   }
 
   function editTransaction(tx, tr, cells) {
-    const [tdDate, tdSec, tdCat, tdNote, tdAmt, tdSrc, tdAct] = cells;
+    const [tdDate, tdSec, tdCat, tdConcept, tdNote, tdAmt, tdSrc, tdAct] = cells;
     const dateIn = h("input", "edit-input"); dateIn.type = "date"; dateIn.value = tx.date;
     dateIn.setAttribute("aria-label", "Fecha del movimiento");
     const effIn = h("input", "edit-input"); effIn.type = "date"; effIn.value = tx.effective_date || "";
@@ -1104,9 +1156,15 @@
       const o = h("option", null, lbl); o.value = v; if ((tx.section || "") === v) o.selected = true;
       secSel.appendChild(o);
     }
-    const catIn = h("input", "edit-input"); catIn.type = "text"; catIn.value = tx.category;
-    catIn.setAttribute("aria-label", "Categoría del extracto");
-    catIn.setAttribute("list", "category-list");
+    const catSel = h("select", "edit-input ledger-select");
+    catSel.setAttribute("aria-label", "Categoría");
+    catSel.disabled = !secSel.value || secSel.value === "non_countable";
+    const catNewIn = h("input", "edit-input"); catNewIn.type = "text"; catNewIn.hidden = true;
+    catNewIn.setAttribute("aria-label", "Nombre de la nueva categoría");
+    catNewIn.placeholder = "Nombre de la nueva categoría";
+    const conceptIn = h("input", "edit-input"); conceptIn.type = "text"; conceptIn.value = tx.concept;
+    conceptIn.setAttribute("aria-label", "Concepto (del extracto)");
+    conceptIn.setAttribute("list", "concept-list");
     const noteIn = h("input", "edit-input"); noteIn.type = "text"; noteIn.value = tx.note || "";
     noteIn.setAttribute("aria-label", "Nota");
     const kindSel = h("select", "edit-input ledger-select");
@@ -1120,30 +1178,64 @@
     amtIn.setAttribute("aria-label", "Importe en euros");
     const errSpan = h("span", "field-error"); errSpan.hidden = true;
     errSpan.id = "tx-edit-error-" + (++planErrSeq);
-    for (const inp of [dateIn, effIn, secSel, catIn, noteIn, amtIn, kindSel]) inp.setAttribute("aria-describedby", errSpan.id);
+    for (const inp of [dateIn, effIn, secSel, catSel, catNewIn, conceptIn, noteIn, amtIn, kindSel]) inp.setAttribute("aria-describedby", errSpan.id);
     const errTr = document.createElement("tr");
-    const errTd = h("td", null); errTd.colSpan = 7; errTd.appendChild(errSpan);
+    const errTd = h("td", null); errTd.colSpan = 8; errTd.appendChild(errSpan);
     errTr.appendChild(errTd);
     tr.after(errTr);
     tdDate.replaceChildren(dateIn, document.createElement("br"), effIn);
     tdSec.replaceChildren(secSel);
-    tdCat.replaceChildren(catIn);
+    tdCat.replaceChildren(catSel, document.createElement("br"), catNewIn);
+    tdConcept.replaceChildren(conceptIn);
     tdNote.replaceChildren(noteIn);
     tdAmt.replaceChildren(kindSel, document.createTextNode(" "), amtIn, document.createTextNode(" €"));
+    // Category list follows section + effective month; changing either
+    // resets the choice unless it still exists in the new plan.
+    const reloadCats = (keep) => {
+      fillCategorySelect(catSel, secSel.value, categoryMonthOf(dateIn.value, effIn.value), keep)
+        .then(() => { catNewIn.hidden = catSel.value !== "__new"; });
+    };
+    secSel.addEventListener("change", () => reloadCats(""));
+    dateIn.addEventListener("change", () => reloadCats(catSel.value === "__new" ? "" : catSel.value));
+    effIn.addEventListener("change", () => reloadCats(catSel.value === "__new" ? "" : catSel.value));
+    catSel.addEventListener("change", () => {
+      catNewIn.hidden = catSel.value !== "__new";
+      if (!catNewIn.hidden) catNewIn.focus();
+    });
+    reloadCats(tx.category || "");
     const save = h("button", "primary", "Guardar"); save.type = "button";
     const cancel = h("button", "ghost", "Cancelar"); cancel.type = "button";
     save.addEventListener("click", async () => {
       errSpan.hidden = true;
       save.disabled = true;
-      const fields = { date: dateIn, effective_date: effIn, kind: kindSel, amount: amtIn, category: catIn };
+      const fields = { date: dateIn, effective_date: effIn, kind: kindSel, amount: amtIn, concept: conceptIn, category: catSel };
       try {
+        let categoryVal = catSel.disabled ? null : catSel.value;
+        if (categoryVal === "__new") {
+          const newName = catNewIn.value.trim();
+          if (!newName) {
+            errSpan.textContent = "Escribe el nombre de la nueva categoría.";
+            errSpan.hidden = false;
+            catNewIn.setAttribute("aria-invalid", "true");
+            catNewIn.focus();
+            save.disabled = false;
+            return;
+          }
+          const m = categoryMonthOf(dateIn.value, effIn.value);
+          await invoke("upsert_budget_item", { month: m, section: secSel.value, name: newName, amount: "0,00" });
+          budgetCatCache.delete(m + "|" + secSel.value);
+          categoryVal = newName;
+        } else if (!categoryVal) {
+          categoryVal = null;
+        }
         const updated = await invoke("update_transaction", {
           id: tx.id,
           input: {
             date: dateIn.value,
             kind: kindSel.value,
             amount: amtIn.value,
-            category: catIn.value,
+            concept: conceptIn.value,
+            category: categoryVal,
             note: noteIn.value,
             effective_date: effIn.value ? effIn.value : null,
             section: secSel.value ? secSel.value : null,
@@ -1154,7 +1246,7 @@
         save.disabled = false;
         showDeleted("Guardado", {
           type: "tx-update", id: updated.id,
-          input: { date: tx.date, kind: tx.kind, amount: centsToText(tx.amount_cents), category: tx.category, note: tx.note || "", effective_date: tx.effective_date || null, section: tx.section || null },
+          input: { date: tx.date, kind: tx.kind, amount: centsToText(tx.amount_cents), concept: tx.concept, category: tx.category || null, note: tx.note || "", effective_date: tx.effective_date || null, section: tx.section || null },
         });
       } catch (e) {
         const msg = String(e);
@@ -1162,8 +1254,8 @@
         errSpan.textContent = "No se pudo guardar: " + shown;
         errSpan.title = shown.startsWith("No se pudo completar") ? String(e) : "";
         errSpan.hidden = false;
-        const bad = /effective/i.test(msg) ? effIn : /section/i.test(msg) ? secSel : /amount/i.test(msg) ? amtIn : /date/i.test(msg) ? dateIn
-          : /category/i.test(msg) ? catIn : /kind/i.test(msg) ? kindSel : amtIn;
+        const bad = /effective/i.test(msg) ? effIn : /category/i.test(msg) ? catSel : /concept/i.test(msg) ? conceptIn : /section/i.test(msg) ? secSel : /amount/i.test(msg) ? amtIn : /date/i.test(msg) ? dateIn
+          : /kind/i.test(msg) ? kindSel : amtIn;
         bad.setAttribute("aria-invalid", "true");
         bad.focus();
         showError("Revisa el campo marcado.");
@@ -1178,7 +1270,7 @@
       if (btn) btn.focus();
     };
     cancel.addEventListener("click", cancelEdit);
-    for (const inp of [dateIn, effIn, secSel, catIn, noteIn, amtIn, kindSel]) {
+    for (const inp of [dateIn, effIn, secSel, catSel, catNewIn, conceptIn, noteIn, amtIn, kindSel]) {
       inp.addEventListener("keydown", (e) => {
         if (e.key === "Enter") { e.preventDefault(); if (!pickDatalistSuggestion(inp)) save.click(); }
         else if (e.key === "Escape") { e.preventDefault(); cancelEdit(); }
@@ -1187,7 +1279,7 @@
         }
       });
     }
-    for (const inp of [dateIn, effIn, catIn, noteIn, amtIn]) {
+    for (const inp of [dateIn, effIn, conceptIn, catNewIn, noteIn, amtIn]) {
       inp.addEventListener("input", () => { inp.removeAttribute("aria-invalid"); inp._dlIndex = 0; });
     }
     amtIn.addEventListener("input", () => liveAmountCheck(amtIn, errSpan));
@@ -1203,7 +1295,7 @@
     const btn = h("button", "mov-edit");
     btn.type = "button";
     btn.title = "Editar movimiento";
-    btn.setAttribute("aria-label", "Editar movimiento " + mov.category + " " + formatCents(mov.amount_cents) + " (" + movementDate(mov.date) + ")");
+    btn.setAttribute("aria-label", "Editar movimiento " + mov.concept + " " + formatCents(mov.amount_cents) + " (" + movementDate(mov.date) + ")");
     // SVG pencil, not a text glyph: the glyph's ink sits low in the font's
     // line box, which dropped it below the amount. SVG centres by its box.
     btn.appendChild(inlineSvg("", "M11.2 2.4a1.7 1.7 0 0 1 2.4 0l.4.4a1.7 1.7 0 0 1 0 2.4L6.6 12.6l-3.2.9.9-3.2Z"));
@@ -1214,6 +1306,7 @@
   async function gotoEditTransaction(id, isNonCountable) {
     monthFilterEl.value = ""; movMonth = "";
     sectionFilterEl.value = ""; movSection = "";
+    categoryFilterEl.value = ""; movCategory = "";
     searchEl.value = ""; movSearch = "";
     if (isNonCountable) showNcEl.checked = true;
     showTab("movimientos");
@@ -1245,8 +1338,9 @@
     const visible = ordered.filter((tx) =>
       (movSection === "non_countable" || showNc || !isNonCountable(tx)) &&
       (!movSection || (movSection === "unassigned" ? !tx.section : tx.section === movSection)) &&
+      (!movCategory || (movCategory === "__none" ? !tx.category : tx.category === movCategory)) &&
       (!movMonth || txImputedDate(tx).slice(0, 7) === movMonth) &&
-      (!q || tx.category.toLowerCase().includes(q) || (tx.note || "").toLowerCase().includes(q)));
+      (!q || (tx.concept || "").toLowerCase().includes(q) || (tx.category || "").toLowerCase().includes(q) || (tx.note || "").toLowerCase().includes(q)));
     const hiddenNc = (showNc || movSection === "non_countable") ? 0 : movTxs.filter((tx) => isNonCountable(tx)).length;
     listEl.replaceChildren();
     for (const tx of visible) {
@@ -1260,7 +1354,8 @@
         tdDate.appendChild(h("span", "tag kind-income", "eff " + movementDate(tx.effective_date)));
       }
       const tdSec = h("td", null, sectionLabel(tx.section));
-      const tdCat = h("td", null, tx.category);
+      const tdCat = tx.category ? h("td", null, tx.category) : h("td", "note", "—");
+      const tdConcept = h("td", null, tx.concept);
       const tdNote = h("td", null, tx.note || "");
       const signed = tx.kind === "income" ? tx.amount_cents : -tx.amount_cents;
       const tdAmt = h("td", "amt num " + (tx.kind === "income" ? "pos" : "neg"), signedCents(signed));
@@ -1270,13 +1365,13 @@
       const actWrap = h("div", "row-actions");
       const editBtn = h("button", "ghost", "Editar"); editBtn.type = "button";
       editBtn.addEventListener("click", () =>
-        editTransaction(tx, tr, [tdDate, tdSec, tdCat, tdNote, tdAmt, tdSrc, tdAct]));
+        editTransaction(tx, tr, [tdDate, tdSec, tdCat, tdConcept, tdNote, tdAmt, tdSrc, tdAct]));
       const delBtn = h("button", "del", "×"); delBtn.type = "button";
-      delBtn.setAttribute("aria-label", "Borrar movimiento " + tx.category + " " + formatCents(tx.amount_cents));
+      delBtn.setAttribute("aria-label", "Borrar movimiento " + tx.concept + " " + formatCents(tx.amount_cents));
       delBtn.addEventListener("click", () => deleteTransaction(tx));
       actWrap.append(editBtn, delBtn);
       tdAct.appendChild(actWrap);
-      tr.append(tdDate, tdSec, tdCat, tdNote, tdAmt, tdSrc, tdAct);
+      tr.append(tdDate, tdSec, tdCat, tdConcept, tdNote, tdAmt, tdSrc, tdAct);
       listEl.appendChild(tr);
     }
     if (!visible.length) {
@@ -1284,16 +1379,17 @@
       const td = h("td", null, movTxs.length
         ? "Sin movimientos con este filtro."
         : "Todavía no hay movimientos: añade el primero con el formulario de arriba.");
-      if (movTxs.length && (movMonth || movSearch || movSection)) {
+      if (movTxs.length && (movMonth || movSearch || movSection || movCategory)) {
         td.textContent = "Sin movimientos con este filtro en los " + movTxs.length + " más recientes cargados.";
       }
-      td.colSpan = 7;
+      td.colSpan = 8;
       tr.appendChild(td);
-      if (movTxs.length && (movMonth || q || movSection)) {
+      if (movTxs.length && (movMonth || q || movSection || movCategory)) {
         const clearBtn = h("button", "ghost", "Quitar filtros"); clearBtn.type = "button";
         clearBtn.addEventListener("click", () => {
           monthFilterEl.value = ""; movMonth = "";
           sectionFilterEl.value = ""; movSection = "";
+          categoryFilterEl.value = ""; movCategory = "";
           searchEl.value = ""; movSearch = ""; showNcEl.checked = false;
           renderMovements();
         });
@@ -1315,7 +1411,29 @@
     if (visible.length !== movTxs.length) parts.push(visible.length + " de " + movTxs.length + " cargados coinciden con el filtro");
     noteEl.textContent = parts.join(" · ");
     document.getElementById("load-more").style.visibility = movTxs.length >= movLimit ? "visible" : "hidden";
-    document.getElementById("clear-filters").hidden = !(movMonth || movSearch || movSection);
+    document.getElementById("clear-filters").hidden = !(movMonth || movSearch || movSection || movCategory);
+  }
+
+  // Category filter options come from the loaded movements (scoped to the
+  // section filter when one is set); the choice survives reloads while it
+  // still exists among them.
+  function refreshCategoryFilterOptions() {
+    const prev = movCategory;
+    categoryFilterEl.replaceChildren();
+    const all = h("option", null, "Todas"); all.value = "";
+    const none = h("option", null, "— Sin categoría —"); none.value = "__none";
+    categoryFilterEl.append(all, none);
+    const pool = movSection && movSection !== "unassigned"
+      ? movTxs.filter((tx) => tx.section === movSection)
+      : movTxs;
+    const cats = [...new Set(pool.map((tx) => tx.category).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, "es"));
+    for (const c of cats) {
+      const o = h("option", null, c); o.value = c;
+      categoryFilterEl.appendChild(o);
+    }
+    categoryFilterEl.value = [...categoryFilterEl.options].some((o) => o.value === prev) ? prev : "";
+    movCategory = categoryFilterEl.value;
   }
 
   async function refresh(force = false) {
@@ -1367,7 +1485,8 @@
     monthFilterEl.value = months.includes(prev) ? prev : "";
     movMonth = monthFilterEl.value;
 
-    setDatalist("category-list", [...new Set(txs.map((tx) => tx.category))]);
+    setDatalist("concept-list", [...new Set(txs.map((tx) => tx.concept))]);
+    refreshCategoryFilterOptions();
     renderMovements();
   }
 
@@ -1401,12 +1520,22 @@
   document.getElementById("clear-filters").addEventListener("click", () => {
     monthFilterEl.value = ""; movMonth = "";
     sectionFilterEl.value = ""; movSection = "";
+    categoryFilterEl.value = ""; movCategory = "";
     searchEl.value = ""; movSearch = ""; showNcEl.checked = false;
     renderMovements();
   });
   sectionFilterEl.addEventListener("change", () => {
     movSection = sectionFilterEl.value;
+    refreshCategoryFilterOptions();
     if (movSection && movLimit < 1000) {
+      movLimit = 1000;
+      lastSignature = null;
+      refresh(true).catch(() => {});
+    } else renderMovements();
+  });
+  categoryFilterEl.addEventListener("change", () => {
+    movCategory = categoryFilterEl.value;
+    if (movCategory && movLimit < 1000) {
       movLimit = 1000;
       lastSignature = null;
       refresh(true).catch(() => {});
@@ -1441,9 +1570,23 @@
     effective_date: effDateEl,
     kind: document.getElementById("kind"),
     amount: document.getElementById("amount"),
-    category: document.getElementById("category"),
+    concept: document.getElementById("concept"),
+    category: document.getElementById("tx-category"),
+    category_new: document.getElementById("tx-category-new"),
     section: document.getElementById("tx-section"),
   };
+  const reloadAddCats = (keep) => {
+    fillCategorySelect(addFieldEls.category, addFieldEls.section.value,
+      categoryMonthOf(dateEl.value, effDateEl.value), keep)
+      .then(() => { addFieldEls.category_new.hidden = addFieldEls.category.value !== "__new"; });
+  };
+  addFieldEls.section.addEventListener("change", () => reloadAddCats(""));
+  dateEl.addEventListener("change", () => reloadAddCats(addFieldEls.category.value === "__new" ? "" : addFieldEls.category.value));
+  effDateEl.addEventListener("change", () => reloadAddCats(addFieldEls.category.value === "__new" ? "" : addFieldEls.category.value));
+  addFieldEls.category.addEventListener("change", () => {
+    addFieldEls.category_new.hidden = addFieldEls.category.value !== "__new";
+    if (!addFieldEls.category_new.hidden) addFieldEls.category_new.focus();
+  });
   for (const el of Object.values(addFieldEls)) {
     el.addEventListener("input", () => {
       el.removeAttribute("aria-invalid");
@@ -1456,18 +1599,36 @@
     const submitBtn = event.target.querySelector('button[type="submit"]');
     submitBtn.disabled = true;
     const amountText = document.getElementById("amount").value;
-    const categoryText = document.getElementById("category").value;
+    const conceptText = document.getElementById("concept").value;
     const dateText = dateEl.value;
     const effText = effDateEl.value;
     const sectionText = document.getElementById("tx-section").value;
     addErrorEl.hidden = true;
     try {
+      let categoryVal = addFieldEls.category.disabled ? null : addFieldEls.category.value;
+      if (categoryVal === "__new") {
+        const newName = addFieldEls.category_new.value.trim();
+        if (!newName) {
+          addErrorEl.textContent = "Escribe el nombre de la nueva categoría.";
+          addErrorEl.hidden = false;
+          addFieldEls.category_new.setAttribute("aria-invalid", "true");
+          addFieldEls.category_new.focus();
+          return;
+        }
+        const m = categoryMonthOf(dateText, effText);
+        await invoke("upsert_budget_item", { month: m, section: sectionText, name: newName, amount: "0,00" });
+        budgetCatCache.delete(m + "|" + sectionText);
+        categoryVal = newName;
+      } else if (!categoryVal) {
+        categoryVal = null;
+      }
       const result = await invoke("add_transaction", {
         input: {
           date: dateText,
           kind: document.getElementById("kind").value,
           amount: amountText,
-          category: categoryText,
+          concept: conceptText,
+          category: categoryVal,
           note: document.getElementById("note").value,
           effective_date: effText ? effText : null,
           section: sectionText ? sectionText : null,
@@ -1475,7 +1636,10 @@
       });
       if (result.outcome === "Inserted") {
         document.getElementById("amount").value = "";
-        document.getElementById("category").value = "";
+        document.getElementById("concept").value = "";
+        addFieldEls.category.value = "";
+        addFieldEls.category_new.value = "";
+        addFieldEls.category_new.hidden = true;
         document.getElementById("note").value = "";
         effDateEl.value = "";
       }
@@ -1483,12 +1647,12 @@
       if (result.outcome === "Inserted") {
         const cents = textToCents(amountText);
         const amt = cents === null ? amountText.trim() + " €" : formatCents(cents);
-        showDeleted("Añadido: " + amt + " · " + categoryText + " · " + movementDate(dateText),
+        showDeleted("Añadido: " + amt + " · " + conceptText + " · " + movementDate(dateText),
           { type: "tx-delete", id: result.id });
       } else {
         const cents = textToCents(amountText);
         const amt = cents === null ? amountText.trim() + " €" : formatCents(cents);
-        showNeutral("Duplicado: ya existía un movimiento igual (" + amt + " · " + categoryText + " · " + movementDate(dateText) + ")");
+        showNeutral("Duplicado: ya existía un movimiento igual (" + amt + " · " + conceptText + " · " + movementDate(dateText) + ")");
       }
     } catch (e) {
       const msg = String(e);
@@ -1496,8 +1660,8 @@
       addErrorEl.textContent = "No se pudo guardar: " + shown;
       addErrorEl.title = shown.startsWith("No se pudo completar") ? String(e) : "";
       addErrorEl.hidden = false;
-      const bad = /effective/i.test(msg) ? addFieldEls.effective_date : /section/i.test(msg) ? addFieldEls.section : /amount/i.test(msg) ? addFieldEls.amount : /date/i.test(msg) ? addFieldEls.date
-        : /category/i.test(msg) ? addFieldEls.category : /kind/i.test(msg) ? addFieldEls.kind : addFieldEls.amount;
+      const bad = /effective/i.test(msg) ? addFieldEls.effective_date : /category/i.test(msg) ? addFieldEls.category : /concept/i.test(msg) ? addFieldEls.concept : /section/i.test(msg) ? addFieldEls.section : /amount/i.test(msg) ? addFieldEls.amount : /date/i.test(msg) ? addFieldEls.date
+        : /kind/i.test(msg) ? addFieldEls.kind : addFieldEls.amount;
       bad.setAttribute("aria-invalid", "true");
       bad.focus();
       showError("Revisa el campo marcado.");
@@ -1520,6 +1684,7 @@
       dateEl.value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     }
   });
+  reloadAddCats("");
 
   // ---------- Presupuesto ----------
   const CANONICAL = ["needs", "wants", "savings", "ingresos"];
@@ -1682,16 +1847,16 @@
     return String(date).slice(8, 10) + " " + (MONTH_SHORT[m] || "");
   }
 
-  // Exact movements behind an item's real total, grouped by extract category.
+  // Exact movements behind a category's real total, grouped by bank concept.
   function detailEl(item, movements) {
     const det = h("div", "detail");
     const order = [];
     const byCat = new Map();
     for (const mov of movements) {
-      // Same normalization as core matching: trim + lowercase, so case or
-      // spacing variants of one category stay a single group.
-      const key = String(mov.category).trim().toLowerCase();
-      if (!byCat.has(key)) { byCat.set(key, { label: String(mov.category).trim(), movs: [] }); order.push(key); }
+      // Trim + lowercase grouping, so case/spacing variants of one bank
+      // concept stay a single group.
+      const key = String(mov.concept).trim().toLowerCase();
+      if (!byCat.has(key)) { byCat.set(key, { label: String(mov.concept).trim(), movs: [] }); order.push(key); }
       byCat.get(key).movs.push(mov);
     }
     const signed = item.section === "ingresos";
@@ -1700,7 +1865,7 @@
       const movs = byCat.get(cat).movs;
       const label = byCat.get(cat).label;
       // Header only when it adds information: several groups, or this
-      // extract category differs from the concept name shown in the row.
+      // bank concept differs from the category name shown in the row.
       if (order.length > 1 || normCat(label) !== normCat(item.name)) {
         const gh = h("div", "ghead");
         gh.append(h("span", null, label),
@@ -1934,15 +2099,15 @@
     const errSpan = h("span", "field-error"); errSpan.hidden = true; errSpan.id = "add-concept-error-" + (++planErrSeq);
     const nameInput = h("input", "cname");
     nameInput.type = "text";
-    nameInput.placeholder = "Concepto";
-    nameInput.setAttribute("aria-label", "Nombre del concepto");
+    nameInput.placeholder = "Categoría";
+    nameInput.setAttribute("aria-label", "Nombre de la categoría");
     nameInput.setAttribute("aria-describedby", errSpan.id);
     const amountInput = h("input", "amt num");
     amountInput.type = "text";
     amountInput.inputMode = "decimal";
     amountInput.placeholder = "0,00";
     amountInput.value = "";
-    amountInput.setAttribute("aria-label", "Importe del concepto");
+    amountInput.setAttribute("aria-label", "Importe de la categoría");
     amountInput.setAttribute("aria-describedby", errSpan.id);
     amountInput.addEventListener("input", () => { amountInput.removeAttribute("aria-invalid"); errSpan.hidden = true; liveAmountCheck(amountInput, errSpan, true); });
     nameInput.addEventListener("input", () => { nameInput.removeAttribute("aria-invalid"); errSpan.hidden = true; });
@@ -1950,7 +2115,7 @@
     add.type = "button";
     const submit = () => {
       if (!nameInput.value.trim()) {
-        errSpan.textContent = "Escribe el nombre del concepto.";
+        errSpan.textContent = "Escribe el nombre de la categoría.";
         errSpan.hidden = false;
         nameInput.setAttribute("aria-invalid", "true");
         nameInput.focus();
@@ -1965,7 +2130,7 @@
     };
     nameInput.addEventListener("keydown", onKey);
     amountInput.addEventListener("keydown", onKey);
-    const nameLab = h("label", null, "Concepto "); nameLab.appendChild(nameInput);
+    const nameLab = h("label", null, "Categoría "); nameLab.appendChild(nameInput);
     const amtLab = h("label", null, "Importe (€) "); amtLab.appendChild(amountInput);
     row.append(nameLab, amtLab, add, errSpan);
     container.appendChild(row);
@@ -1973,7 +2138,7 @@
   }
 
   let currentBudgetView = null;
-  let knownConcepts = []; // {name, section} from the current plan only (never equivalences, never synthetic «Otros»)
+  let knownCategories = []; // {name, section} from the current plan only (never equivalences, never synthetic «Otros»)
 
   // Income bar, subdivided by category. Plan mode: planned amount per
   // category plus the unallocated remainder. Real mode: per category the
@@ -2029,8 +2194,8 @@
 
   function renderBudget(view) {
     currentBudgetView = view;
-    knownConcepts = view.items.filter((i) => !i.synthetic).map((i) => ({ name: i.name, section: i.section }));
-    setDatalist("eq-concept-list", [...new Set(knownConcepts.map((c) => c.name))]);
+    knownCategories = view.items.filter((i) => !i.synthetic).map((i) => ({ name: i.name, section: i.section }));
+    setDatalist("eq-category-list", [...new Set(knownCategories.map((c) => c.name))]);
     // ONE month label: the monthnav; the headline keeps its static title.
     document.getElementById("month-label").textContent = monthLabel();
     document.getElementById("date-mode-tag").hidden = !dateEffEl.checked;
@@ -2197,7 +2362,7 @@
         list.appendChild(itemRow(item));
       }
       if (!bucketItems.length) {
-        list.appendChild(h("p", "note", "Sin conceptos todavía: añade el primero con «+ concepto»."));
+        list.appendChild(h("p", "note", "Sin categorías todavía: añade la primera con «+ categoría»."));
       }
       card.appendChild(list);
       const foot = h("div", "foot");
@@ -2205,7 +2370,7 @@
       const sortCtl = h("div", "sortctl");
       const sortLbl = h("label", "lbl", "Orden:");
       const sortSel = h("select", "ledger-select");
-      sortSel.setAttribute("aria-label", "Ordenar conceptos de " + SECTION_LABELS[bucket.section]);
+      sortSel.setAttribute("aria-label", "Ordenar categorías de " + SECTION_LABELS[bucket.section]);
       for (const [value, texto] of [["manual", "Manual (tu orden)"], ["planned-desc", "€ planeado ↓"], ["planned-asc", "€ planeado ↑"], ["real-desc", "€ real ↓"], ["real-asc", "€ real ↑"], ["name-asc", "Nombre A–Z"]]) {
         const opt = h("option", null, texto);
         opt.value = value;
@@ -2215,9 +2380,9 @@
       sortSel.addEventListener("change", () => setBudgetSortMode(bucket.section, sortSel.value));
       const sortHint = h("span", "hint", sortMode === "manual" ? "↕ arrastra o flechas" : "vista temporal · tu orden no se toca");
       sortCtl.append(sortLbl, sortSel, sortHint);
-      const addBtn = h("button", "ghost add-concept", "+ concepto");
-      addBtn.setAttribute("aria-label", "+ concepto");
-      addBtn.title = "+ concepto";
+      const addBtn = h("button", "ghost add-concept", "+ categoría");
+      addBtn.setAttribute("aria-label", "+ categoría");
+      addBtn.title = "+ categoría";
       addBtn.type = "button";
       addBtn.addEventListener("click", () => addConceptRow(bucket.section, list));
       foot.append(sortCtl, addBtn);
@@ -2298,7 +2463,7 @@
       const row = h("div", "unassigned-row");
       const head = h("div", "rowline");
       const main = h("span", "row-main");
-      main.appendChild(h("span", "concept-name", mov.category));
+      main.appendChild(h("span", "concept-name", mov.concept));
       main.appendChild(h("span", "tag " + (mov.kind === "income" ? "kind-income" : "kind-expense"), mov.kind === "income" ? "Ingreso" : "Gasto"));
       if (mov.note) main.appendChild(h("span", "unassigned-note", mov.note));
       head.appendChild(main);
@@ -2352,7 +2517,7 @@
           btn.type = "button";
           btn.addEventListener("click", () => {
             if (hasAddRowDraft()) {
-              showError("Termina o cancela el concepto en curso para ver los cambios.");
+              showError("Termina o cancela la categoría en curso para ver los cambios.");
               return;
             }
             budgetDirty = false;
@@ -2374,6 +2539,8 @@
     // Freshness only advances when the screen actually repaints.
     updateFreshness();
     renderBudget(view);
+    budgetCatCache.clear();
+    reloadAddCats(addFieldEls.category.value === "__new" ? "" : addFieldEls.category.value);
   }
 
   function hasAddRowDraft() {
@@ -2388,7 +2555,7 @@
     if (hasAddRowDraft()) {
       const draft = document.querySelector(".add-row input");
       if (draft) draft.focus();
-      showError("Termina o cancela el concepto en curso (Esc); te llevamos hasta él.");
+      showError("Termina o cancela la categoría en curso (Esc); te llevamos hasta él.");
       return;
     }
     applyFn();
@@ -2421,7 +2588,7 @@
   document.getElementById("headline-salary-cta").addEventListener("click", () => {
     document.getElementById("add-income-extra").scrollIntoView({ block: "center" });
     addConceptRow("ingresos", document.getElementById("income-extras"));
-    showNeutral("Crea tu primer concepto de Ingresos (p. ej. «Sueldo») con su importe previsto; Enter guarda.");
+    showNeutral("Crea tu primera categoría de Ingresos (p. ej. «Sueldo») con su importe previsto; Enter guarda.");
   });
 
   document.getElementById("month-prev").addEventListener("click", () => goToMonth(() => shiftMonth(-1)));
@@ -2455,7 +2622,7 @@
     } else {
       const lines = changing.map((i) =>
         "«" + i.name + "» " + formatCents(i.planned_cents) + " → " + formatCents(i.real_cents));
-      text = "Se sobrescribirán " + lines.length + (lines.length === 1 ? " concepto" : " conceptos") + ": " + lines.join("; ") +
+      text = "Se sobrescribirán " + lines.length + (lines.length === 1 ? " categoría" : " categorías") + ": " + lines.join("; ") +
         " con los totales reales. Podrás deshacerlo sin caducidad desde la barra de avisos.";
     }
     document.getElementById("apply-confirm-text").textContent = text;
@@ -2491,7 +2658,7 @@
       const r = await invoke("apply_actuals_to_plan", { month: budgetMonth });
       budgetDirty = false;
       await refreshBudget(true).catch(() => {});
-      const text = "Plan actualizado: " + r.updated_items + " conceptos, sin asignar " + r.unassigned_count;
+      const text = "Plan actualizado: " + r.updated_items + " categorías, sin asignar " + r.unassigned_count;
       if (snapshot) showDeleted(text, snapshot);
       else showOk(text);
       converted = true;
@@ -2546,8 +2713,8 @@
     document.getElementById("eq-stale").hidden = true;
     setDatalist("eq-pattern-list", [...new Set(eqs.map((e) => e.pattern))]);
     // Equivalences are manual/agent memory only: they never feed the
-    // plan-derived concept suggestions (knownConcepts comes from the plan).
-    setDatalist("eq-concept-list", [...new Set(knownConcepts.map((c) => c.name))]);
+    // plan-derived concept suggestions (knownCategories comes from the plan).
+    setDatalist("eq-category-list", [...new Set(knownCategories.map((c) => c.name))]);
     const listEl2 = document.getElementById("equivalences-list");
     listEl2.replaceChildren();
     if (eqs.length === 0) {
@@ -2595,7 +2762,7 @@
             try {
               const payload = {
                 type: "equivalence",
-                rows: g.rows.map((x) => ({ pattern: x.pattern, conceptName: x.concept_name, section: x.section })),
+                rows: g.rows.map((x) => ({ pattern: x.pattern, category: x.category, section: x.section })),
               };
               await invoke("delete_equivalence", { pattern: g.pattern, section: g.section });
               lastEqSig = null;
@@ -2614,15 +2781,15 @@
         const sub = h("div", "mov");
         const oneDel = h("button", "del", "×");
         oneDel.type = "button";
-        oneDel.setAttribute("aria-label", "Borrar solo el destino «" + r.concept_name + "» de " + g.pattern);
+        oneDel.setAttribute("aria-label", "Borrar solo el destino «" + r.category + "» de " + g.pattern);
         oneDel.addEventListener("click", async () => {
           try {
-            const all = g.rows.map((x) => ({ pattern: x.pattern, conceptName: x.concept_name, section: x.section }));
+            const all = g.rows.map((x) => ({ pattern: x.pattern, category: x.category, section: x.section }));
             const payload = { type: "equivalence", rows: all };
             await invoke("delete_equivalence", { pattern: g.pattern, section: g.section });
             try {
               for (const other of all) {
-                if (other.conceptName !== r.concept_name) {
+                if (other.category !== r.category) {
                   await invoke("upsert_equivalence", other);
                 }
               }
@@ -2634,13 +2801,13 @@
             }
             lastEqSig = null;
             await refreshEquivalences(true).catch(() => {});
-            showDeleted("Borrado «" + r.concept_name + "» de " + g.pattern, payload);
+            showDeleted("Borrado «" + r.category + "» de " + g.pattern, payload);
             undoBtn.focus();
           } catch (e) {
             showError("No se pudo borrar: " + plainError(e));
           }
         });
-        sub.append(h("span", null, "«" + r.concept_name + "»"), oneDel);
+        sub.append(h("span", null, "«" + r.category + "»"), oneDel);
         block.appendChild(sub);
       }
       listEl2.appendChild(block);
@@ -2657,7 +2824,7 @@
     const typed = eqConceptEl.value.trim();
     let warn = "";
     if (typed) {
-      const clash = knownConcepts.find((c) => norm(c.name) === norm(typed) && c.section !== eqSectionEl.value);
+      const clash = knownCategories.find((c) => norm(c.name) === norm(typed) && c.section !== eqSectionEl.value);
       if (clash) {
         warn = "«" + clash.name + "» ya existe en " + (SECTION_LABELS[clash.section] || clash.section) +
           "; elige esa sección o un nombre nuevo";
@@ -2681,11 +2848,11 @@
     const pat = eqPatternEl.value.trim().toLowerCase();
     if (!pat || !currentBudgetView) { previewEl.textContent = ""; return; }
     const hitCats = [...new Set(currentBudgetView.unassigned
-      .filter((g) => g.category.trim().toLowerCase().includes(pat))
-      .map((g) => g.category.trim()))];
+      .filter((g) => g.concept.trim().toLowerCase().includes(pat))
+      .map((g) => g.concept.trim()))];
     previewEl.textContent = hitCats.length
       ? "Coincidiría ahora con: " + hitCats.map((c) => "«" + c + "»").join(", ")
-      : "Ahora mismo no coincide con ninguna categoría sin asignar del mes visible.";
+      : "Ahora mismo no coincide con ningún concepto sin asignar del mes visible.";
   });
 
   document.getElementById("equivalence-form").addEventListener("submit", async (event) => {
@@ -2706,7 +2873,7 @@
     try {
       await invoke("upsert_equivalence", {
         pattern: eqPatternEl.value.trim(),
-        conceptName: eqConceptEl.value.trim(),
+        category: eqConceptEl.value.trim(),
         section: eqSectionEl.value,
       });
       eqPatternEl.value = "";
@@ -2724,7 +2891,7 @@
       eqErrorEl.hidden = false;
       showError("Revisa el campo marcado.");
       const bad = /pattern/i.test(msg) ? eqPatternEl
-        : /concept|section/i.test(msg) ? eqConceptEl : eqPatternEl;
+        : /category|section/i.test(msg) ? eqConceptEl : eqPatternEl;
       bad.setAttribute("aria-invalid", "true");
       bad.focus();
     } finally {
@@ -3171,16 +3338,17 @@
     const msg = String(e);
     if (/would duplicate|already exists/i.test(msg)) return "Ya existe un movimiento igual: no se ha guardado nada duplicado.";
     if (/not found/i.test(msg)) return "No existe: puede que ya se haya borrado.";
-    if (/concept name must not be empty|concept/i.test(msg) && /empty/i.test(msg)) return "El nombre del concepto no puede estar vacío.";
+    if (/concept must not be empty/i.test(msg)) return "El concepto (el texto del extracto) no puede estar vacío.";
+    if (/category name must not be empty/i.test(msg)) return "El nombre de la categoría no puede estar vacío.";
     if (/pattern must not be empty/i.test(msg)) return "El texto del extracto no puede estar vacío.";
     if (/invalid month/i.test(msg)) return "Mes no válido: usa el formato aaaa-mm.";
     if (/sum to 100|between 0 and 100|invalid .*_pct/i.test(msg)) return "Los porcentajes deben estar entre 0 y 100 y sumar exactamente 100.";
     if (/invalid section|invalid portfolio section|invalid kind/i.test(msg)) return "Tipo o sección no válidos.";
-    if (/category must not be empty/i.test(msg)) return "La categoría no puede estar vacía.";
+    if (/does not exist in section/i.test(msg)) return "Esa categoría no existe en el plan de esa sección para ese mes: créala en Presupuesto o elige otra.";
+    if (/category requires a section/i.test(msg)) return "La categoría necesita una sección de presupuesto: Ingresos, Necesidades, Caprichos o Ahorro.";
     if (/must not be empty/i.test(msg)) return "Falta un dato obligatorio: revisa los campos.";
     if (/amount/i.test(msg)) return "Importe no válido: usa formato 1.234,56 (p. ej. 12,50).";
     if (/date|fecha/i.test(msg)) return "Fecha no válida: usa el formato aaaa-mm-dd.";
-    if (/category|categor/i.test(msg)) return "La categoría no puede estar vacía.";
     return "No se pudo completar la operación. Tus datos no se han cambiado: revisa el campo marcado o inténtalo de nuevo.";
   }
   function announceBackup(text) {
@@ -3289,7 +3457,7 @@
     const rows = [
       ["Movimientos", current.transactions, incoming.transactions],
       ["Salarios (meses)", current.budget_months, incoming.budget_months],
-      ["Conceptos del presupuesto", current.budget_items, incoming.budget_items],
+      ["Categorías del presupuesto", current.budget_items, incoming.budget_items],
       ["Equivalencias", current.equivalences, incoming.equivalences],
       ["Partidas de la cartera", current.portfolio_items, incoming.portfolio_items],
     ];
@@ -3375,7 +3543,7 @@
     try {
       const report = await invoke("merge_import", { path: importPath });
       const bits = [report.transactions_inserted + " movimientos"];
-      if (report.budget_items_inserted) bits.push(report.budget_items_inserted + " conceptos");
+      if (report.budget_items_inserted) bits.push(report.budget_items_inserted + " categorías");
       if (report.equivalences_inserted) bits.push(report.equivalences_inserted + " equivalencias");
       if (report.portfolio_items_inserted) bits.push(report.portfolio_items_inserted + " partidas");
       if (report.budget_months_inserted) bits.push(report.budget_months_inserted + " salarios");

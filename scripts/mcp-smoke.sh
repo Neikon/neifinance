@@ -23,8 +23,8 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 OUT="$TMP/out.jsonl"
 
-ADD='{"date":"2026-12-09","kind":"expense","amount":"12,50","category":"Comida","section":"needs"}'
-BAD='{"date":"2026-12-09","kind":"expense","amount":"abc","category":"Comida"}'
+ADD='{"date":"2026-12-09","kind":"expense","amount":"12,50","concept":"Comida","section":"needs"}'
+BAD='{"date":"2026-12-09","kind":"expense","amount":"abc","concept":"Comida"}'
 
 # Two sequential server processes over the SAME db file: rmcp dispatches
 # requests concurrently within one session (responses can arrive out of
@@ -89,6 +89,7 @@ id_second=$(grep -F '"id":5,' "$CLEAN" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
 check "invalid amount is a legible tool error" "invalid amount: abc"
 check "list shows the stored expense" '"amount_cents":1250'
 check "list shows the stored section" '"section":"needs"'
+check "list shows the stored concept" '"concept":"Comida"'
 check "summary expense cents" '"expenseCents":1250'
 check "summary count is 1 (dup + invalid wrote nothing)" '"count":1'
 
