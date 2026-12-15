@@ -40,7 +40,11 @@ this README is in English so anyone can get started.
 ## Interface
 
 The interface is in Spanish; dark mode follows your system setting
-automatically.
+automatically. The window is frameless — the header doubles as the title
+bar (drag from the logo or the empty space next to it; minimize, maximize
+and close sit at its right end) and stays pinned while you scroll. On
+narrow windows the tabs fold into a dropdown button instead of
+overflowing.
 
 **Budget (Presupuesto)**
 
