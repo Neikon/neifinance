@@ -119,6 +119,26 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   cargado). Para localizar la fila exacta, `BudgetMovementView` y
   `NonCountableMovementView` llevan ahora `id` (salida de `get_budget`).
   Sin herramientas MCP nuevas (21).
+- **Sección en movimientos implementado (2026-12-15):** cada movimiento
+  guarda `section` (`ingresos|needs|wants|savings|non_countable`, nullable
+  = sin asignar; fuera de la huella y coherente con el tipo salvo
+  `non_countable`, que admite ambos). «Sueldo» es un concepto normal de
+  Ingresos: desaparecen el salario escalar de `budget_months`, la
+  herramienta `set_salary` y los campos `salary_*` de `get_budget`.
+  `income_extra`/`salary` pasan a `ingresos` con migración en `open_db`
+  (relleno de secciones desde el emparejamiento anterior —«No contable»
+  → `non_countable`, ingreso «sueldo» → `ingresos`, concepto coincidente
+  del mes de la fecha real → su sección—, ids intactos; backups antiguos
+  traducidos al fusionar). Presupuesto suma por sección+categoría, con
+  fila sintética «Otros» (planeado 0, no editable) por sección para lo
+  seccionado sin concepto y «Sin asignar» como lista plana de movimientos
+  del mes. «No contable» es sección, no categoría. Las equivalencias
+  quedan como memoria del agente: la pestaña sigue como editor manual,
+  pero la app ya no las consume (sin sugerencias ni previews). Corte
+  limpio de contrato: 19 herramientas (fuera `set_salary` y
+  `assign_unassigned`; asignar = editar la sección). Diseño y plan en
+  `docs/superpowers/specs/2026-12-15-movimientos-seccion-design.md` y
+  `docs/superpowers/plans/2026-12-15-movimientos-seccion.md`.
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -172,6 +192,7 @@ App Tauri ───────┘        misma lógica, mismas reglas
    `date|type|amount_cents|category_norm|note_norm` (norm = trim + minúsculas,
    **solo** eso: no colapsar espacios internos; los `|` de campos libres van
    escapados, con sonda a la huella legada sin escapar para filas viejas).
+   Ni `effective_date` ni `section` entran en la huella.
    `id` = la huella. Reimportar
    lo mismo ⇒ `Duplicate`, 0 filas nuevas.
 3. **Una sola lógica.** App y MCP llaman a `neifinance-core` sin modificarlo
@@ -214,22 +235,20 @@ Transporte stdio. Comando vía Flatpak:
 | Herramienta | Entrada | Salida |
 |---|---|---|
 | `ping` | — | `"pong"` |
-| `add_transaction` | `{date: "YYYY-MM-DD", kind: "income\|expense", amount: "12,50", category, note?, effective_date?}` | JSON `{"id": "...", "inserted": true\|false}` (`false` = duplicado por huella; la huella usa `date`, nunca `effective_date`) |
-| `update_transaction` | `{id, date, kind, amount, category, note?, effective_date?}` | JSON del movimiento actualizado (el `id` es la huella: cambia con el contenido); error sin escribir si duplicaría otro |
-| `delete_transaction` | `{id}` | JSON del movimiento borrado incl. `created_at` y `effective_date` (para `restore_transaction`) |
-| `restore_transaction` | `{id, date, kind, amount_cents, category, note?, effective_date?, source, created_at}` (los campos de `delete_transaction`) | `{"ok":true}`; error si ya existe |
-| `list_transactions` | `{limit?=20}` | JSON array de movimientos |
-| `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` (excluye la categoría reservada «No contable») |
-| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `salary_planned_cents`, `salary_real_cents`, `planned_income_cents`, `items[]` (section/name/planned_cents/real_cents/movements[] con id/date/category/note/amount_cents/effective_date de los movimientos que suman el real), `buckets[]` por objetivo global (section/target_pct/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents; `target_pct` por defecto 50/30/20, editable en Ajustes de la app —sin herramienta MCP nueva— y con suma exacta 100), `unassigned[]` (category/kind/total_cents/count/movements[] con id/date/category/note/amount_cents/effective_date de los movimientos del grupo), `non_countable` (income_cents/expense_cents/difference_cents del mes y movements[] con id/date/kind/category/note/amount_cents/effective_date de la categoría reservada «No contable», que no suma a nada más) |
-| `set_salary` | `{month, amount}` | `{"ok":true}` |
-| `upsert_budget_item` | `{month, section: "income_extra\|needs\|wants\|savings", name, amount}` | `{"ok":true}` |
+| `add_transaction` | `{date: "YYYY-MM-DD", kind: "income\|expense", amount: "12,50", category, note?, effective_date?, section?}` (`section`: `ingresos\|needs\|wants\|savings\|non_countable`, coherente con `kind`) | JSON `{"id": "...", "inserted": true\|false}` (`false` = duplicado por huella; la huella usa `date`, nunca `effective_date` ni `section`) |
+| `update_transaction` | `{id, date, kind, amount, category, note?, effective_date?, section?}` | JSON del movimiento actualizado (el `id` es la huella: cambia con el contenido, salvo si solo cambia la sección); error sin escribir si duplicaría otro |
+| `delete_transaction` | `{id}` | JSON del movimiento borrado incl. `created_at`, `effective_date` y `section` (para `restore_transaction`) |
+| `restore_transaction` | `{id, date, kind, amount_cents, category, note?, effective_date?, section?, source, created_at}` (los campos de `delete_transaction`) | `{"ok":true}`; error si ya existe |
+| `list_transactions` | `{limit?=20}` | JSON array de movimientos (con `section`: valor o `null`) |
+| `get_summary` | — | `{"incomeCents": N, "expenseCents": N, "count": N}` (excluye la sección «No contable») |
+| `get_budget` | `{month? "YYYY-MM"}` (defecto: mes actual) | JSON vista del mes: `month`, `planned_income_cents` (suma de los conceptos de `ingresos`), `items[]` (section/name/planned_cents/real_cents/synthetic/movements[] con id/date/kind/category/note/amount_cents/effective_date de los movimientos que suman el real; incluye por sección un item sintético «Otros» con `planned_cents: 0` y `synthetic: true` para lo seccionado sin concepto), `buckets[]` por objetivo global (section/target_pct/target_cents/planned_cents/real_cents/consumed_pct/remaining_cents; `target_pct` por defecto 50/30/20, editable en Ajustes de la app —sin herramienta MCP nueva— y con suma exacta 100), `unassigned[]` (movimientos planos sin sección: id/date/kind/category/note/amount_cents/effective_date), `non_countable` (income_cents/expense_cents/difference_cents del mes y movements[] de la sección «No contable», que no suma a nada más) |
+| `upsert_budget_item` | `{month, section: "ingresos\|needs\|wants\|savings", name, amount}` | `{"ok":true}` |
 | `delete_budget_item` | `{month, section, name}` | `{"ok":true}` |
-| `apply_actuals_to_plan` | `{month}` | `{"ok":true, "updated_items": N (solo los que cambian), "salary_updated": bool, "unassigned_groups": N}` |
-| `list_equivalences` | — | JSON array de equivalencias (id/pattern/concept_name/section) |
-| `upsert_equivalence` | `{pattern, concept_name, section}` (section admite además `"salary"`, pseudo-sección solo de equivalencias: exige `concept_name` «Sueldo», la categoría reservada del salario; no es una sección de presupuesto) | `{"ok":true}` |
+| `apply_actuals_to_plan` | `{month}` | `{"ok":true, "updated_items": N (solo los que cambian), "unassigned_count": N}` |
+| `list_equivalences` | — | JSON array de equivalencias (id/pattern/concept_name/section); memoria del agente: la app no las consume |
+| `upsert_equivalence` | `{pattern, concept_name, section}` (`section`: `ingresos\|needs\|wants\|savings`) | `{"ok":true}` |
 | `delete_equivalence` | `{pattern, section}` | `{"ok":true}` |
-| `list_unassigned` | `{month?}` (defecto: mes actual) | JSON array de grupos sin asignar del mes |
-| `assign_unassigned` | `{month, from_category, concept_name, section}` | `{"ok":true, "retagged": N, "merged": N, "created_item": bool}` (solo ese mes; crea concepto y equivalencia) |
+| `list_unassigned` | `{month?}` (defecto: mes actual) | JSON array plano de movimientos del mes sin sección |
 | `list_portfolio` | — | JSON vista de cartera: `totalCents`, `savingsCents`, `investmentsCents`, `items[]` (id/section/entity/concept/amountCents) |
 | `add_portfolio_item` | `{section: "savings\|investments", entity, concept, amount}` | JSON `{"id": N}` |
 | `update_portfolio_item` | `{id, section, entity, concept, amount}` | JSON del ítem actualizado (id/section/entity/concept/amountCents); error si no existe |
@@ -239,17 +258,17 @@ API pública de core (consumir tal cual, no renombrar):
 `parse_amount_to_cents(&str)`, `db_path()`, `open_db(&Path)`,
 `add_transaction(&Connection, &NewTx, source) -> AddOutcome::{Inserted,Duplicate}`,
 `list_transactions(&Connection, limit)`, `summary(&Connection)`,
-`validate_new_tx(&NewTx)`, `effective_date_of(&NewTx)`, `validate_non_empty`, `validate_concept_name`,
-`validate_equivalence_section`, `validate_equivalence_concept`,
-`is_non_countable_category` (+ const `NON_COUNTABLE_CATEGORY`),
-`validate_deleted_tx`, `validate_assign_unassigned`, `list_transaction_months`,
+`validate_new_tx(&NewTx)`, `effective_date_of(&NewTx)`, `validate_tx_section`,
+`validate_non_empty`, `validate_concept_name`,
+`validate_equivalence_section`,
+`validate_deleted_tx`, `list_transaction_months`,
 `load/save_ui_settings[_from/to]`, `validate_ui_settings` (tipos `UiSettings`), `validate_budget_month/section/amount(...)`,
 `budget_view(&Connection, month)` (real), `budget_view_dated(&Connection, month, use_effective)`, `current_month(&Connection)`,
 `bucket_targets(&Connection) -> BucketTargets`, `set_bucket_targets(&Connection, &BucketTargets)`,
 `validate_bucket_targets(&BucketTargets)` (tipos `BucketTargets` con `needs_pct/wants_pct/savings_pct`; fila única `budget_targets` en DB, sin fila = 50/30/20),
-`set_salary`, `upsert_budget_item`, `delete_budget_item`,
+`upsert_budget_item`, `delete_budget_item`,
 `apply_actuals_to_plan` (+`apply_actuals_to_plan_dated`), `list_equivalences`, `upsert_equivalence`,
-`delete_equivalence`, `assign_unassigned` (+`assign_unassigned_dated`),
+`delete_equivalence`,
 `validate_portfolio_item`, `add_portfolio_item`, `update_portfolio_item`,
 `delete_portfolio_item`, `portfolio_view`,
 `export_db(&Connection, dest)`, `inspect_backup(&Path) -> BackupInfo`,
@@ -304,7 +323,7 @@ Notas de entorno:
 - `scripts/in-dev.sh` usa `podman run --userns=keep-id` con
   `CARGO_HOME=/work/.cargo-home` sobre el workspace montado. La imagen
   (`neifinance-dev`, 3 GB) se construye una vez: `podman build -t neifinance-dev .devcontainer`.
-- `scripts/mcp-smoke.sh` asserta de verdad (21 herramientas exactas, `pong`
+- `scripts/mcp-smoke.sh` asserta de verdad (19 herramientas exactas, `pong`
   ligado a su respuesta, mismo id en dedupe, importes inválidos sin escribir).
   Si lo tocas, mantén las aserciones ligadas a los `id` de respuesta.
 - rmcp despacha peticiones en sesión en concurrencia: respuestas pueden
@@ -333,7 +352,7 @@ categoría vacía y año `0000` rechazados, validación antes de abrir la DB
 de miles (`1.234,56`), tipos serde en core sin espejos en Tauri, schemas
 generados fuera de git, CSP mínima, icono en `scalable/apps/`, imagen
 pinneada por digest, artefactos web movidos a `docs/history/`. Tests:
-48 en core (incl. presupuesto/equivalencias y backup) + contrato MCP
+60 en core (incl. presupuesto/secciones, equivalencias y backup) + contrato MCP
 (`crates/neifinance-mcp/tests/contract.rs`) + `node --test tests/` para la UI.
 
 Lo que queda, asumido:
