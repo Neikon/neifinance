@@ -423,6 +423,13 @@ test("ordenar conceptos: invoke reorder_budget_items, persistencia budget_sort e
   assert.ok(!html.includes(".sortctl select"), "sort select must not carry a one-off style");
 });
 
+test("renombrar categoría: botón ✎ junto al nombre que invoca rename_budget_item", () => {
+  assert.ok(html.includes('"rename_budget_item"'), "rename must invoke rename_budget_item");
+  assert.ok(html.includes("rename-btn"), "category rows need the ✎ rename button");
+  assert.ok(html.includes("Renombrar "), "rename button needs an accessible label");
+  assert.ok(html.includes("oldName: item.name"), "rename must send the current name");
+});
+
 test("avisos sin fondo de caja: ni la barra ni el mensaje pintan fondo", () => {
   for (const sel of ["#message-bar", "#nc-bar", "#nc-message"]) {
     assert.ok(!new RegExp(sel + " \\{[^}]*background").test(html), sel + " must not paint a background");

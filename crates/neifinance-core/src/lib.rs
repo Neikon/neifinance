@@ -1805,6 +1805,114 @@ pub fn delete_budget_item(
     tx.commit().map_err(|e| e.to_string())
 }
 
+/// Renames a category in one section everywhere it lives: every month's
+/// `budget_items` row (keeping planned amount and manual order), every
+/// transaction carrying it, and every equivalence pointing at it. Matching
+/// is normalized; a new name already taken anywhere errors before writing.
+pub fn rename_budget_item(
+    conn: &Connection,
+    section: &str,
+    old_name: &str,
+    new_name: &str,
+) -> Result<(), String> {
+    validate_budget_section(section)?;
+    validate_concept_name(old_name)?;
+    validate_concept_name(new_name)?;
+    let new_name = new_name.trim();
+    let old_norm = normalize(old_name);
+    let new_norm = normalize(new_name);
+    let tx = begin_write_tx(conn)?;
+
+    let items: Vec<(String, String, String, String)> = {
+        let mut stmt = tx
+            .prepare("SELECT id, month, section, name FROM budget_items")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt.query_map([], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
+        .map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.map_err(|e| e.to_string())?);
+        }
+        out
+    };
+    let targets: Vec<&(String, String, String, String)> = items
+        .iter()
+        .filter(|(_, _, s, n)| s == section && normalize(n) == old_norm)
+        .collect();
+    if targets.is_empty() {
+        return Err(format!(
+            "category '{old_name}' does not exist in section '{section}'"
+        ));
+    }
+    if items
+        .iter()
+        .any(|(_, _, s, n)| normalize(n) == new_norm && !(*s == section && normalize(n) == old_norm))
+    {
+        return Err(format!("category '{new_name}' already exists"));
+    }
+
+    let equivalences = list_equivalences(&tx)?;
+    let eq_targets: Vec<&Equivalence> = equivalences
+        .iter()
+        .filter(|eq| eq.section == section && normalize(&eq.category) == old_norm)
+        .collect();
+    for eq in &eq_targets {
+        let new_id = equivalence_id(&eq.pattern, section, new_name);
+        if equivalences.iter().any(|other| other.id == new_id && other.id != eq.id) {
+            return Err(format!(
+                "an equivalence for '{}' already points to '{new_name}' in section '{section}'",
+                eq.pattern
+            ));
+        }
+    }
+
+    for (id, month, _, _) in &targets {
+        tx.execute(
+            "UPDATE budget_items SET id = ?1, name = ?2 WHERE id = ?3",
+            params![budget_item_id(month, section, new_name), new_name, id],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    let tx_ids: Vec<String> = {
+        let mut stmt = tx
+            .prepare(
+                "SELECT id, category FROM transactions \
+                 WHERE section = ?1 AND category IS NOT NULL",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![section], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })
+            .map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (id, category) = row.map_err(|e| e.to_string())?;
+            if normalize(&category) == old_norm {
+                out.push(id);
+            }
+        }
+        out
+    };
+    for id in &tx_ids {
+        tx.execute(
+            "UPDATE transactions SET category = ?1 WHERE id = ?2",
+            params![new_name, id],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    for eq in &eq_targets {
+        tx.execute(
+            "UPDATE equivalences SET id = ?1, concept_name = ?2 WHERE id = ?3",
+            params![equivalence_id(&eq.pattern, section, new_name), new_name, eq.id],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    tx.commit().map_err(|e| e.to_string())
+}
+
 /// Result of `apply_actuals_to_plan`: `updated_items` counts only items
 /// whose planned amount actually changed (planned != real).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -4438,6 +4546,64 @@ mod tests {
             assert!(upsert_budget_item(&c, "2026-12", "needs", "X", bad).is_err(), "{bad}");
         }
         assert_eq!(budget_count(&c, "budget_items", Some("2026-12")), 4);
+    }
+
+    #[test]
+    fn rename_budget_item_renames_everywhere_and_rejects_collisions() {
+        let c = open_db_in_memory();
+        upsert_budget_item(&c, "2026-12", "ingresos", "Sueldo", "1350").unwrap();
+        upsert_budget_item(&c, "2026-12", "ingresos", "Dietas", "100").unwrap();
+        upsert_budget_item(&c, "2026-12", "needs", "Renta", "800").unwrap();
+        // January copies December's plan; give its Sueldo its own amount.
+        upsert_budget_item(&c, "2027-01", "ingresos", "Sueldo", "1400").unwrap();
+        let dec_tx = match add_transaction(
+            &c,
+            &tx_sectioned("2026-12-10", "income", "1350", "Sueldo", "ingresos"),
+            "agent",
+        )
+        .unwrap()
+        {
+            AddOutcome::Inserted(id) => id,
+            _ => panic!("expected inserted"),
+        };
+        add_transaction(
+            &c,
+            &tx_sectioned("2027-01-10", "income", "1400", "Sueldo", "ingresos"),
+            "agent",
+        )
+        .unwrap();
+        upsert_equivalence(&c, "EMPRESA SA", "Sueldo", "ingresos").unwrap();
+
+        rename_budget_item(&c, "ingresos", "sueldo", "Nómina").unwrap();
+
+        let dec = budget_view(&c, "2026-12").unwrap();
+        let nomina = dec.items.iter().find(|i| i.name == "Nómina").unwrap();
+        assert_eq!((nomina.planned_cents, nomina.real_cents), (135000, 135000));
+        let jan = budget_view(&c, "2027-01").unwrap();
+        assert_eq!(
+            jan.items.iter().find(|i| i.name == "Nómina").unwrap().planned_cents,
+            140000
+        );
+        let listed = list_transactions(&c, 10).unwrap();
+        assert!(listed.iter().all(|t| t.category.as_deref() == Some("Nómina")), "{listed:?}");
+        assert!(listed.iter().any(|t| t.id == dec_tx)); // ids do not move
+        let eqs = list_equivalences(&c).unwrap();
+        assert_eq!(eqs.len(), 1);
+        assert_eq!(eqs[0].category, "Nómina");
+
+        // Taken names (same section or another) and unknown categories
+        // error without writing anything.
+        assert!(rename_budget_item(&c, "ingresos", "Nómina", "Dietas").is_err());
+        assert!(rename_budget_item(&c, "ingresos", "Nómina", "renta").is_err());
+        assert!(rename_budget_item(&c, "ingresos", "Inexistente", "X").is_err());
+        assert!(rename_budget_item(&c, "ingresos", "Nómina", " ").is_err());
+        let dec = budget_view(&c, "2026-12").unwrap();
+        assert!(dec.items.iter().any(|i| i.name == "Nómina" && i.planned_cents == 135000));
+
+        // A casing-only rename is the same category, not a collision.
+        rename_budget_item(&c, "ingresos", "Nómina", "NÓMINA").unwrap();
+        let dec = budget_view(&c, "2026-12").unwrap();
+        assert!(dec.items.iter().any(|i| i.name == "NÓMINA"));
     }
 
     #[test]

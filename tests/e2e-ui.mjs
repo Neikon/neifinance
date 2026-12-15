@@ -216,6 +216,23 @@ function mockBridge() {
         budgetItems.push(...rest, ...ordered, ...leftover);
         return {};
       }
+      case "rename_budget_item": {
+        const norm = (s) => String(s || "").trim().toLowerCase();
+        if (!String(args.newName || "").trim()) throw "category name must not be empty";
+        const clash = budgetItems.some((i) => norm(i.name) === norm(args.newName) &&
+          !(i.section === args.section && norm(i.name) === norm(args.oldName)));
+        if (clash) throw "category '" + args.newName + "' already exists";
+        for (const i of budgetItems) {
+          if (i.section === args.section && norm(i.name) === norm(args.oldName)) {
+            i.name = args.newName;
+            for (const m of i.movements || []) if (norm(m.category) === norm(args.oldName)) m.category = args.newName;
+          }
+        }
+        for (const t of mockTxs) {
+          if (t.section === args.section && norm(t.category) === norm(args.oldName)) t.category = args.newName;
+        }
+        return {};
+      }
       default:
         return {};
     }
@@ -406,7 +423,7 @@ try {
   check("al revelar el input, el nombre del concepto no se solapa con las cifras",
     await page.evaluate(() => {
       const row = [...document.querySelectorAll(".concept-row")].find((r) => r.textContent.includes("Exceso"));
-      const name = row.querySelector(".crow > .concept-name").getBoundingClientRect();
+      const name = row.querySelector(".crow > .concept-namewrap").getBoundingClientRect();
       const right = row.querySelector(".crow > .right").getBoundingClientRect();
       const del = row.querySelector(".del").getBoundingClientRect();
       const rowBox = row.getBoundingClientRect();
@@ -446,6 +463,31 @@ try {
     [...document.querySelectorAll('[data-section="needs"] .concept-row[data-drag-name]')].map((r) => r.dataset.dragName).join() === "Comida,Exceso");
   check("volver a manual restaura el orden guardado",
     (await needsNames()).join() === "Comida,Exceso");
+  // Renombrar categoría: ✎ junto al nombre, Enter guarda vía
+  // rename_budget_item y la fila vuelve con el nombre nuevo; un nombre
+  // ya ocupado en la sección errora sin tocar la fila.
+  const comidaRow = page.locator('[data-section="needs"] .concept-row[data-drag-name="Comida"]');
+  await comidaRow.scrollIntoViewIfNeeded();
+  await comidaRow.locator(".rename-btn").click();
+  await comidaRow.locator(".concept-name input").fill("Alimentación");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() =>
+    window.__invokeCalls.some((c) => c.cmd === "rename_budget_item" && c.args.section === "needs" && c.args.oldName === "Comida" && c.args.newName === "Alimentación"));
+  await page.waitForFunction(() =>
+    document.querySelector('[data-section="needs"] .concept-row[data-drag-name="Alimentación"]'));
+  check("✎ renombra la categoría conservando su fila y orden",
+    (await needsNames()).join() === "Alimentación,Exceso");
+  const alimRow = page.locator('[data-section="needs"] .concept-row[data-drag-name="Alimentación"]');
+  await alimRow.locator(".rename-btn").click();
+  await alimRow.locator(".concept-name input").fill("Exceso");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() =>
+    window.__invokeCalls.some((c) => c.cmd === "rename_budget_item" && c.args.newName === "Exceso"));
+  await page.waitForFunction(() => {
+    const row = document.querySelector('[data-section="needs"] .concept-row[data-drag-name="Alimentación"]');
+    return row && !row.querySelector(".concept-name input") && row.querySelector(".concept-name").textContent.includes("Alimentación");
+  });
+  check("renombrar a un nombre ocupado errora y deja el nombre intacto", true);
   check("botón Convertir a plan con tooltip explicativo",
     ((await page.locator("#apply-actuals").getAttribute("data-tip")) || "").includes("totales reales de este mes"));
   // No contable: aviso arriba solo si el mes no cuadra, apartado desplegable

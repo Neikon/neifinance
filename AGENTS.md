@@ -204,6 +204,17 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   `concept` (obligatorio) + `category` (opcional), `upsert_equivalence`
   recibe `category` en vez de `concept_name`. 19 herramientas.
 
+- **Renombrar categoría implementado (2026-12-15):** botón ✎ junto al
+  nombre en cada fila de Presupuesto (no en «Otros») que edita el nombre
+  en línea (Enter/foco guarda, Esc cancela). `rename_budget_item` (core,
+  solo app Tauri, sin herramienta MCP nueva: 19) renombra en la sección
+  en todas partes en una transacción: `budget_items` de todos los meses
+  (conservando importe y orden; id recalculado), `transactions.category`
+  de los movimientos que la llevan (huella intacta: la categoría no entra
+  en ella) y equivalencias que apuntan a ella. Nombre ya ocupado en
+  cualquier sección o categoría inexistente ⇒ error sin escribir; el
+  renombre solo de mayúsculas es la misma categoría.
+
 ## Memoria del proyecto (codebase-memory)
 
 El repo está indexado en codebase-memory (proyecto
@@ -331,7 +342,7 @@ API pública de core (consumir tal cual, no renombrar):
 `budget_view(&Connection, month)` (real), `budget_view_dated(&Connection, month, use_effective)`, `current_month(&Connection)`,
 `bucket_targets(&Connection) -> BucketTargets`, `set_bucket_targets(&Connection, &BucketTargets)`,
 `validate_bucket_targets(&BucketTargets)` (tipos `BucketTargets` con `needs_pct/wants_pct/savings_pct`; fila única `budget_targets` en DB, sin fila = 50/30/20),
-`upsert_budget_item`, `delete_budget_item`, `reorder_budget_items(conn, month, section, names)` (solo app Tauri; valida mes/sección y el conjunto exacto de nombres, error sin escribir),
+`upsert_budget_item`, `delete_budget_item`, `rename_budget_item(conn, section, old_name, new_name)` (solo app Tauri; renombre global en la sección —meses, movimientos y equivalencias—, error sin escribir si el nombre nuevo está ocupado o el viejo no existe), `reorder_budget_items(conn, month, section, names)` (solo app Tauri; valida mes/sección y el conjunto exacto de nombres, error sin escribir),
 `apply_actuals_to_plan` (+`apply_actuals_to_plan_dated`), `list_equivalences`, `upsert_equivalence`,
 `delete_equivalence`,
 `validate_portfolio_item`, `add_portfolio_item`, `update_portfolio_item`,
@@ -417,7 +428,7 @@ categoría vacía y año `0000` rechazados, validación antes de abrir la DB
 de miles (`1.234,56`), tipos serde en core sin espejos en Tauri, schemas
 generados fuera de git, CSP mínima, icono en `scalable/apps/`, imagen
 pinneada por digest, artefactos web movidos a `docs/history/`. Tests:
-69 en core (incl. presupuesto/secciones, equivalencias, backup y categoría/concepto) + contrato MCP
+70 en core (incl. presupuesto/secciones, equivalencias, backup, categoría/concepto y renombre de categoría) + contrato MCP
 (`crates/neifinance-mcp/tests/contract.rs`) + `node --test tests/` para la UI.
 
 Lo que queda, asumido:
