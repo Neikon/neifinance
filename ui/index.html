@@ -74,7 +74,7 @@
   }
   .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   h1, h2, .logo, .balance, .mlabel { font-family: var(--font-serif); }
-  header { background: var(--surface); border-bottom: 1px solid var(--line); position: relative; }
+  header { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 100; }
   .bar { max-width: 1600px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: nowrap; }
   .logo { font-weight: 700; font-size: 1.3rem; letter-spacing: 0; margin: 0; flex: none; user-select: none; }
   .logo span { color: var(--accent); }
@@ -3769,15 +3769,21 @@
       });
     }
     // Sin asas, Wayland no deja redimensionar una ventana sin decoración.
+    // Esquinas diagonales en L de 16px a lo largo de cada borde (estilo Chromium),
+    // sin robar interior más allá de la banda de 8px de los bordes.
     const edges = [
-      ["North", "top:0;left:8px;right:8px;height:7px;cursor:ns-resize"],
-      ["South", "bottom:0;left:8px;right:8px;height:7px;cursor:ns-resize"],
-      ["West", "left:0;top:8px;bottom:8px;width:7px;cursor:ew-resize"],
-      ["East", "right:0;top:8px;bottom:8px;width:7px;cursor:ew-resize"],
-      ["NorthWest", "left:0;top:0;width:8px;height:8px;cursor:nwse-resize"],
-      ["NorthEast", "right:0;top:0;width:8px;height:8px;cursor:nesw-resize"],
-      ["SouthWest", "left:0;bottom:0;width:8px;height:8px;cursor:nesw-resize"],
-      ["SouthEast", "right:0;bottom:0;width:8px;height:8px;cursor:nwse-resize"],
+      ["North", "top:0;left:16px;right:16px;height:8px;cursor:ns-resize"],
+      ["South", "bottom:0;left:16px;right:16px;height:8px;cursor:ns-resize"],
+      ["West", "left:0;top:16px;bottom:16px;width:8px;cursor:ew-resize"],
+      ["East", "right:0;top:16px;bottom:16px;width:8px;cursor:ew-resize"],
+      ["NorthWest", "left:0;top:0;width:16px;height:8px;cursor:nwse-resize"],
+      ["NorthWest", "left:0;top:0;width:8px;height:16px;cursor:nwse-resize"],
+      ["NorthEast", "right:0;top:0;width:16px;height:8px;cursor:nesw-resize"],
+      ["NorthEast", "right:0;top:0;width:8px;height:16px;cursor:nesw-resize"],
+      ["SouthWest", "left:0;bottom:0;width:16px;height:8px;cursor:nesw-resize"],
+      ["SouthWest", "left:0;bottom:0;width:8px;height:16px;cursor:nesw-resize"],
+      ["SouthEast", "right:0;bottom:0;width:16px;height:8px;cursor:nwse-resize"],
+      ["SouthEast", "right:0;bottom:0;width:8px;height:16px;cursor:nwse-resize"],
     ];
     for (const [direction, style] of edges) {
       const handle = document.createElement("div");

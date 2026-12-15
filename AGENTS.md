@@ -168,9 +168,14 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   `decorations: false` en `tauri.conf.json` (el sistema ya no dibuja
   título/bordes); la cabecera slate hace también de barra de título
   (`data-tauri-drag-region` en logo y `.drag-spacer`, botones propios
-  ─ ▢ ✕ en `.winbtns` vía `core:window` en capabilities, y asas
-  invisibles de resize en los 8 bordes para Wayland, generadas solo
-  cuando existe la API de ventana de Tauri). La cabecera nunca crece
+  ─ ▢ ✕ en `.winbtns` vía `core:window` en capabilities —incluidos
+  `allow-start-dragging` y `allow-internal-toggle-maximize`, sin los
+  cuales el arrastre por `data-tauri-drag-region` queda denegado en
+  silencio—, y asas invisibles de resize de 8px en los bordes con
+  esquinas diagonales en L de 16px (12 piezas, estilo Chromium) para
+  Wayland, generadas solo cuando existe la API de ventana de Tauri).
+  La cabecera es `sticky`: queda fija arriba al hacer scroll, con su
+  zona de arrastre siempre a mano. Nunca crece
   en alto (`flex-wrap: nowrap`): a ≤1100 px desaparece la pastilla
   «Datos en tu equipo · sin cuenta» y a ≤840 px las pestañas se pliegan
   en un desplegable (`#tabs-menu-btn` con la activa como rótulo, misma
