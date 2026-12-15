@@ -76,17 +76,17 @@ fn mcp_wire_contract() {
     let _ = std::fs::remove_file(&db);
     let mut mcp = spawn_mcp(&db);
 
-    // Exactly the 21 contracted tools (as a set).
+    // Exactly the 19 contracted tools (as a set).
     mcp.send(serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}));
     let list = mcp.await_id(2);
     let mut names: Vec<&str> = list["result"]["tools"].as_array().unwrap()
         .iter().map(|t| t["name"].as_str().unwrap()).collect();
     names.sort_unstable();
     assert_eq!(names, [
-        "add_portfolio_item", "add_transaction", "apply_actuals_to_plan", "assign_unassigned",
+        "add_portfolio_item", "add_transaction", "apply_actuals_to_plan",
         "delete_budget_item", "delete_equivalence", "delete_portfolio_item", "delete_transaction",
         "get_budget", "get_summary", "list_equivalences", "list_portfolio", "list_transactions",
-        "list_unassigned", "ping", "restore_transaction", "set_salary",
+        "list_unassigned", "ping", "restore_transaction",
         "update_portfolio_item", "update_transaction", "upsert_budget_item", "upsert_equivalence",
     ]);
 
@@ -117,6 +117,7 @@ fn mcp_wire_contract() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["amount_cents"], 1250);
     assert_eq!(rows[0]["source"], "agent");
+    assert!(rows[0]["section"].is_null()); // added without a section
 
     let summary: serde_json::Value = serde_json::from_str(
         &tool_text(&mcp.call(8, "get_summary", serde_json::json!({})))).unwrap();
@@ -133,30 +134,31 @@ fn mcp_wire_contract() {
             .unwrap_or_else(|| panic!("bucket {section} missing in {v}")).clone()
     };
 
-    // Invalid salary: tool error (the fresh-DB proof at the end asserts the
-    // file is not even created for such writes).
-    let bad_salary = mcp.call(9, "set_salary", serde_json::json!({
-        "month": "2026-12", "amount": "abc"}));
+    // Invalid planned amount: tool error, nothing written.
+    let bad_salary = mcp.call(9, "upsert_budget_item", serde_json::json!({
+        "month": "2026-12", "section": "ingresos", "name": "Sueldo", "amount": "abc"}));
     assert_eq!(bad_salary["result"]["isError"], true);
 
-    assert_eq!(ok(&mcp.call(10, "set_salary", serde_json::json!({
-        "month": "2026-12", "amount": "1800"}))), serde_json::json!({"ok": true}));
+    // The planned salary is an ordinary «Sueldo» concept in Ingresos.
+    assert_eq!(ok(&mcp.call(10, "upsert_budget_item", serde_json::json!({
+        "month": "2026-12", "section": "ingresos", "name": "Sueldo", "amount": "1800"}))),
+        serde_json::json!({"ok": true}));
     assert_eq!(ok(&mcp.call(11, "upsert_budget_item", serde_json::json!({
         "month": "2026-12", "section": "needs", "name": "Alquiler", "amount": "750"}))),
         serde_json::json!({"ok": true}));
 
     let add = mcp.call(12, "add_transaction", serde_json::json!({
         "date": "2026-12-01", "kind": "expense", "amount": "700",
-        "category": "Alquiler", "note": "Budget"}));
+        "category": "Alquiler", "note": "Budget", "section": "needs"}));
     assert_eq!(ok(&add)["inserted"], true);
 
     // get_budget reflects plan/real and the 50/30/20 targets over planned income.
     let v: serde_json::Value = serde_json::from_str(
         &tool_text(&mcp.call(13, "get_budget", serde_json::json!({"month": "2026-12"})))).unwrap();
     assert_eq!(v["month"], "2026-12");
-    assert_eq!(v["salary_planned_cents"], 180000);
-    assert_eq!(v["salary_real_cents"], 0);
-    assert_eq!(v["planned_income_cents"], 180000);
+    assert!(v["salary_planned_cents"].is_null()); // el campo salarial especial ya no existe
+    assert!(v["salary_real_cents"].is_null());
+    assert_eq!(v["planned_income_cents"], 180000); // concepto Sueldo de Ingresos
     let alquiler = item(&v, "Alquiler");
     assert_eq!((alquiler["section"].as_str(), alquiler["planned_cents"].as_i64(), alquiler["real_cents"].as_i64()),
                (Some("needs"), Some(75000), Some(70000)));
@@ -167,44 +169,51 @@ fn mcp_wire_contract() {
     assert_eq!(bucket(&v, "wants")["target_cents"], 54000);
     assert_eq!(bucket(&v, "savings")["target_cents"], 36000);
 
-    // An uncategorized movement shows up in list_unassigned, then assigning it
-    // retags it, creates the plan item and saves the equivalence.
-    let add = mcp.call(14, "add_transaction", serde_json::json!({
-        "date": "2026-12-05", "kind": "expense", "amount": "100", "category": "SEGCAIXA"}));
-    assert_eq!(ok(&add)["inserted"], true);
+    // A sectionless movement shows up flat in list_unassigned; assigning it
+    // is an update_transaction that only sets the section (id unchanged).
+    // Without a matching concept it lands in «Otros» of its section, and no
+    // equivalence is saved as a side effect.
+    let add = ok(&mcp.call(14, "add_transaction", serde_json::json!({
+        "date": "2026-12-05", "kind": "expense", "amount": "100", "category": "SEGCAIXA"})));
+    assert_eq!(add["inserted"], true);
+    let seg_id = add["id"].as_str().unwrap().to_string();
 
     let unassigned: serde_json::Value = serde_json::from_str(
         &tool_text(&mcp.call(15, "list_unassigned", serde_json::json!({"month": "2026-12"})))).unwrap();
     let seg = unassigned.as_array().unwrap().iter()
-        .find(|g| g["category"] == "SEGCAIXA").expect("SEGCAIXA group");
-    assert_eq!((seg["kind"].as_str(), seg["total_cents"].as_i64(), seg["count"].as_i64()),
-               (Some("expense"), Some(10000), Some(1)));
+        .find(|g| g["category"] == "SEGCAIXA").expect("SEGCAIXA unassigned movement");
+    assert_eq!((seg["kind"].as_str(), seg["amount_cents"].as_i64()),
+               (Some("expense"), Some(10000)));
 
-    let assigned = ok(&mcp.call(16, "assign_unassigned", serde_json::json!({
-        "month": "2026-12", "from_category": "SEGCAIXA",
-        "concept_name": "Seguro casa", "section": "needs"})));
-    assert_eq!(assigned, serde_json::json!({"ok": true, "retagged": 1, "merged": 0, "created_item": true}));
+    let moved: serde_json::Value = serde_json::from_str(&tool_text(&mcp.call(16, "update_transaction", serde_json::json!({
+        "id": seg_id, "date": "2026-12-05", "kind": "expense", "amount": "100",
+        "category": "SEGCAIXA", "section": "needs"})))).unwrap();
+    assert_eq!(moved["id"], seg_id); // la sección no entra en la huella
+    assert_eq!(moved["section"], "needs");
 
+    assert_eq!(ok(&mcp.call(17, "upsert_budget_item", serde_json::json!({
+        "month": "2026-12", "section": "needs", "name": "Seguro casa", "amount": "100"}))),
+        serde_json::json!({"ok": true}));
     let eqs: serde_json::Value = serde_json::from_str(
-        &tool_text(&mcp.call(17, "list_equivalences", serde_json::json!({})))).unwrap();
-    let eqs = eqs.as_array().unwrap();
-    assert_eq!(eqs.len(), 1);
-    assert_eq!((eqs[0]["pattern"].as_str(), eqs[0]["concept_name"].as_str(), eqs[0]["section"].as_str()),
-               (Some("SEGCAIXA"), Some("Seguro casa"), Some("needs")));
+        &tool_text(&mcp.call(38, "list_equivalences", serde_json::json!({})))).unwrap();
+    assert_eq!(eqs.as_array().unwrap().len(), 0); // asignar ya no guarda equivalencias
 
-    // The assigned movement now counts under Necesidades (needs bucket).
+    // The sectioned movement now counts in the needs bucket (via «Otros»,
+    // since its category is not the Seguro casa concept).
     let v: serde_json::Value = serde_json::from_str(
         &tool_text(&mcp.call(18, "get_budget", serde_json::json!({"month": "2026-12"})))).unwrap();
     let seguro = item(&v, "Seguro casa");
-    assert_eq!((seguro["planned_cents"].as_i64(), seguro["real_cents"].as_i64()), (Some(10000), Some(10000)));
+    assert_eq!((seguro["planned_cents"].as_i64(), seguro["real_cents"].as_i64()), (Some(10000), Some(0)));
+    let otros = item(&v, "Otros");
+    assert_eq!((otros["planned_cents"].as_i64(), otros["real_cents"].as_i64()), (Some(0), Some(10000)));
     assert_eq!(bucket(&v, "needs")["real_cents"], 80000);
     assert!(v["unassigned"].as_array().unwrap().iter().all(|g| g["category"] != "SEGCAIXA"));
 
     // apply_actuals_to_plan fixes planned to real (Alquiler 750 -> 700);
-    // Seguro casa already equals its real total, so it is not counted.
+    // Sueldo/Seguro casa have zero real, so they are not counted.
     let applied = ok(&mcp.call(19, "apply_actuals_to_plan", serde_json::json!({"month": "2026-12"})));
     assert_eq!(applied, serde_json::json!({
-        "ok": true, "updated_items": 1, "salary_updated": false, "unassigned_groups": 1}));
+        "ok": true, "updated_items": 1, "unassigned_count": 1}));
     let v: serde_json::Value = serde_json::from_str(
         &tool_text(&mcp.call(20, "get_budget", serde_json::json!({"month": "2026-12"})))).unwrap();
     assert_eq!(item(&v, "Alquiler")["planned_cents"], 70000);
@@ -223,7 +232,7 @@ fn mcp_wire_contract() {
     // A planned amount of exact zero is valid for budget items (unlike
     // movements or portfolio amounts): plan 0 on Dietas, real comes later.
     assert_eq!(ok(&mcp.call(36, "upsert_budget_item", serde_json::json!({
-        "month": "2026-12", "section": "income_extra", "name": "Dietas", "amount": "0,00"}))),
+        "month": "2026-12", "section": "ingresos", "name": "Dietas", "amount": "0,00"}))),
         serde_json::json!({"ok": true}));
     let v: serde_json::Value = serde_json::from_str(
         &tool_text(&mcp.call(37, "get_budget", serde_json::json!({"month": "2026-12"})))).unwrap();
@@ -238,7 +247,7 @@ fn mcp_wire_contract() {
         "pattern": "CAFEJOHN", "section": "wants"}))), serde_json::json!({"ok": true}));
     let eqs: serde_json::Value = serde_json::from_str(
         &tool_text(&mcp.call(26, "list_equivalences", serde_json::json!({})))).unwrap();
-    assert_eq!(eqs.as_array().unwrap().len(), 1);
+    assert_eq!(eqs.as_array().unwrap().len(), 0);
 
     // Omitted month defaults to the current month (well-formed YYYY-MM).
     let v: serde_json::Value = serde_json::from_str(
@@ -250,10 +259,11 @@ fn mcp_wire_contract() {
     // --- Transaction update/delete/restore on the first Comida row (id) ---
     let upd: serde_json::Value = serde_json::from_str(&tool_text(&mcp.call(28, "update_transaction", serde_json::json!({
         "id": id, "date": "2026-12-09", "kind": "expense", "amount": "13,50",
-        "category": "Comida", "note": "Contract2"})))).unwrap();
+        "category": "Comida", "note": "Contract2", "section": "needs"})))).unwrap();
     assert_eq!(upd["amount_cents"], 1350);
     assert_eq!(upd["category"], "Comida");
     assert_eq!(upd["source"], "agent");
+    assert_eq!(upd["section"], "needs");
     let id2 = upd["id"].as_str().unwrap().to_string();
     assert_ne!(id2, id);
 
@@ -267,6 +277,7 @@ fn mcp_wire_contract() {
         &tool_text(&mcp.call(30, "delete_transaction", serde_json::json!({"id": id2})))).unwrap();
     assert_eq!(deleted["id"], id2);
     assert_eq!(deleted["amount_cents"], 1350);
+    assert_eq!(deleted["section"], "needs"); // restore payload carries the section
     assert!(!deleted["created_at"].as_str().unwrap().is_empty());
 
     let restored = ok(&mcp.call(31, "restore_transaction", deleted.clone()));
@@ -300,30 +311,34 @@ fn mcp_wire_contract() {
     let mut mcp = spawn_mcp(&fresh);
     assert!(!fresh.exists());
 
-    let bad = mcp.call(2, "set_salary", serde_json::json!({
-        "month": "2026-12", "amount": "abc"}));
+    let bad = mcp.call(2, "upsert_budget_item", serde_json::json!({
+        "month": "2026-12", "section": "ingresos", "name": "Sueldo", "amount": "abc"}));
     assert_eq!(bad["result"]["isError"], true);
-    assert!(!fresh.exists(), "invalid set_salary created the DB file");
+    assert!(!fresh.exists(), "invalid upsert_budget_item created the DB file");
 
     let bad = mcp.call(3, "upsert_budget_item", serde_json::json!({
         "month": "2026-12", "section": "fun", "name": "X", "amount": "10"}));
     assert_eq!(bad["result"]["isError"], true);
     assert!(!fresh.exists(), "invalid upsert_budget_item created the DB file");
 
-    let bad = mcp.call(4, "assign_unassigned", serde_json::json!({
-        "month": "2026-13", "from_category": "X", "concept_name": "Y", "section": "needs"}));
+    // Incoherent or unknown sections are rejected before opening the DB.
+    let bad = mcp.call(4, "add_transaction", serde_json::json!({
+        "date": "2026-12-01", "kind": "expense", "amount": "10",
+        "category": "X", "section": "ingresos"}));
     assert_eq!(bad["result"]["isError"], true);
-    assert!(!fresh.exists(), "invalid assign_unassigned created the DB file");
+    assert!(!fresh.exists(), "incoherent section created the DB file");
 
-    let bad = mcp.call(5, "assign_unassigned", serde_json::json!({
-        "month": "2026-12", "from_category": "  SUELDO ", "concept_name": "Extra", "section": "income_extra"}));
+    let bad = mcp.call(5, "add_transaction", serde_json::json!({
+        "date": "2026-12-01", "kind": "income", "amount": "10",
+        "category": "X", "section": "fun"}));
     assert_eq!(bad["result"]["isError"], true);
-    assert!(!fresh.exists(), "sueldo-income assign_unassigned created the DB file");
+    assert!(!fresh.exists(), "unknown section created the DB file");
 
-    let bad = mcp.call(6, "assign_unassigned", serde_json::json!({
-        "month": "2026-12", "from_category": "no contable", "concept_name": "Extra", "section": "needs"}));
+    let bad = mcp.call(6, "update_transaction", serde_json::json!({
+        "id": "whatever", "date": "2026-12-01", "kind": "expense", "amount": "10",
+        "category": "X", "section": "ingresos"}));
     assert_eq!(bad["result"]["isError"], true);
-    assert!(!fresh.exists(), "non-countable assign_unassigned created the DB file");
+    assert!(!fresh.exists(), "incoherent update created the DB file");
 
     let bad = mcp.call(7, "add_transaction", serde_json::json!({
         "date": "2026-11-29", "kind": "income", "amount": "10",
