@@ -266,6 +266,16 @@ try {
   check("desplegable lista los movimientos exactos",
     detailText.includes("Cine") && detailText.includes("24,00 €") && detailText.includes("Terraza"));
   check("sin fila «Total real» redundante", !detailText.includes("Total real"));
+  check("el lápiz del detalle es un SVG centrado con el importe de su fila",
+    await page.evaluate(() => {
+      const row = document.querySelector(".concept-row.open .mov");
+      const btn = row && row.querySelector(".mov-edit");
+      const svg = btn && btn.querySelector("svg");
+      const amt = row && row.querySelector(".amt");
+      if (!svg || !amt) return false;
+      const c = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+      return Math.abs(c(svg) - c(amt)) <= 2;
+    }));
   // Lápiz en el detalle: salta a Movimientos con la edición de ese movimiento
   // ya abierta en su fila (destellada), sin pasar por el botón Editar de allí.
   await ocioDetail.getByRole("button", { name: /Editar movimiento Ocio 24,00/ }).click();

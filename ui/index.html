@@ -237,7 +237,7 @@
   .ghead { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; font-weight: 650; margin-top: 7px; font-variant-numeric: tabular-nums; }
   .ghead:first-child { margin-top: 0; }
   .ghead span:first-child { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .mov { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .mov { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: .9rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
   .mov .amt { color: var(--ink); margin-left: auto; }
   .mov-edit { background: none; border: 1px solid transparent; border-radius: 8px; color: var(--muted); min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; line-height: 1; flex: none; }
   .mov-edit:hover, .mov-edit:focus-visible { color: var(--ink); border-color: var(--line); background: var(--surface); }
@@ -1181,9 +1181,9 @@
     btn.type = "button";
     btn.title = "Editar movimiento";
     btn.setAttribute("aria-label", "Editar movimiento " + mov.category + " " + formatCents(mov.amount_cents) + " (" + movementDate(mov.date) + ")");
-    const glyph = h("span", null, "✎");
-    glyph.setAttribute("aria-hidden", "true");
-    btn.appendChild(glyph);
+    // SVG pencil, not a text glyph: the glyph's ink sits low in the font's
+    // line box, which dropped it below the amount. SVG centres by its box.
+    btn.appendChild(inlineSvg("", "M11.2 2.4a1.7 1.7 0 0 1 2.4 0l.4.4a1.7 1.7 0 0 1 0 2.4L6.6 12.6l-3.2.9.9-3.2Z"));
     btn.addEventListener("click", () => gotoEditTransaction(mov.id, isNonCountable));
     return btn;
   }
