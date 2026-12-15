@@ -441,7 +441,8 @@ test("ventana sin decoración del sistema: frameless, controles propios y cabece
   assert.match(html, /main \* \{ scroll-margin-top:/, "scrolled-to content must clear the sticky header");
   // Colapso: pastilla fuera antes que las pestañas; pestañas a desplegable en estrecho.
   assert.ok(html.includes('id="tabs-menu-btn"'), "tabs dropdown toggle missing");
-  assert.match(html, /@media \(max-width: 1180px\) \{ \.local \{ display: none/, "whole .local pill must hide at ≤1180px, before the tabs fold");
+  assert.ok(!html.includes('class="local"'), "trust pill must be gone: only two header modes (inline tabs or dropdown)");
+  assert.ok(!html.includes(".local {"), "no .local styles left behind");
   assert.match(html, /@media \(max-width: 1100px\) \{[\s\S]*?nav\.tabs-open/, "tabs must fold into the dropdown at ≤1100px (inline header needs ~1070px)");
   assert.match(html, /nav\.tabs-open/, "narrow nav must open via a tabs-open class");
   assert.equal(conf.app.windows[0].minWidth, 640, "window min width must keep the dropdown header usable");
