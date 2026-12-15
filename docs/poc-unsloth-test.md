@@ -138,35 +138,38 @@ Veredicto: ☑ PoC OK (aceptada por el autor, 2026-12-09) · ☐ Falla el servid
 
 ## 7. Flujo presupuesto (desde la rama `presupuesto`)
 
-El servidor MCP expone 21 herramientas: las 4 de la PoC (`ping`,
+El servidor MCP expone 19 herramientas: las 4 de la PoC (`ping`,
 `add_transaction`, `list_transactions`, `get_summary`) más `get_budget`,
-`set_salary`, `upsert_budget_item`, `delete_budget_item`,
+`upsert_budget_item`, `delete_budget_item`,
 `apply_actuals_to_plan`, `list_equivalences`, `upsert_equivalence`,
-`delete_equivalence`, `list_unassigned`, `assign_unassigned`,
+`delete_equivalence`, `list_unassigned`,
 `update_transaction`, `delete_transaction` y `restore_transaction`
 (estas tres corrigen/borran/restauran un movimiento por su `id`), más las
 4 de cartera de §8 (`list_portfolio`, `add_portfolio_item`,
 `update_portfolio_item`, `delete_portfolio_item`).
 
 Flujo típico con un extracto: el agente da de alta los movimientos con
-`add_transaction` (la categoría = texto del extracto, p. ej. `SEGCAIXA`);
-`list_unassigned`/`get_budget` muestran lo que no casa con ningún concepto
-del plan; `assign_unassigned(month, from_category, concept_name, section)`
-re-etiqueta esos movimientos **solo en ese mes**, crea el concepto en el plan
-si falta (cantidad inicial = total real asignado) y guarda la equivalencia
-texto→concepto para la próxima vez. `upsert_equivalence` mantiene esa tabla
-a mano si hace falta, y `apply_actuals_to_plan(month)` fija la cantidad
-planificada solo de los conceptos con real > 0 a su total real del mes
-(y el sueldo previsto solo si el sueldo real es > 0; botón «Convertir
-datos reales en plan» en la pestaña Presupuesto). Los porcentajes objetivo
-de los buckets (por defecto 50/30/20, suma exacta 100) se editan solo desde
-Ajustes de la app; `get_budget` los refleja en `buckets[].target_pct`.
-Los movimientos con categoría reservada «No contable» (dinero que entra y
-sale sin ser del usuario) no cuentan en ningún total: `get_summary` los
-excluye y `get_budget` los devuelve aparte en `non_countable`
+`add_transaction` (la categoría = texto del extracto, p. ej. `SEGCAIXA`, y
+`section` = `ingresos|needs|wants|savings|non_countable` según su criterio;
+sin sección quedan «sin asignar»). `list_unassigned`/`get_budget` muestran
+los movimientos sin sección del mes; asignar es `update_transaction`
+poniendo solo la `section` (el `id` no cambia: la sección no entra en la
+huella). Si la categoría no casa con ningún concepto del plan de su
+sección, el movimiento suma en la fila sintética «Otros» de esa sección.
+«Sueldo» es un concepto normal de Ingresos (con `upsert_budget_item`); ya
+no hay `set_salary` ni campos `salary_*`. `upsert_equivalence` mantiene a
+mano la tabla de equivalencias (memoria del agente: la app no clasifica
+con ella), y `apply_actuals_to_plan(month)` fija la cantidad planificada
+solo de los conceptos con real > 0 a su total real del mes (botón
+«Convertir datos reales en plan» en la pestaña Presupuesto). Los
+porcentajes objetivo de los buckets (por defecto 50/30/20, suma exacta
+100) se editan solo desde Ajustes de la app; `get_budget` los refleja en
+`buckets[].target_pct`. Los movimientos de la sección «No contable»
+(dinero que entra y sale sin ser del usuario; la categoría es libre, p. ej.
+`telefono`) no cuentan en ningún total: `get_summary` los excluye y
+`get_budget` los devuelve aparte en `non_countable`
 (income_cents/expense_cents/difference_cents del mes y sus movimientos),
-sin pasar por `list_unassigned` ni poder asignarse con
-`assign_unassigned`. Un movimiento puede llevar además
+sin pasar por `list_unassigned`. Un movimiento puede llevar además
 `effective_date` opcional (p. ej. la nómina de diciembre ingresada el
 29-11): el agente la escribe con `add_transaction`/`update_transaction`
 y la ve en `list_transactions`, pero `get_budget` imputa siempre por la
@@ -176,7 +179,7 @@ orden de la lista. La huella de duplicado usa siempre la fecha real.
 
 ## 8. Inversiones y ahorros
 
-Cuatro herramientas MCP de cartera (aportan el total de 21): `list_portfolio`
+Cuatro herramientas MCP de cartera (aportan el total de 19): `list_portfolio`
 — vista: `totalCents`, `savingsCents`, `investmentsCents`, `items[]`
 (id/section/entity/concept/amountCents) —, `add_portfolio_item`
 (`{section: "savings|investments", entity, concept, amount}` → `{"id": N}`),

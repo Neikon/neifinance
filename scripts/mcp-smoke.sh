@@ -23,7 +23,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 OUT="$TMP/out.jsonl"
 
-ADD='{"date":"2026-12-09","kind":"expense","amount":"12,50","category":"Comida"}'
+ADD='{"date":"2026-12-09","kind":"expense","amount":"12,50","category":"Comida","section":"needs"}'
 BAD='{"date":"2026-12-09","kind":"expense","amount":"abc","category":"Comida"}'
 
 # Two sequential server processes over the SAME db file: rmcp dispatches
@@ -67,17 +67,17 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 check() { grep -qF "$2" "$CLEAN" || fail "$1 (missing: $2)"; }
 
 for tool in ping add_transaction update_transaction delete_transaction restore_transaction \
-  list_transactions get_summary get_budget set_salary \
+  list_transactions get_summary get_budget \
   upsert_budget_item delete_budget_item apply_actuals_to_plan list_equivalences \
-  upsert_equivalence delete_equivalence list_unassigned assign_unassigned \
+  upsert_equivalence delete_equivalence list_unassigned \
   list_portfolio add_portfolio_item update_portfolio_item delete_portfolio_item; do
   check "tools/list contains $tool" "\"$tool\""
 done
-# Exactly 21 tools (a plain name-presence loop would pass with a 22nd).
+# Exactly 19 tools (a plain name-presence loop would pass with a 20th).
 # Count only tool entries ("name":"<tool>"), not schema properties named
 # "name" (budget-item inputs), which would inflate a plain '"name":' count.
 n_tools=$(grep -F '"id":2,' "$CLEAN" | grep -o '"name":"[a-z_]*"' | wc -l)
-[ "$((n_tools))" -eq 21 ] || fail "tools/list returned $n_tools tools, expected exactly 21"
+[ "$((n_tools))" -eq 19 ] || fail "tools/list returned $n_tools tools, expected exactly 19"
 # Bind pong to the id:3 response itself (tools/list text also mentions pong).
 grep -F '"id":3,' "$CLEAN" | grep -qF '"text":"pong"' || fail "ping response (id 3) is not pong"
 # Dedupe must return the SAME id as the first insert.
@@ -88,6 +88,7 @@ id_second=$(grep -F '"id":5,' "$CLEAN" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
 [ -n "$id_first" ] && [ "$id_first" = "$id_second" ] || fail "dedupe id mismatch: first='$id_first' second='$id_second'"
 check "invalid amount is a legible tool error" "invalid amount: abc"
 check "list shows the stored expense" '"amount_cents":1250'
+check "list shows the stored section" '"section":"needs"'
 check "summary expense cents" '"expenseCents":1250'
 check "summary count is 1 (dup + invalid wrote nothing)" '"count":1'
 

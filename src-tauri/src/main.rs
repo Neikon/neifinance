@@ -6,15 +6,15 @@ use neifinance_core::{
     delete_equivalence as core_delete_eq, delete_portfolio_item as core_delete_portfolio_item,
     list_equivalences as core_list_eq, list_transactions as core_list, open_db,
     parse_amount_to_cents, portfolio_view as core_portfolio_view,
-    set_bucket_targets as core_set_bucket_targets, set_salary as core_set_salary,
+    set_bucket_targets as core_set_bucket_targets,
     summary as core_summary, update_portfolio_item as core_update_portfolio_item,
     upsert_budget_item as core_upsert_item, upsert_equivalence as core_upsert_eq,
     validate_bucket_targets, validate_budget_amount, validate_budget_month,
-    validate_budget_section, validate_concept_name, validate_equivalence_concept,
+    validate_budget_section, validate_concept_name,
     validate_equivalence_section, validate_new_tx, validate_non_empty,
-    validate_portfolio_item, AddOutcome, ApplySummary, AssignSummary, BackupInfo,
-    BackupOutcome, BackupSettings, BucketTargets, BudgetView, DeletedTx, Equivalence,
-    MergeReport, NewTx, PortfolioItem, PortfolioView, Summary, Tx, UiSettings, UnassignedGroup,
+    validate_portfolio_item, AddOutcome, ApplySummary, BackupInfo,
+    BackupOutcome, BackupSettings, BucketTargets, BudgetMovementView, BudgetView, DeletedTx, Equivalence,
+    MergeReport, NewTx, PortfolioItem, PortfolioView, Summary, Tx, UiSettings,
 };
 
 use std::path::Path;
@@ -102,14 +102,6 @@ fn set_bucket_targets(targets: BucketTargets) -> Result<BucketTargets, String> {
 }
 
 #[tauri::command]
-fn set_salary(month: String, amount: String) -> Result<(), String> {
-    validate_budget_month(&month)?;
-    validate_budget_amount(&amount, true)?;
-    let conn = open_db(&db_path())?;
-    core_set_salary(&conn, &month, &amount)
-}
-
-#[tauri::command]
 fn upsert_budget_item(
     month: String,
     section: String,
@@ -189,7 +181,7 @@ fn list_equivalences() -> Result<Vec<Equivalence>, String> {
 fn upsert_equivalence(pattern: String, concept_name: String, section: String) -> Result<(), String> {
     validate_equivalence_section(&section)?;
     validate_non_empty(&pattern, "equivalence pattern must not be empty")?;
-    validate_equivalence_concept(&section, &concept_name)?;
+    validate_concept_name(&concept_name)?;
     let conn = open_db(&db_path())?;
     core_upsert_eq(&conn, &pattern, &concept_name, &section)
 }
@@ -203,29 +195,10 @@ fn delete_equivalence(pattern: String, section: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn list_unassigned(month: String) -> Result<Vec<UnassignedGroup>, String> {
+fn list_unassigned(month: String) -> Result<Vec<BudgetMovementView>, String> {
     validate_budget_month(&month)?;
     let conn = open_db(&db_path())?;
     Ok(neifinance_core::budget_view_dated(&conn, &month, use_effective_dates())?.unassigned)
-}
-
-#[tauri::command]
-fn assign_unassigned(
-    month: String,
-    from_category: String,
-    concept_name: String,
-    section: String,
-) -> Result<AssignSummary, String> {
-    neifinance_core::validate_assign_unassigned(&month, &from_category, &concept_name, &section)?;
-    let conn = open_db(&db_path())?;
-    neifinance_core::assign_unassigned_dated(
-        &conn,
-        &month,
-        &from_category,
-        &concept_name,
-        &section,
-        use_effective_dates(),
-    )
 }
 
 #[derive(serde::Serialize)]
@@ -315,7 +288,6 @@ fn main() {
             get_budget,
             get_bucket_targets,
             set_bucket_targets,
-            set_salary,
             upsert_budget_item,
             delete_budget_item,
             apply_actuals_to_plan,
@@ -323,7 +295,6 @@ fn main() {
             upsert_equivalence,
             delete_equivalence,
             list_unassigned,
-            assign_unassigned,
             list_portfolio,
             add_portfolio_item,
             update_portfolio_item,

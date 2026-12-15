@@ -3,16 +3,16 @@
 
 use neifinance_core::{
     add_portfolio_item as core_add_portfolio_item, add_transaction as core_add,
-    apply_actuals_to_plan as core_apply, assign_unassigned as core_assign,
+    apply_actuals_to_plan as core_apply,
     budget_view as core_budget_view, current_month as core_current_month, db_path,
     delete_budget_item as core_delete_item, delete_equivalence as core_delete_eq,
     delete_portfolio_item as core_delete_portfolio_item, list_equivalences as core_list_eq,
     list_transactions as core_list, open_db,
     parse_amount_to_cents as core_parse_amount, portfolio_view as core_portfolio_view,
-    set_salary as core_set_salary, summary as core_summary,
+    summary as core_summary,
     update_portfolio_item as core_update_portfolio_item, upsert_budget_item as core_upsert_item,
     upsert_equivalence as core_upsert_eq, validate_budget_amount, validate_budget_month,
-    validate_budget_section, validate_concept_name, validate_equivalence_concept,
+    validate_budget_section, validate_concept_name,
     validate_equivalence_section, validate_new_tx, validate_non_empty,
     validate_portfolio_item, AddOutcome, DeletedTx, NewTx, Tx,
 };
@@ -36,12 +36,6 @@ struct MonthParams {
     /// Month as YYYY-MM (default: current month)
     #[serde(default)]
     month: Option<String>,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-struct SetSalaryParams {
-    month: String,
-    amount: String,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -122,6 +116,10 @@ struct UpdateTransactionParams {
     /// in when the app imputes by effective date. Omit/empty = `date`.
     #[serde(default)]
     effective_date: Option<String>,
+    /// Optional section: ingresos|needs|wants|savings|non_countable.
+    /// Omit/null = unassigned. Changing only the section keeps the id.
+    #[serde(default)]
+    section: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
@@ -142,16 +140,10 @@ struct RestoreTransactionParams {
     note: String,
     #[serde(default)]
     effective_date: Option<String>,
+    #[serde(default)]
+    section: Option<String>,
     source: String,
     created_at: String,
-}
-
-#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
-struct AssignUnassignedParams {
-    month: String,
-    from_category: String,
-    concept_name: String,
-    section: String,
 }
 
 const OK: &str = "{\"ok\":true}";
@@ -189,7 +181,7 @@ impl NeiFinance {
         "pong".to_string()
     }
 
-    #[tool(description = "Add an income/expense transaction. Optional effective_date (YYYY-MM-DD) sets the month it counts in when the app imputes by effective date; dedupe always keys on date. Returns JSON {\"id\": ..., \"inserted\": bool}; a repeated transaction returns inserted:false with the existing id.")]
+    #[tool(description = "Add an income/expense transaction. Optional effective_date (YYYY-MM-DD) sets the month it counts in when the app imputes by effective date; dedupe always keys on date. Optional section (ingresos|needs|wants|savings|non_countable; omit = unassigned) must be coherent with kind. Returns JSON {\"id\": ..., \"inserted\": bool}; a repeated transaction returns inserted:false with the existing id.")]
     fn add_transaction(&self, Parameters(p): Parameters<NewTx>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             let tx = p;
@@ -203,7 +195,7 @@ impl NeiFinance {
         })())
     }
 
-    #[tool(description = "Update an existing transaction by id, replacing date/kind/amount/category/note/effective_date (omit effective_date to clear it). Returns the updated transaction as JSON (its id is the fingerprint and changes with the content). Fails without writing if the result would duplicate another transaction.")]
+    #[tool(description = "Update an existing transaction by id, replacing date/kind/amount/category/note/effective_date/section (omit effective_date or section to clear it). Returns the updated transaction as JSON (its id is the fingerprint and changes with the content, except when only the section changes). Fails without writing if the result would duplicate another transaction.")]
     fn update_transaction(&self, Parameters(p): Parameters<UpdateTransactionParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             validate_non_empty(&p.id, "transaction id must not be empty")?;
@@ -214,6 +206,7 @@ impl NeiFinance {
                 category: p.category.clone(),
                 note: p.note.clone(),
                 effective_date: p.effective_date.clone(),
+                section: p.section.clone(),
             };
             // Validate first: invalid input must not even create the DB file.
             validate_new_tx(&tx)?;
@@ -237,6 +230,7 @@ impl NeiFinance {
                 "category": t.category,
                 "note": t.note,
                 "effective_date": t.effective_date,
+                "section": t.section,
                 "source": t.source,
                 "created_at": deleted.created_at,
             })
@@ -257,6 +251,7 @@ impl NeiFinance {
                     note: p.note.clone(),
                     source: p.source.clone(),
                     effective_date: p.effective_date.clone(),
+                    section: p.section.clone(),
                 },
                 created_at: p.created_at.clone(),
             };
@@ -284,6 +279,7 @@ impl NeiFinance {
                         "category": t.category,
                         "note": t.note,
                         "effective_date": t.effective_date,
+                        "section": t.section,
                         "source": t.source,
                     })
                 })
@@ -306,7 +302,7 @@ impl NeiFinance {
         })())
     }
 
-    #[tool(description = "Budget view for a month as JSON (default: current month): real/planned salary, items, percentage buckets (target_pct, default 50/30/20, editable in the app's Settings) and unassigned groups")]
+    #[tool(description = "Budget view for a month as JSON (default: current month): planned income, items by section (ingresos|needs|wants|savings, including a synthetic zero-plan 'Otros' item per section for sectioned movements without a concept), percentage buckets (target_pct, default 50/30/20, editable in the app's Settings), flat unassigned movements (no section) and the non_countable section apart")]
     fn get_budget(&self, Parameters(p): Parameters<MonthParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             let conn = open_db(&db_path())?;
@@ -318,19 +314,7 @@ impl NeiFinance {
         })())
     }
 
-    #[tool(description = "Set the planned salary of a month. Returns {\"ok\":true}.")]
-    fn set_salary(&self, Parameters(p): Parameters<SetSalaryParams>) -> Result<CallToolResult, McpError> {
-        text_or_error((|| {
-            // Validate first: invalid input must not even create the DB file.
-            validate_budget_month(&p.month)?;
-            validate_budget_amount(&p.amount, true)?;
-            let conn = open_db(&db_path())?;
-            core_set_salary(&conn, &p.month, &p.amount)?;
-            Ok(OK.to_string())
-        })())
-    }
-
-    #[tool(description = "Create or update a budget item (section: income_extra|needs|wants|savings). Returns {\"ok\":true}.")]
+    #[tool(description = "Create or update a budget item (section: ingresos|needs|wants|savings). Returns {\"ok\":true}.")]
     fn upsert_budget_item(&self, Parameters(p): Parameters<UpsertBudgetItemParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             validate_budget_month(&p.month)?;
@@ -372,12 +356,12 @@ impl NeiFinance {
         })())
     }
 
-    #[tool(description = "Save a category->concept equivalence. Section is one of needs|wants|savings|income_extra|salary; section 'salary' requires concept_name 'Sueldo' (the reserved salary category). Returns {\"ok\":true}.")]
+    #[tool(description = "Save a category->concept equivalence (agent memory only; the app does not consume equivalences). Section is one of ingresos|needs|wants|savings. Returns {\"ok\":true}.")]
     fn upsert_equivalence(&self, Parameters(p): Parameters<UpsertEquivalenceParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             validate_equivalence_section(&p.section)?;
             validate_non_empty(&p.pattern, "equivalence pattern must not be empty")?;
-            validate_equivalence_concept(&p.section, &p.concept_name)?;
+            validate_concept_name(&p.concept_name)?;
             let conn = open_db(&db_path())?;
             core_upsert_eq(&conn, &p.pattern, &p.concept_name, &p.section)?;
             Ok(OK.to_string())
@@ -395,7 +379,7 @@ impl NeiFinance {
         })())
     }
 
-    #[tool(description = "Unassigned transaction groups of a month as a JSON array (default: current month)")]
+    #[tool(description = "Unassigned (sectionless) movements of a month as a flat JSON array (default: current month)")]
     fn list_unassigned(&self, Parameters(p): Parameters<MonthParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             let conn = open_db(&db_path())?;
@@ -404,20 +388,6 @@ impl NeiFinance {
                 None => core_current_month(&conn)?,
             };
             json_or_error(&core_budget_view(&conn, &month)?.unassigned)
-        })())
-    }
-
-    #[tool(description = "Assign an unassigned category of a month to a concept: retags its transactions in that month, creates the plan item if missing and saves an equivalence. Returns {\"ok\":true} plus the assign summary.")]
-    fn assign_unassigned(&self, Parameters(p): Parameters<AssignUnassignedParams>) -> Result<CallToolResult, McpError> {
-        text_or_error((|| {
-            neifinance_core::validate_assign_unassigned(
-                &p.month,
-                &p.from_category,
-                &p.concept_name,
-                &p.section,
-            )?;
-            let conn = open_db(&db_path())?;
-            ok_with(&core_assign(&conn, &p.month, &p.from_category, &p.concept_name, &p.section)?)
         })())
     }
 
