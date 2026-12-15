@@ -858,7 +858,7 @@ try {
   console.log("screenshot: e2e-inversiones-dark.png");
 
   // 8) Ventana sin decoración: la cabecera nunca crece en alto. En estrecho
-  //    cae la pastilla «sin cuenta», las pestañas van a un desplegable con la
+  //    no hay píldora «sin cuenta» (dos modos), las pestañas van a un desplegable con la
   //    activa como rótulo y siempre queda hueco arrastrable ≥28px.
   const narrow = await browser.newPage({ viewport: { width: 700, height: 900 } });
   narrow.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
@@ -867,14 +867,14 @@ try {
   await narrow.waitForSelector("#tabs-menu-btn");
   const narrowState = await narrow.evaluate(() => ({
     barH: document.querySelector(".bar").offsetHeight,
-    local: getComputedStyle(document.querySelector(".local")).display,
+    localPresent: !!document.querySelector(".local"),
     spacerW: document.querySelector(".drag-spacer").offsetWidth,
     menuVisible: getComputedStyle(document.getElementById("tabs-menu-btn")).display !== "none",
     navVisible: getComputedStyle(document.getElementById("tablist")).display !== "none",
     winBtns: document.querySelectorAll("[data-window-action]").length,
   }));
   check(`cabecera estrecha en una línea (alto ${narrowState.barH}px)`, narrowState.barH <= 64);
-  check("pastilla «sin cuenta» oculta en estrecho", narrowState.local === "none");
+  check("sin píldora «sin cuenta» en la cabecera (eliminada, dos modos)", narrowState.localPresent === false);
   check(`hueco arrastrable siempre ≥28px (${narrowState.spacerW}px)`, narrowState.spacerW >= 28);
   check("botón de desplegable visible y pestañas plegadas en estrecho",
     narrowState.menuVisible && !narrowState.navVisible);
