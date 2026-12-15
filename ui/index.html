@@ -268,13 +268,12 @@
   input[aria-invalid="true"] { border-color: var(--expense); }
   button[type="submit"] { min-height: 36px; }
   ul { padding-left: 1.25rem; }
-  #message-bar { position: sticky; top: 0; z-index: 20; background: var(--surface); max-width: 1600px; margin: 8px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center;  }
+  #message-bar { position: sticky; top: 0; z-index: 20; max-width: 1600px; margin: 8px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center;  }
   #message-bar.is-empty { display: none; }
   #message { margin: 0; font-weight: 600; padding: 6px 12px; border-radius: 10px; flex: 1; }
   #message:empty { padding: 0; }
-  #message.is-error { background: var(--err-bg); color: var(--ink); }
-  #message.is-ok { background: var(--ok-bg); color: var(--ink); }
-  #message.is-neutral { background: var(--neutral-bg); color: var(--ink); }
+  #message.is-error { color: var(--expense); }
+  #message.is-ok { color: var(--income); }
   .field-error { color: var(--expense); font-size: .82rem; font-weight: 600; display: block; margin-top: 4px; }
   .field-error[hidden] { display: none; }
   details.help { margin-top: 6px; }
@@ -315,9 +314,9 @@
   #message-bar button { min-height: 36px; }
   /* Persistent non-countable imbalance notice: same shell as #message-bar,
      own element so it never fights the transient undo/messages above it. */
-  #nc-bar { position: sticky; top: 0; z-index: 19; background: var(--surface); max-width: 1600px; margin: 8px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center; }
+  #nc-bar { position: sticky; top: 0; z-index: 19; max-width: 1600px; margin: 8px auto 0; padding: 0 20px; display: flex; gap: 10px; align-items: center; }
   #nc-bar[hidden] { display: none; }
-  #nc-message { margin: 0; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: var(--err-bg); color: var(--ink); flex: 1; }
+  #nc-message { margin: 0; font-weight: 600; padding: 6px 12px; color: var(--expense); flex: 1; }
   #nc-bar button { min-height: 36px; }
   .nc-tag { color: var(--expense); border-color: var(--expense); background: var(--err-bg); font-weight: 650; }
   .ledger-select {

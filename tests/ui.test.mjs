@@ -390,6 +390,18 @@ test("ordenar conceptos: invoke reorder_budget_items, persistencia budget_sort e
   assert.ok(!html.includes(".sortctl select"), "sort select must not carry a one-off style");
 });
 
+test("avisos sin fondo de caja: ni la barra ni el mensaje pintan fondo", () => {
+  for (const sel of ["#message-bar", "#nc-bar", "#nc-message"]) {
+    assert.ok(!new RegExp(sel + " \\{[^}]*background").test(html), sel + " must not paint a background");
+  }
+  for (const cls of ["is-error", "is-ok", "is-neutral"]) {
+    assert.ok(!new RegExp("#message\\." + cls + " \\{[^}]*background").test(html), "#message." + cls + " must not paint a background");
+  }
+  // El tipo se sigue distinguiendo por el color del texto, no por la caja.
+  assert.ok(html.includes("#message.is-error { color: var(--expense);"), "error notice text must be expense-coloured");
+  assert.ok(html.includes("#nc-message {"), "nc notice rule must exist");
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");
