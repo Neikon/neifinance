@@ -75,15 +75,33 @@
   .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   h1, h2, .logo, .balance, .mlabel { font-family: var(--font-serif); }
   header { background: var(--surface); border-bottom: 1px solid var(--line); position: relative; }
-  .bar { max-width: 1600px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-  .logo { font-weight: 700; font-size: 1.3rem; letter-spacing: 0; margin: 0; }
+  .bar { max-width: 1600px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: nowrap; }
+  .logo { font-weight: 700; font-size: 1.3rem; letter-spacing: 0; margin: 0; flex: none; }
   .logo span { color: var(--accent); }
-  .local { font-size: .82rem; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 5px 10px; }
-  nav { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
-  nav button { background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; color: var(--muted); font-weight: 600; min-height: 36px; }
+  .local { font-size: .82rem; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 5px 10px; flex: none; }
+  .drag-spacer { flex: 1 1 28px; min-width: 28px; align-self: stretch; }
+  nav { display: flex; gap: 6px; flex: none; flex-wrap: nowrap; }
+  nav button { background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; color: var(--muted); font-weight: 600; min-height: 36px; white-space: nowrap; }
   nav button[aria-selected="true"] { background: var(--nav-selected); color: var(--ink); border-color: var(--line); }
+  .shortcuts-nav-item { display: none; }
+  #shortcuts-btn { flex: none; }
+  #tabs-menu-btn { display: none; flex: none; align-items: center; gap: 6px; }
+  .winbtns { display: flex; gap: 2px; flex: none; }
+  .winbtn { width: 38px; height: 32px; display: grid; place-items: center; background: none; border: 0; border-radius: 8px; color: var(--muted); font-size: .85rem; line-height: 1; }
+  .winbtn:hover { background: var(--track); color: var(--ink); }
+  .winbtn[data-window-action="close"]:hover { background: var(--expense); color: #ffffff; }
   @media (max-width: 1180px) { nav button { padding: 8px 10px; font-size: .92rem; } }
-  @media (max-width: 900px) { .trust-long { display: none; } .bar { gap: 10px; padding: 8px 12px; } nav button { padding: 8px 9px; } }
+  @media (max-width: 1100px) { .local { display: none; } }
+  @media (max-width: 840px) {
+    .bar { gap: 10px; padding: 8px 12px; }
+    #shortcuts-btn { display: none; }
+    .shortcuts-nav-item { display: block; }
+    #tabs-menu-btn { display: inline-flex; }
+    nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; align-items: stretch; background: var(--surface); border-bottom: 1px solid var(--line); padding: 6px; z-index: 60; box-shadow: var(--shadow); max-height: 70vh; overflow: auto; }
+    nav.tabs-open { display: flex; }
+    nav button { width: 100%; text-align: left; padding: 10px 12px; }
+    nav button[aria-selected="true"]::after { content: "✓"; float: right; color: var(--accent); }
+  }
   .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; min-height: 36px; }
   .primary:hover { background: var(--accent-hover); }
   .ghost { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font-weight: 600; min-height: 36px; }
@@ -393,17 +411,25 @@
 <h1 class="sr-only">NeiFinance</h1>
 <header>
   <div class="bar">
-    <div class="logo">Nei<span>Finance</span></div>
-    <span class="local"><span class="trust-long">Datos en tu equipo · </span>sin cuenta</span>
+    <div class="logo" data-tauri-drag-region>Nei<span>Finance</span></div>
+    <span class="local">Datos en tu equipo · sin cuenta</span>
+    <div class="drag-spacer" data-tauri-drag-region></div>
+    <button class="ghost" id="tabs-menu-btn" type="button" aria-expanded="false" aria-controls="tablist"><span id="tabs-menu-label">Presupuesto</span> ▾</button>
     <nav role="tablist" aria-label="Vistas" id="tablist" aria-describedby="tabs-hint">
       <button role="tab" id="tab-presupuesto" data-tab="presupuesto" title="Alt+1" aria-selected="true" aria-controls="panel-presupuesto" tabindex="0">Presupuesto</button>
       <button role="tab" id="tab-inversiones" data-tab="inversiones" title="Alt+2" aria-selected="false" aria-controls="panel-inversiones" tabindex="-1">Inversiones</button>
       <button role="tab" id="tab-equivalencias" data-tab="equivalencias" title="Alt+3" aria-selected="false" aria-controls="panel-equivalencias" tabindex="-1">Equivalencias</button>
       <button role="tab" id="tab-movimientos" data-tab="movimientos" title="Alt+4" aria-selected="false" aria-controls="panel-movimientos" tabindex="-1">Movimientos</button>
       <button role="tab" id="tab-ajustes" data-tab="ajustes" title="Alt+5" aria-selected="false" aria-controls="panel-ajustes" tabindex="-1">Ajustes</button>
+      <button class="shortcuts-nav-item shortcuts-toggle" type="button" aria-expanded="false" aria-controls="shortcuts-panel" title="Atajos de teclado">Atajos</button>
       <span id="tabs-hint" class="sr-only">Alt+1 a Alt+5 cambian de pestaña; las flechas también, con una pestaña seleccionada. Pulsa / para buscar movimientos.</span>
     </nav>
-    <button class="ghost" id="shortcuts-btn" type="button" aria-expanded="false" aria-controls="shortcuts-panel" title="Atajos de teclado">Atajos</button>
+    <button class="ghost shortcuts-toggle" id="shortcuts-btn" type="button" aria-expanded="false" aria-controls="shortcuts-panel" title="Atajos de teclado">Atajos</button>
+    <div class="winbtns">
+      <button class="winbtn" type="button" data-window-action="minimize" aria-label="Minimizar" title="Minimizar">─</button>
+      <button class="winbtn" type="button" data-window-action="toggleMaximize" aria-label="Maximizar o restaurar" title="Maximizar o restaurar">▢</button>
+      <button class="winbtn" type="button" data-window-action="close" aria-label="Cerrar" title="Cerrar">✕</button>
+    </div>
     <div id="shortcuts-panel" class="shortcuts-panel" hidden>
       <strong>Atajos de teclado</strong>
       <ul>
@@ -3614,6 +3640,24 @@
 
   // ---------- Tabs ----------
   const tabButtons = [...document.querySelectorAll("[data-tab]")];
+  const tabsMenuBtn = document.getElementById("tabs-menu-btn");
+  const tabsMenuLabel = document.getElementById("tabs-menu-label");
+  const tablistEl = document.getElementById("tablist");
+  function syncTabsMenuLabel(tab) {
+    const btn = tabButtons.find((b) => b.dataset.tab === tab);
+    if (btn) tabsMenuLabel.textContent = btn.textContent.trim();
+  }
+  function setTabsMenuOpen(open) {
+    tablistEl.classList.toggle("tabs-open", open);
+    tabsMenuBtn.setAttribute("aria-expanded", String(open));
+  }
+  tabsMenuBtn.addEventListener("click", () => setTabsMenuOpen(!tablistEl.classList.contains("tabs-open")));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && tablistEl.classList.contains("tabs-open")) {
+      setTabsMenuOpen(false);
+      tabsMenuBtn.focus();
+    }
+  });
   function showTab(tab, focusBtn) {
     activeTab = tab;
     if (uiSettings.last_tab !== tab) {
@@ -3631,6 +3675,8 @@
     for (const section of document.querySelectorAll("main > section")) {
       section.hidden = section.id !== "panel-" + tab;
     }
+    syncTabsMenuLabel(tab);
+    setTabsMenuOpen(false);
     if (tab === "presupuesto") {
       refreshBudget().catch(showError);
     } else if (tab === "inversiones") {
@@ -3646,22 +3692,25 @@
   for (const btn of tabButtons) {
     btn.addEventListener("click", () => showTab(btn.dataset.tab));
   }
-  const shortcutsBtn = document.getElementById("shortcuts-btn");
+  const shortcutsBtns = [...document.querySelectorAll(".shortcuts-toggle")];
   const shortcutsPanel = document.getElementById("shortcuts-panel");
   function setShortcutsOpen(open) {
     shortcutsPanel.hidden = !open;
-    shortcutsBtn.setAttribute("aria-expanded", String(open));
+    for (const btn of shortcutsBtns) btn.setAttribute("aria-expanded", String(open));
   }
-  shortcutsBtn.addEventListener("click", () => setShortcutsOpen(shortcutsPanel.hidden));
+  for (const btn of shortcutsBtns) {
+    btn.addEventListener("click", () => setShortcutsOpen(shortcutsPanel.hidden));
+  }
   document.addEventListener("click", (e) => {
-    if (!shortcutsPanel.hidden && !shortcutsPanel.contains(e.target) && e.target !== shortcutsBtn) {
+    if (!shortcutsPanel.hidden && !shortcutsPanel.contains(e.target)
+      && !shortcutsBtns.some((b) => b.contains(e.target))) {
       setShortcutsOpen(false);
     }
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !shortcutsPanel.hidden) {
       setShortcutsOpen(false);
-      shortcutsBtn.focus();
+      shortcutsBtns[0].focus();
     }
   });
   document.addEventListener("keydown", (e) => {
@@ -3707,6 +3756,39 @@
       showTab(tabButtons[next].dataset.tab, true);
     }
   });
+
+  // ---------- Ventana sin decoración: controles propios y resize por los bordes ----------
+  // Solo existe en la app Tauri real; en el navegador (mock del e2e) no hay API y se omite.
+  const tauriWindow = window.__TAURI__?.window?.getCurrentWindow?.();
+  if (tauriWindow) {
+    for (const btn of document.querySelectorAll("[data-window-action]")) {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.windowAction === "close") tauriWindow.close();
+        else if (btn.dataset.windowAction === "minimize") tauriWindow.minimize();
+        else if (btn.dataset.windowAction === "toggleMaximize") tauriWindow.toggleMaximize();
+      });
+    }
+    // Sin asas, Wayland no deja redimensionar una ventana sin decoración.
+    const edges = [
+      ["North", "top:0;left:8px;right:8px;height:7px;cursor:ns-resize"],
+      ["South", "bottom:0;left:8px;right:8px;height:7px;cursor:ns-resize"],
+      ["West", "left:0;top:8px;bottom:8px;width:7px;cursor:ew-resize"],
+      ["East", "right:0;top:8px;bottom:8px;width:7px;cursor:ew-resize"],
+      ["NorthWest", "left:0;top:0;width:8px;height:8px;cursor:nwse-resize"],
+      ["NorthEast", "right:0;top:0;width:8px;height:8px;cursor:nesw-resize"],
+      ["SouthWest", "left:0;bottom:0;width:8px;height:8px;cursor:nesw-resize"],
+      ["SouthEast", "right:0;bottom:0;width:8px;height:8px;cursor:nwse-resize"],
+    ];
+    for (const [direction, style] of edges) {
+      const handle = document.createElement("div");
+      handle.style.cssText = `position:fixed;z-index:9999;${style}`;
+      handle.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        tauriWindow.startResizeDragging(direction);
+      });
+      document.body.appendChild(handle);
+    }
+  }
 
   // ---------- Polling: only the active tab, repaint only on change ----------
   loadUiSettings();

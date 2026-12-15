@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Diálogo de archivos para exportar/importar",
   "windows": ["main"],
-  "permissions": ["dialog:allow-open", "dialog:allow-save", "core:app:allow-version"]
+  "permissions": ["dialog:allow-open", "dialog:allow-save", "core:app:allow-version", "core:window:allow-close", "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-start-resize-dragging"]
 }
