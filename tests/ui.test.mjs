@@ -402,6 +402,14 @@ test("avisos sin fondo de caja: ni la barra ni el mensaje pintan fondo", () => {
   assert.ok(html.includes("#nc-message {"), "nc notice rule must exist");
 });
 
+test("lápiz del detalle: icono SVG centrado y fila .mov con align-items center", () => {
+  const start = html.indexOf("function movEditBtn");
+  const block = html.slice(start, html.indexOf("gotoEditTransaction", start));
+  assert.ok(block.includes("inlineSvg"), "movEditBtn must draw the pencil as SVG, not a text glyph");
+  assert.ok(!block.includes("✎"), "movEditBtn must not use the ✎ text glyph (its ink sits low)");
+  assert.ok(/\.mov \{[^}]*align-items: center/.test(html), ".mov rows must centre their items");
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");
