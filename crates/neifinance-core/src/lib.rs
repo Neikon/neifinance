@@ -1304,7 +1304,7 @@ fn check_concept_free(
     Ok(())
 }
 
-/// Persists `month` if absent, copying salary and items from the nearest
+/// Persists `month` if absent, copying items from the nearest
 /// stored prior month (or an empty plan). Mutations call this before writing;
 /// reads never do. The caller must already hold the write transaction: this
 /// helper never begins one itself (rusqlite cannot nest transactions).
@@ -1371,8 +1371,8 @@ fn parse_planned_cents(s: &str) -> Result<i64, String> {
     match parse_amount_to_cents(s) {
         Ok(v) => Ok(v),
         Err(e) => {
-            // Exact zero text ("0", "0,00") is a valid planned amount
-            // (salary or budget item); every other parse rule is unchanged.
+            // Exact zero text ("0", "0,00") is a valid planned amount;
+            // every other parse rule is unchanged.
             let t = s.trim().replace(',', ".");
             let mut parts = t.split('.');
             let int_part = parts.next().unwrap_or("");

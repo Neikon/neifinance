@@ -211,6 +211,8 @@ test("presupuesto dense rows: plan-figure edit button, ratio tooltip, movements 
   assert.ok(!html.includes('id="salary-input"'), "the special salary input must be gone");
   assert.ok(!html.includes('id="salary-pencil"'), "static salary pencil must be gone");
   assert.ok(html.includes("item.synthetic"), "synthetic «Otros» rows must skip plan editing");
+  assert.ok(html.includes("!i.synthetic"), "knownConcepts must exclude synthetic «Otros» rows");
+  assert.ok(html.includes(".assign-row") === false, "dead .assign-row styles must be gone");
   assert.ok(html.includes('id="income-ratio"'),
     "income section must reuse the ratio pattern (no separate progress track: the alloc bar carries it)");
   assert.ok(html.indexOf('id="monthnav"') === -1 && html.indexOf('class="monthnav"') < html.indexOf('id="income-ratio"'),
@@ -333,6 +335,10 @@ test("datalist suggestion: Enter completes the match instead of saving the parti
   // Both inline-edit Enter handlers consult the suggestion before saving.
   assert.ok(html.includes("pickDatalistSuggestion(inp)"), "transaction edit Enter must complete first");
   assert.ok(html.includes("pickDatalistSuggestion(e.target)"), "portfolio edit Enter must complete first");
+});
+
+test("equivalencias: el preview deduplica categorías de la lista plana", () => {
+  assert.ok(html.includes("new Set(currentBudgetView.unassigned"), "preview must dedupe categories with a Set");
 });
 
 test("sección en movimientos: columna, selector en alta/edición y payload con section", () => {

@@ -22,16 +22,18 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 // crates/neifinance-core/src/lib.rs, same as tests/e2e-ui.mjs mocks.
 function mockBridge() {
   const txs = [
-    { id: "t1", date: "2026-12-01", kind: "income", amount_cents: 200000, category: "Nómina", note: "Salary", source: "manual" },
-    { id: "t2", date: "2026-12-01", kind: "expense", amount_cents: 90000, category: "Vivienda", note: "Monthly rent", source: "agent" },
-    { id: "t3", date: "2026-12-03", kind: "expense", amount_cents: 8420, category: "Supermercado", note: "", source: "agent" },
-    { id: "t4", date: "2026-12-05", kind: "expense", amount_cents: 22820, category: "Supermercado", note: "Weekly shop", source: "agent" },
-    { id: "t5", date: "2026-12-06", kind: "expense", amount_cents: 2400, category: "Ocio", note: "Cinema", source: "manual" },
-    { id: "t6", date: "2026-12-08", kind: "expense", amount_cents: 4820, category: "Restaurantes", note: "", source: "manual" },
-    { id: "t7", date: "2026-12-10", kind: "income", amount_cents: 30000, category: "Ahorro mensual", note: "", source: "manual" },
-    { id: "t8", date: "2026-12-11", kind: "expense", amount_cents: 2345, category: "Comercio desconocido", note: "", source: "agent" },
+    { id: "t1", date: "2026-12-01", kind: "income", amount_cents: 200000, category: "Sueldo", note: "Nómina", section: "ingresos", effective_date: null, source: "manual" },
+    { id: "t2", date: "2026-12-01", kind: "expense", amount_cents: 90000, category: "Vivienda", note: "Monthly rent", section: "needs", effective_date: null, source: "agent" },
+    { id: "t3", date: "2026-12-03", kind: "expense", amount_cents: 8420, category: "Supermercado", note: "", section: "needs", effective_date: null, source: "agent" },
+    { id: "t4", date: "2026-12-05", kind: "expense", amount_cents: 22820, category: "Supermercado", note: "Weekly shop", section: "needs", effective_date: null, source: "agent" },
+    { id: "t5", date: "2026-12-06", kind: "expense", amount_cents: 2400, category: "Ocio", note: "Cinema", section: "wants", effective_date: null, source: "manual" },
+    { id: "t6", date: "2026-12-08", kind: "expense", amount_cents: 4820, category: "Restaurantes", note: "", section: "wants", effective_date: null, source: "manual" },
+    { id: "t7", date: "2026-12-10", kind: "expense", amount_cents: 30000, category: "Ahorro mensual", note: "", section: "savings", effective_date: null, source: "manual" },
+    { id: "t8", date: "2026-12-11", kind: "expense", amount_cents: 2345, category: "Comercio desconocido", note: "", section: null, effective_date: null, source: "agent" },
   ];
   const items = [
+    { section: "ingresos", name: "Sueldo", planned_cents: 200000, real_cents: 200000, synthetic: false, movements: [
+      { id: "t1", date: "2026-12-01", kind: "income", category: "Sueldo", note: "Nómina", amount_cents: 200000, effective_date: null } ] },
     { section: "needs", name: "Vivienda", planned_cents: 90000, real_cents: 90000, movements: [
       { date: "2026-12-01", category: "Vivienda", note: "Monthly rent", amount_cents: 90000 } ] },
     { section: "needs", name: "Supermercado", planned_cents: 40000, real_cents: 31240, movements: [
@@ -45,9 +47,9 @@ function mockBridge() {
       { date: "2026-12-10", category: "Ahorro mensual", note: "", amount_cents: 30000 } ] },
   ];
   const buckets = [
-    { section: "needs", target_pct: 50, target_cents: 102500, planned_cents: 130000, real_cents: 121240, consumed_pct: 118, remaining_cents: -18740 },
-    { section: "wants", target_pct: 30, target_cents: 61500, planned_cents: 27000, real_cents: 7220, consumed_pct: 12, remaining_cents: 54280 },
-    { section: "savings", target_pct: 20, target_cents: 41000, planned_cents: 30000, real_cents: 30000, consumed_pct: 73, remaining_cents: 11000 },
+    { section: "needs", target_pct: 50, target_cents: 100000, planned_cents: 130000, real_cents: 121240, consumed_pct: 118, remaining_cents: -18740 },
+    { section: "wants", target_pct: 30, target_cents: 60000, planned_cents: 27000, real_cents: 7220, consumed_pct: 12, remaining_cents: 54280 },
+    { section: "savings", target_pct: 20, target_cents: 40000, planned_cents: 30000, real_cents: 30000, consumed_pct: 73, remaining_cents: 11000 },
   ];
   const equivalences = [
     { id: "e1", pattern: "MERCADONA", concept_name: "Supermercado", section: "needs" },
@@ -61,13 +63,15 @@ function mockBridge() {
   ];
   async function invoke(cmd, args = {}) {
     switch (cmd) {
-      case "get_summary": return { income_cents: 230000, expense_cents: 134995, count: txs.length };
+      case "get_summary": return { income_cents: 200000, expense_cents: 160805, count: txs.length };
       case "list_transactions": return txs.slice(0, args.limit ?? txs.length);
       case "get_budget": return {
         month: args.month || "2026-12",
-        salary_planned_cents: 200000, salary_real_cents: 200000, planned_income_cents: 205000,
+        planned_income_cents: 200000,
         items, buckets,
-        unassigned: [{ category: "Comercio desconocido", kind: "expense", total_cents: 2345, count: 1 }],
+        unassigned: [
+          { id: "t8", date: "2026-12-11", kind: "expense", category: "Comercio desconocido", note: "", amount_cents: 2345, effective_date: null } ],
+        non_countable: { income_cents: 0, expense_cents: 0, difference_cents: 0, movements: [] },
       };
       case "list_equivalences": return equivalences;
       case "list_transaction_months": return [...new Set(txs.map((tx) => tx.date.slice(0, 7)))].sort().reverse();

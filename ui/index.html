@@ -193,7 +193,6 @@
   .has-tip { position: relative; }
   .has-tip::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(260px, 90vw); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; font-weight: 400; text-align: left; white-space: normal; opacity: 0; pointer-events: none; transition: opacity 100ms; z-index: 6; }
   .has-tip:hover::after, .has-tip:focus-visible::after { opacity: 1; }
-  .assign-row .has-tip::after { left: auto; right: 0; transform: none; }
 
   .planwrap { display: inline-flex; align-items: center; vertical-align: middle; justify-content: flex-end; gap: 4px; min-height: 36px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; border-radius: 8px; flex-wrap: wrap; }
   .planwrap .field-error { flex-basis: 100%; text-align: right; }
@@ -321,15 +320,12 @@
   @media (forced-colors: active) {
     .ledger-select, :root[data-theme] .ledger-select { appearance: auto; -webkit-appearance: auto; background-image: none; }
   }
-  .assign-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
   .unassigned-row { padding: 8px; margin-inline: -8px; border-radius: 6px; }
   .unassigned-row:hover, .unassigned-row:focus-within { background: var(--nav-selected); }
   .unassigned-row + .unassigned-row { border-top: 1px solid var(--line); }
   .unassigned-row > .rowline { border-top: 0; padding-top: 2px; }
   .unassigned-row .row-main { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
-  .unassigned-row .assign-row { justify-content: flex-end; margin-top: 6px; }
   #unassigned .num { font-weight: 650; }
-  .assign-row label { display: inline-flex; gap: 4px; align-items: center; margin-top: 0; font-size: .9rem; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; font-size: .95rem; }
   th { text-align: left; color: var(--muted); font-weight: 600; font-size: .82rem; padding: 6px; border-bottom: 1px solid var(--line); }
   td { padding: 7px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -1813,7 +1809,7 @@
   }
 
   let currentBudgetView = null;
-  let knownConcepts = []; // {name, section} from the current plan + equivalences
+  let knownConcepts = []; // {name, section} from the current plan only (never equivalences, never synthetic «Otros»)
 
   // Income bar, subdivided by category. Plan mode: planned amount per
   // category plus the unallocated remainder. Real mode: per category the
@@ -1869,7 +1865,7 @@
 
   function renderBudget(view) {
     currentBudgetView = view;
-    knownConcepts = view.items.map((i) => ({ name: i.name, section: i.section }));
+    knownConcepts = view.items.filter((i) => !i.synthetic).map((i) => ({ name: i.name, section: i.section }));
     setDatalist("eq-concept-list", [...new Set(knownConcepts.map((c) => c.name))]);
     // ONE month label: the monthnav; the headline keeps its static title.
     document.getElementById("month-label").textContent = monthLabel();
@@ -2504,9 +2500,11 @@
     const previewEl = document.getElementById("equivalence-preview");
     const pat = eqPatternEl.value.trim().toLowerCase();
     if (!pat || !currentBudgetView) { previewEl.textContent = ""; return; }
-    const hits = currentBudgetView.unassigned.filter((g) => g.category.trim().toLowerCase().includes(pat));
-    previewEl.textContent = hits.length
-      ? "Coincidiría ahora con: " + hits.map((g) => "«" + g.category + "»").join(", ")
+    const hitCats = [...new Set(currentBudgetView.unassigned
+      .filter((g) => g.category.trim().toLowerCase().includes(pat))
+      .map((g) => g.category.trim()))];
+    previewEl.textContent = hitCats.length
+      ? "Coincidiría ahora con: " + hitCats.map((c) => "«" + c + "»").join(", ")
       : "Ahora mismo no coincide con ninguna categoría sin asignar del mes visible.";
   });
 

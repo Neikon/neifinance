@@ -92,6 +92,21 @@ fn mcp_wire_contract() {
 
     assert_eq!(tool_text(&mcp.call(3, "ping", serde_json::json!({}))), "pong");
 
+    // Removed tools are gone for real: calling them is an error, never a write.
+    for (id, name, args) in [
+        (31_u64, "set_salary", serde_json::json!({"month": "2026-12", "amount": "1800"})),
+        (32_u64, "assign_unassigned", serde_json::json!({
+            "month": "2026-12", "from_category": "Comida",
+            "concept_name": "Seguro casa", "section": "needs"})),
+    ] {
+        let resp = mcp.call(id, name, args);
+        let is_err = resp["result"]["isError"] == true || !resp["error"].is_null();
+        assert!(is_err, "removed tool {name} must error: {resp}");
+    }
+    let s0: serde_json::Value = serde_json::from_str(
+        &tool_text(&mcp.call(33, "get_summary", serde_json::json!({})))).unwrap();
+    assert_eq!(s0["count"], 0); // nada se escribió con las herramientas eliminadas
+
     let add = mcp.call(4, "add_transaction", serde_json::json!({
         "date": "2026-12-09", "kind": "expense", "amount": "12,50",
         "category": "Comida", "note": "Contract"}));
