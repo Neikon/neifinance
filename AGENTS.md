@@ -151,6 +151,19 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   icono ↕ polivalente al principio de fila (arrastrar o ↑/↓) solo activo
   en modo manual; «Otros» sintético siempre último y sin icono. Sin
   herramientas MCP nuevas (19).
+- **Paleta slate frío (2026-12-15):** los neutros cálidos (papel
+  `#e9e2cf`, tinta `#12100d`) se sustituyeron por slate frío en ambos
+  temas (claro `#eef2f6`/`#ffffff`/`#0f172a`, oscuro
+  `#0b0f19`/`#111827`/`#f1f5f9`) por decisión expresa del autor, tras
+  comparar con una propuesta completa estilo dashboard SaaS
+  (descartada: rompía la semántica por bucket y varios de sus tokens
+  no llegaban a 4,5:1). La semántica se conserva intacta (verde
+  asiento, rojo de exceso, canales de bucket y `--chart-1`..`--chart-6`);
+  en oscuro, Necesidades y `--chart-1` suben a `#82b4e0` (8,07:1 sobre
+  superficie) para igualar el peso percibido frente al antiguo
+  `#8fb0c9` (7,79:1 pero apagado). Las claves `paper-*` de `DESIGN.md`
+  pasan a `slate-*`. Detalle en `DESIGN.md` (Overview y *Bucket
+  channels*). Sin cambios de contrato (19 herramientas).
 
 ## Memoria del proyecto (codebase-memory)
 
