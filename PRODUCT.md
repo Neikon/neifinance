@@ -99,7 +99,8 @@ por semana/día.
 - Nombre: **NeiFinance**. Voz: español directo, montos siempre en formato
   es-ES (€ con separador de miles).
 - Estilo visual vinculante: mundo «Libro mayor» (rework impeccable
-  2026-12-10, ver `DESIGN.md`) — hoja única rayada en papel cálido,
+  2026-12-10, ver `DESIGN.md`) — hoja única rayada sobre neutros
+  slate fríos (revisados 2026-12-15),
   serif en titulares, mono en cifras, canales de color por bucket,
   oscuro automático. Layout de Presupuesto: una hoja con asiento de
   cierre del saldo, barra de asignación 50/30/20 y secciones por
