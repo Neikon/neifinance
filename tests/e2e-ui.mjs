@@ -235,7 +235,7 @@ const browser = await chromium.launch({
   args: ["--no-sandbox", "--disable-dev-shm-usage"],
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 900, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
   await page.addInitScript(mockBridge);
 
@@ -412,7 +412,7 @@ try {
       return name.right <= right.left + 0.5 && del.right <= rowBox.right + 0.5;
     }));
   await page.mouse.move(0, 0);
-  await page.setViewportSize({ width: 900, height: 900 });
+  await page.setViewportSize({ width: 1280, height: 900 });
   check("sección de ingresos con ratio total estilo bucket",
     ((await page.locator("#income-ratio").textContent()).replace(/\s+/g, " ")).includes("0,00 € / 1.800,00 €"));
   check("controles del mes en la hoja del titular",
@@ -675,7 +675,7 @@ try {
 
   // 6) Ajustes: versión, exportar, importar (cancelar/fusionar/reemplazar)
   // y copia automática con validación de días.
-  const adj = await browser.newPage({ viewport: { width: 900, height: 900 } });
+  const adj = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   adj.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
   await adj.addInitScript(mockBridge);
   await adj.goto(url);
@@ -800,7 +800,7 @@ try {
 
   // 6b) Double-click guard: merge_import held pending, second clicks must
   // not issue another invoke and both import buttons stay disabled.
-  const dbl = await browser.newPage({ viewport: { width: 900, height: 900 } });
+  const dbl = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   dbl.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
   await dbl.addInitScript(mockBridge);
   await dbl.goto(url);
@@ -835,7 +835,7 @@ try {
   // 7) Dark mode: same seeded data, prefers-color-scheme: dark emulated.
   //    The app must repaint with dark surfaces (media query, no JS toggle)
   //    and render the same amounts/percentages legibly.
-  const dark = await browser.newPage({ viewport: { width: 900, height: 900 } });
+  const dark = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   dark.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
   await dark.emulateMedia({ colorScheme: "dark" });
   await dark.addInitScript(mockBridge);

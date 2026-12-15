@@ -176,8 +176,10 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   Wayland, generadas solo cuando existe la API de ventana de Tauri).
   La cabecera es `sticky`: queda fija arriba al hacer scroll, con su
   zona de arrastre siempre a mano. Nunca crece
-  en alto (`flex-wrap: nowrap`): a ≤1100 px desaparece la pastilla
-  «Datos en tu equipo · sin cuenta» y a ≤840 px las pestañas se pliegan
+  en alto (`flex-wrap: nowrap`): a ≤1180 px desaparece la pastilla
+  «Datos en tu equipo · sin cuenta» y a ≤1100 px las pestañas se pliegan
+  (la cabecera en línea mide ~1070px; el salto va con margen) y la
+  ventana tiene `minWidth: 640` en `tauri.conf.json`
   en un desplegable (`#tabs-menu-btn` con la activa como rótulo, misma
   `nav` con clase `tabs-open`; «Atajos» entra como fila del menú); el
   hueco arrastrable conserva siempre ≥28 px. Sin cambios de contrato

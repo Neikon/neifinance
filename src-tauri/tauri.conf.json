@@ -14,7 +14,8 @@
         "title": "NeiFinance (PoC)",
         "decorations": false,
         "width": 800,
-        "height": 600
+        "height": 600,
+        "minWidth": 640
       }
     ],
     "security": {
