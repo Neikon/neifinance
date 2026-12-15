@@ -868,6 +868,10 @@ pub struct BudgetItemView {
     pub planned_cents: i64,
     pub real_cents: i64,
     pub movements: Vec<BudgetMovementView>,
+    /// True only for the synthetic «Otros» row (no plan row behind it):
+    /// the UI must not offer plan editing or deletion for it.
+    #[serde(default)]
+    pub synthetic: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -1051,6 +1055,7 @@ pub fn budget_view_dated(
                     planned_cents: r.get(2)?,
                     real_cents: 0,
                     movements: Vec::new(),
+                    synthetic: false,
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -1153,6 +1158,7 @@ pub fn budget_view_dated(
                     planned_cents: 0,
                     real_cents: 0,
                     movements: Vec::new(),
+                    synthetic: true,
                 });
                 items.len() - 1
             });
@@ -3207,6 +3213,8 @@ mod tests {
         let otros = |section: &str| v.items.iter().find(|i| i.section == section && i.name == "Otros");
         assert_eq!(otros("needs").unwrap().planned_cents, 0);
         assert_eq!(otros("needs").unwrap().real_cents, 500);
+        assert!(otros("needs").unwrap().synthetic);
+        assert!(!v.items.iter().find(|i| i.name == "Sueldo").unwrap().synthetic);
         assert_eq!(otros("ingresos").unwrap().real_cents, 5000);
         let bucket_needs = v.buckets.iter().find(|b| b.section == "needs").unwrap();
         assert_eq!(bucket_needs.real_cents, 75500); // Alquiler + Otros

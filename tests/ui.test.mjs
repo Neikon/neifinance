@@ -13,9 +13,12 @@ test("shell has the three tab ids and budget invoke names", () => {
   for (const id of ["tab-presupuesto", "tab-equivalencias", "tab-movimientos"]) {
     assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
   }
-  for (const cmd of ["get_budget", "apply_actuals_to_plan", "assign_unassigned"]) {
+  for (const cmd of ["get_budget", "apply_actuals_to_plan"]) {
     assert.ok(html.includes(`"${cmd}"`), `missing invoke "${cmd}"`);
   }
+  // Corte limpio: sin sueldo especial ni asignación por retag.
+  assert.ok(!html.includes('"assign_unassigned"'), "assign_unassigned must be gone from the UI");
+  assert.ok(!html.includes('"set_salary"'), "set_salary must be gone from the UI");
 });
 
 test("equivalences tab has form ids and invoke names", () => {
@@ -42,7 +45,6 @@ test("critique fix ids: headline, movements table, hoy and undo", () => {
 
 test("round-2 fix ids: bulk bar, headline cta, apply confirm, filters, help", () => {
   for (const id of [
-    "bulk-bar", "bulk-picker", "bulk-apply", "bulk-new-name", "bulk-new-section",
     "headline-salary-cta", "apply-confirm", "apply-confirm-text", "apply-confirm-btn",
     "apply-cancel-btn", "objectives-note", "tx-month-filter", "tx-search",
     "load-more", "category-list", "eq-pattern-list", "eq-concept-list",
@@ -62,7 +64,7 @@ test("round-2 fix ids: bulk bar, headline cta, apply confirm, filters, help", ()
   // Headline mode toggle vocabulary (Real vs Según el plan), persisted in settings.
   assert.ok(html.includes('id="headline-mode-real"') && html.includes('id="headline-mode-plan"'),
     "headline mode toggle buttons missing");
-  assert.ok(html.includes("Queda del sueldo") && html.includes("Quedaría del sueldo"),
+  assert.ok(html.includes("Queda de los ingresos") && html.includes("Quedaría de los ingresos"),
     "headline captions for both modes missing");
   assert.ok(html.includes("sobre lo planeado"), "bucket header planned-vs-real wording missing");
   assert.ok(html.includes("headline_mode"), "toggle must persist headline_mode in ui settings");
@@ -72,7 +74,7 @@ test("round-2 fix ids: bulk bar, headline cta, apply confirm, filters, help", ()
 test("headline modes: plan compares objective vs planned, real compares planned vs real", () => {
   const block = html.slice(html.indexOf("function renderBudget"));
   assert.ok(block.includes("headlineMode()"), "renderBudget must branch on headlineMode()");
-  assert.ok(block.includes('"Quedaría del sueldo"'), "plan caption missing");
+  assert.ok(block.includes('"Quedaría de los ingresos"'), "plan caption missing");
   assert.ok(block.includes('"Desviación del plan: "'), "real deviation line missing");
 });
 
@@ -80,8 +82,8 @@ test("no contable: reserved category hooks (bar, section after buckets, hidden i
   for (const id of ["nc-bar", "nc-message", "nc-goto", "non-countable-section", "non-countable", "tx-show-non-countable"]) {
     assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
   }
-  assert.ok(html.includes('isNonCountableCategory'), "reserved-category helper missing");
-  assert.ok(html.includes('=== "no contable"'), "reserved name must be the normalized «no contable»");
+  assert.ok(html.includes('isNonCountable'), "non-countable-by-section helper missing");
+  assert.ok(html.includes('section === "non_countable"'), "non-countable must be decided by section, not by category text");
   assert.ok(html.includes("non_countable"), "budget view must read view.non_countable");
   assert.ok(html.includes("diferencia de ") && html.includes(" por cuadrar"), "monthly imbalance warning wording missing");
   // The section lives after the buckets container and before Sin asignar.
@@ -91,7 +93,7 @@ test("no contable: reserved category hooks (bar, section after buckets, hidden i
   assert.ok(iBuckets >= 0 && iNc > iBuckets && iUn > iNc, "No contable section must sit after Ahorro/buckets, before Sin asignar");
   // Movements list hides them unless the checkbox is on (unchecked by default).
   assert.ok(!html.includes('id="tx-show-non-countable" checked'), "non-countable toggle must default to hidden");
-  assert.ok(html.includes("showNc || !isNonCountableCategory"), "movements filter must hide non-countable by default");
+  assert.ok(html.includes("showNc || !isNonCountable"), "movements filter must hide non-countable by default");
   assert.ok(html.includes("oculto(s) entre los cargados"), "hidden count note missing");
 });
 
@@ -205,9 +207,10 @@ test("presupuesto dense rows: plan-figure edit button, ratio tooltip, movements 
   assert.ok(html.includes('"sr-only"'), "ratio needs a visually-hidden text alternative");
   assert.ok(html.includes("prefers-reduced-motion"), "reduced-motion block missing");
   assert.ok(html.includes("ensureDetail"), "lazy detail builder missing");
-  assert.ok(html.includes('id="salary-ratio"') && html.includes("salaryPlanBtn"),
-    "salary row must reuse the ratio + plan-button pattern");
+  assert.ok(!html.includes('id="salary-ratio"'), "the special salary row must be gone («Sueldo» is a normal Ingresos concept)");
+  assert.ok(!html.includes('id="salary-input"'), "the special salary input must be gone");
   assert.ok(!html.includes('id="salary-pencil"'), "static salary pencil must be gone");
+  assert.ok(html.includes("item.synthetic"), "synthetic «Otros» rows must skip plan editing");
   assert.ok(html.includes('id="income-ratio"'),
     "income section must reuse the ratio pattern (no separate progress track: the alloc bar carries it)");
   assert.ok(html.indexOf('id="monthnav"') === -1 && html.indexOf('class="monthnav"') < html.indexOf('id="income-ratio"'),
@@ -330,6 +333,19 @@ test("datalist suggestion: Enter completes the match instead of saving the parti
   // Both inline-edit Enter handlers consult the suggestion before saving.
   assert.ok(html.includes("pickDatalistSuggestion(inp)"), "transaction edit Enter must complete first");
   assert.ok(html.includes("pickDatalistSuggestion(e.target)"), "portfolio edit Enter must complete first");
+});
+
+test("sección en movimientos: columna, selector en alta/edición y payload con section", () => {
+  assert.ok(html.includes('id="tx-section"'), "add-form section selector missing");
+  assert.ok(html.includes('<th scope="col">Sección</th>'), "movements table needs a Sección column");
+  assert.ok(html.includes('value="non_countable"'), "section options must include No contable");
+  assert.ok(html.includes("section: sectionText ? sectionText : null"), "add form must send section");
+  assert.ok(html.includes("section: secSel.value ? secSel.value : null"), "row edit must send section");
+  assert.ok(html.includes("section: tx.section || null"), "edit undo must restore section");
+  assert.ok(html.includes("SECTION_LABELS"), "section labels map missing");
+  assert.ok(html.includes('ingresos: "Ingresos"'), "ingresos label missing");
+  assert.ok(!html.includes('value="income_extra"'), "income_extra must be gone from the UI selects");
+  assert.ok(!html.includes('value="salary"'), "salary pseudo-section must be gone from the UI selects");
 });
 
 test("text selection stands out: accent background with accent-ink text, no muted --selection token", () => {

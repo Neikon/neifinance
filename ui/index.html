@@ -250,7 +250,6 @@
   input.amt { width: 7.5rem; text-align: right; }
   input, select { border-color: var(--muted); }
   input.cname { flex: 1; min-width: 8rem; }
-  #salary-input { font-weight: 700; }
   input[aria-invalid="true"] { border-color: var(--expense); }
   button[type="submit"] { min-height: 36px; }
   ul { padding-left: 1.25rem; }
@@ -268,7 +267,6 @@
   .confirm-panel { border: 1px solid var(--expense); border-radius: var(--radius); padding: 16px 20px; margin-top: 16px; background: var(--surface); }
   .confirm-panel[hidden] { display: none; }
   .inline-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
-  #bulk-bar[hidden] { display: none; }
   .row-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   input::placeholder { color: var(--muted); opacity: 1; }
   #panel-inversiones form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-top: 12px; }
@@ -421,7 +419,7 @@
         </div>
         <div class="mnav-actions">
           <button class="ghost" id="quick-add" type="button" title="Añadir un movimiento en Movimientos">+ Movimiento</button>
-          <button class="primary has-tip" id="apply-actuals" aria-label="Convertir a plan: copia los totales reales de este mes sobre el sueldo y los conceptos del plan. Podrás deshacerlo." data-tip="Copia los totales reales de este mes sobre el sueldo y los conceptos del plan. Podrás deshacerlo.">Convertir a plan</button>
+          <button class="primary has-tip" id="apply-actuals" aria-label="Convertir a plan: copia los totales reales de este mes sobre los conceptos del plan. Podrás deshacerlo." data-tip="Copia los totales reales de este mes sobre los conceptos del plan. Podrás deshacerlo.">Convertir a plan</button>
         </div>
       </div>
       <div class="confirm-panel" id="apply-confirm" hidden>
@@ -436,18 +434,18 @@
         <button type="button" id="headline-mode-plan" aria-pressed="false">Según el plan</button>
       </div>
       <div class="closing">
-        <p class="sub" id="headline-caption">Queda del sueldo</p>
+        <p class="sub" id="headline-caption">Queda de los ingresos</p>
         <span class="leader" aria-hidden="true"></span>
         <div class="balance num" id="headline-balance" aria-labelledby="headline-caption" aria-describedby="headline-sub">Cargando…</div>
       </div>
       <p class="sub num" id="headline-sub"></p>
       <div id="alloc" class="alloc" hidden>
-        <div class="alloc-bar" id="alloc-bar" role="img" aria-label="Reparto del sueldo entre necesidades, caprichos y ahorro"></div>
+        <div class="alloc-bar" id="alloc-bar" role="img" aria-label="Reparto de los ingresos entre necesidades, caprichos y ahorro"></div>
         <div class="alloc-labels num" id="alloc-labels"></div>
       </div>
       <p class="headline-dev num" id="headline-dev" hidden></p>
-      <button class="ghost" id="headline-salary-cta" type="button" hidden>Escribir sueldo</button>
-      <p class="note" id="guidance-steps" hidden>1 · Escribe tu sueldo planificado &nbsp; 2 · Añade tus conceptos con su importe previsto &nbsp; 3 · Lo real de tus movimientos se compara solo.</p>
+      <button class="ghost" id="headline-salary-cta" type="button" hidden>Apuntar ingresos</button>
+      <p class="note" id="guidance-steps" hidden>1 · Crea el concepto «Sueldo» en Ingresos con su importe previsto &nbsp; 2 · Añade tus conceptos con su importe previsto &nbsp; 3 · Lo real de tus movimientos se compara solo.</p>
       <span id="stale-announcer" class="sr-only" aria-live="polite"></span>
       <p class="ledger-cols">Concepto · Real / Planificado (editable) · Diferencia — la barra reparte el objetivo; el relleno es lo real</p>
       <section class="ledger-section" aria-label="Ingresos">
@@ -459,17 +457,6 @@
         </div>
       </div>
       <div class="rows ledger-rows">
-        <div class="rowline">
-          <span class="k">Sueldo (plan)</span>
-          <span class="ratio" id="salary-ratio">
-            <span class="real mut">0,00 €</span><span class="sep"> / </span>
-            <span class="planwrap">
-              <span class="plan">0,00 €</span>
-              <span class="plan-edit" id="salary-edit"><input id="salary-input" class="amt num" type="text" inputmode="decimal" placeholder="0,00" aria-label="Sueldo planificado" aria-describedby="salary-error"> €</span>
-            </span>
-          </span>
-        </div>
-        <span class="field-error" id="salary-error" hidden></span>
         <div id="income-extras"></div>
       </div>
       <button class="ghost add-concept" id="add-income-extra" aria-label="+ concepto" title="+ concepto">+ concepto</button>
@@ -483,28 +470,12 @@
 
     <section class="ledger-section" aria-label="Sin asignar">
       <h2>Sin asignar</h2>
-      <div id="bulk-bar" class="inline-actions" hidden>
-        <label><input type="checkbox" id="bulk-select-all"> Seleccionar todo</label>
-        <span>Asignar seleccionados a</span>
-        <select id="bulk-picker" class="ledger-select" aria-label="Destino para la asignación en lote"></select>
-        <span id="bulk-new-wrap" hidden>
-          <input id="bulk-new-name" type="text" placeholder="Nuevo concepto" aria-label="Nombre del nuevo concepto (lote)">
-          <select id="bulk-new-section" class="ledger-select" aria-label="Sección del nuevo concepto (lote)">
-            <option value="needs">Necesidades</option>
-            <option value="wants">Caprichos</option>
-            <option value="savings">Ahorro</option>
-            <option value="income_extra">Ingreso extra</option>
-          </select>
-        </span>
-        <button class="ghost" id="bulk-apply" type="button">Asignar seleccionados</button>
-        <span class="note" id="bulk-hint" hidden></span>
-      </div>
-      <p class="note">Asignar mueve los movimientos de este mes a un concepto, crea el concepto en el plan si falta y guarda la equivalencia (texto del extracto → concepto) para la próxima vez.</p>
+      <p class="note">Los movimientos de este mes sin sección, tal cual están en Movimientos. Edita uno (✎) y ponle sección (y categoría si hace falta) para que cuente en su bloque.</p>
       <div id="unassigned"><p class="note">Nada sin asignar.</p></div>
     </section>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">El plan es tu foto de este mes (sueldo y conceptos con importe previsto). Lo real viene de tus movimientos. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos por bloque se calculan sobre los ingresos planificados y sus porcentajes se ajustan en la pestaña Ajustes. El número grande tiene dos modos (el interruptor recuerda tu elección): en Real, lo que queda del sueldo según tus movimientos (ingresos reales menos lo repartido en Necesidades, Caprichos y Ahorro, ahorro incluido); en Según el plan, lo mismo con tus importes planeados. Lo sin asignar cuenta en real y no entra en el plan. Los movimientos con categoría «No contable» (dinero que entra y sale sin ser tuyo) no cuentan en ningún total: solo avisan arriba si en el mes no cuadran, y se ven desplegando su apartado tras Ahorro o mostrándolos en Movimientos.</p>
+        <p class="note">El plan es tu foto de este mes (ingresos y conceptos con importe previsto, «Sueldo» incluido como un concepto más de Ingresos). Lo real viene de tus movimientos, cada uno con su sección. «Convertir a plan» copia los totales reales sobre el plan. Los objetivos por bloque se calculan sobre los ingresos planificados y sus porcentajes se ajustan en la pestaña Ajustes. El número grande tiene dos modos (el interruptor recuerda tu elección): en Real, lo que queda de los ingresos según tus movimientos (ingresos reales menos lo repartido en Necesidades, Caprichos y Ahorro, ahorro incluido); en Según el plan, lo mismo con tus importes planeados. Lo sin asignar cuenta en real y no entra en el plan. Los movimientos de la sección «No contable» (dinero que entra y sale sin ser tuyo) no cuentan en ningún total: solo avisan arriba si en el mes no cuadran, y se ven desplegando su apartado tras Ahorro o mostrándolos en Movimientos.</p>
         <p class="note" id="objectives-note">Objetivos sobre tus ingresos planificados</p>
         <p class="note">El número es Real / Planificado: en gastos, verde si vas por debajo del plan y rojo si te pasas. La diferencia respecto al plan se muestra al final de cada fila, y puedes desplegar un concepto para ver sus movimientos. En modo Según el plan, la cabecera de cada bloque compara su objetivo con lo planeado en sus conceptos; en modo Real, lo planeado con lo real.</p>
       </details>
@@ -567,7 +538,7 @@
       <h2>Equivalencias</h2>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">Cada fila dice: si la categoría de un movimiento contiene este texto del extracto (sin distinguir mayúsculas), al asignarlo recibe esta categoría (el nombre del concepto del presupuesto en la sección elegida). La sección Sueldo es especial: va a la categoría reservada «Sueldo» del salario, sin crear ningún concepto. Las equivalencias se aplican cuando asignas lo sin asignar; borrar una afecta a las asignaciones futuras, no a las ya hechas.</p>
+        <p class="note">Cada fila dice: si la categoría de un movimiento contiene este texto del extracto (sin distinguir mayúsculas), en el futuro debería recibir esta categoría (el nombre del concepto del presupuesto en la sección elegida). Es tu memoria para el agente: la app no clasifica nada con esto automáticamente, y borrar una fila no toca asignaciones ya hechas.</p>
       </details>
       <p class="note" id="eq-stale" hidden></p>
       <div id="equivalences-list" class="rows"><p class="note">Cargando…</p></div>
@@ -583,8 +554,7 @@
             <option value="needs">Necesidades</option>
             <option value="wants">Caprichos</option>
             <option value="savings">Ahorro</option>
-            <option value="income_extra">Ingreso extra</option>
-            <option value="salary">Sueldo</option>
+            <option value="ingresos">Ingresos</option>
           </select>
         </label>
         <button class="ghost" type="submit">Añadir</button>
@@ -610,7 +580,17 @@
         <label>Importe (€) <input id="amount" class="amt num" type="text" inputmode="decimal" placeholder="0,00" required aria-describedby="add-error"></label>
         <label>Fecha efectiva (opcional) <input id="effective-date" type="date" aria-describedby="add-error"></label>
         <label>Categoría del extracto <input id="category" type="text" required list="category-list" aria-describedby="add-category-hint add-error"></label>
-        <span class="note" id="add-category-hint">Si la categoría aún no tiene equivalencia, quedará en «Sin asignar» en Presupuesto. «No contable» es reservada: dinero que entra y sale sin ser tuyo, no cuenta en ningún total.</span>
+        <label>Sección
+          <select id="tx-section" class="ledger-select" aria-describedby="add-category-hint add-error">
+            <option value="">Sin asignar</option>
+            <option value="ingresos">Ingresos</option>
+            <option value="needs">Necesidades</option>
+            <option value="wants">Caprichos</option>
+            <option value="savings">Ahorro</option>
+            <option value="non_countable">No contable</option>
+          </select>
+        </label>
+        <span class="note" id="add-category-hint">La sección dice en qué bloque cuenta el movimiento; sin sección queda en «Sin asignar». La sección «No contable» es dinero que entra y sale sin ser tuyo: no cuenta en ningún total.</span>
         <span class="note" id="add-effective-hint">Vacía = la fecha. La efectiva solo cambia el mes que manda cuando «Por fecha efectiva» (filtros) está marcado.</span>
         <span class="field-error" id="add-error" hidden></span>
         <label>Nota <input id="note" type="text"></label>
@@ -632,8 +612,8 @@
       </div>
       <div class="table-scroll">
       <table id="movements-table">
-        <thead><tr><th scope="col">Fecha</th><th scope="col">Categoría del extracto</th><th scope="col">Nota</th><th scope="col">Importe</th><th scope="col">Origen</th><th scope="col">Acciones</th></tr></thead>
-        <tbody id="list"><tr><td colspan="6">Cargando…</td></tr></tbody>
+        <thead><tr><th scope="col">Fecha</th><th scope="col">Sección</th><th scope="col">Categoría del extracto</th><th scope="col">Nota</th><th scope="col">Importe</th><th scope="col">Origen</th><th scope="col">Acciones</th></tr></thead>
+        <tbody id="list"><tr><td colspan="7">Cargando…</td></tr></tbody>
       </table>
       </div>
       <p class="note" id="movements-note"></p>
@@ -757,8 +737,16 @@
     return euros + "," + String(abs % 100).padStart(2, "0") + " €";
   }
 
-  // Reserved pass-through category (core excludes it from every total).
-  const isNonCountableCategory = (c) => String(c || "").trim().toLowerCase() === "no contable";
+  // Pass-through money is a section now (core excludes it from every total).
+  const isNonCountable = (tx) => !!tx && tx.section === "non_countable";
+  const SECTION_LABELS = {
+    ingresos: "Ingresos",
+    needs: "Necesidades",
+    wants: "Caprichos",
+    savings: "Ahorro",
+    non_countable: "No contable",
+  };
+  const sectionLabel = (section) => SECTION_LABELS[section] || "Sin asignar";
 
   const messageDismissBtn = document.getElementById("message-dismiss");
   let undoStack = []; // {text, payload}; last element is the visible undo
@@ -900,10 +888,6 @@
         await invoke("update_portfolio_item", { id: payload.id, ...payload.prev });
         lastPortfolioSig = null;
         await refreshPortfolio(true).catch(() => {});
-      } else if (payload.type === "salary") {
-        await invoke("set_salary", { month: payload.month, amount: payload.amount });
-        budgetDirty = false;
-        await refreshBudget(true).catch(() => {});
       } else if (payload.type === "item") {
         await invoke("upsert_budget_item", { month: payload.month, section: payload.section, name: payload.name, amount: payload.amount });
         budgetDirty = false;
@@ -913,7 +897,6 @@
         lastSignature = null;
         await refresh(true).catch(() => {});
       } else if (payload.type === "convert") {
-        await invoke("set_salary", { month: payload.month, amount: payload.salary });
         for (const it of payload.items) {
           await invoke("upsert_budget_item", { month: payload.month, section: it.section, name: it.name, amount: it.amount });
         }
@@ -923,31 +906,6 @@
         await invoke("add_portfolio_item", { section: payload.section, entity: payload.entity, concept: payload.concept, amount: payload.amount });
         lastPortfolioSig = null;
         await refreshPortfolio(true).catch(() => {});
-      } else if (payload.type === "unassign") {
-        for (const row of payload.rows) {
-          const input = { date: row.date, kind: row.kind, amount: centsToText(row.amount_cents), category: row.category, note: row.note || "" };
-          try {
-            await invoke("update_transaction", { id: row.id, input });
-          } catch {
-            // Merged rows were deleted on assign; recreate them as a normal add.
-            await invoke("add_transaction", { input });
-          }
-        }
-        lastSignature = null;
-        await refresh(true).catch(() => {});
-        for (const item of payload.createdItems || []) {
-          await invoke("delete_budget_item", { month: item.month, section: item.section, name: item.name }).catch(() => {});
-        }
-        const eqRemovals = [...(payload.eqRemovals || []), ...(payload.eqRemove ? [payload.eqRemove] : [])];
-        for (const eq of eqRemovals) {
-          await invoke("delete_equivalence", { pattern: eq.pattern, section: eq.section }).catch(() => {});
-        }
-        if (eqRemovals.length) {
-          lastEqSig = null;
-          await refreshEquivalences(true).catch(() => {});
-        }
-        budgetDirty = false;
-        await refreshBudget(true).catch(() => {});
       } else if (payload.rows) {
         for (const r of payload.rows) {
           await invoke("upsert_equivalence", { pattern: r.pattern, conceptName: r.conceptName, section: r.section });
@@ -1083,11 +1041,17 @@
   }
 
   function editTransaction(tx, tr, cells) {
-    const [tdDate, tdCat, tdNote, tdAmt, tdSrc, tdAct] = cells;
+    const [tdDate, tdSec, tdCat, tdNote, tdAmt, tdSrc, tdAct] = cells;
     const dateIn = h("input", "edit-input"); dateIn.type = "date"; dateIn.value = tx.date;
     dateIn.setAttribute("aria-label", "Fecha del movimiento");
     const effIn = h("input", "edit-input"); effIn.type = "date"; effIn.value = tx.effective_date || "";
     effIn.setAttribute("aria-label", "Fecha efectiva (vacía: la fecha real)");
+    const secSel = h("select", "edit-input ledger-select");
+    secSel.setAttribute("aria-label", "Sección");
+    for (const [v, lbl] of [["", "Sin asignar"], ["ingresos", "Ingresos"], ["needs", "Necesidades"], ["wants", "Caprichos"], ["savings", "Ahorro"], ["non_countable", "No contable"]]) {
+      const o = h("option", null, lbl); o.value = v; if ((tx.section || "") === v) o.selected = true;
+      secSel.appendChild(o);
+    }
     const catIn = h("input", "edit-input"); catIn.type = "text"; catIn.value = tx.category;
     catIn.setAttribute("aria-label", "Categoría del extracto");
     catIn.setAttribute("list", "category-list");
@@ -1104,12 +1068,13 @@
     amtIn.setAttribute("aria-label", "Importe en euros");
     const errSpan = h("span", "field-error"); errSpan.hidden = true;
     errSpan.id = "tx-edit-error-" + (++planErrSeq);
-    for (const inp of [dateIn, effIn, catIn, noteIn, amtIn, kindSel]) inp.setAttribute("aria-describedby", errSpan.id);
+    for (const inp of [dateIn, effIn, secSel, catIn, noteIn, amtIn, kindSel]) inp.setAttribute("aria-describedby", errSpan.id);
     const errTr = document.createElement("tr");
-    const errTd = h("td", null); errTd.colSpan = 6; errTd.appendChild(errSpan);
+    const errTd = h("td", null); errTd.colSpan = 7; errTd.appendChild(errSpan);
     errTr.appendChild(errTd);
     tr.after(errTr);
     tdDate.replaceChildren(dateIn, document.createElement("br"), effIn);
+    tdSec.replaceChildren(secSel);
     tdCat.replaceChildren(catIn);
     tdNote.replaceChildren(noteIn);
     tdAmt.replaceChildren(kindSel, document.createTextNode(" "), amtIn, document.createTextNode(" €"));
@@ -1129,6 +1094,7 @@
             category: catIn.value,
             note: noteIn.value,
             effective_date: effIn.value ? effIn.value : null,
+            section: secSel.value ? secSel.value : null,
           },
         });
         lastSignature = null;
@@ -1136,7 +1102,7 @@
         save.disabled = false;
         showDeleted("Guardado", {
           type: "tx-update", id: updated.id,
-          input: { date: tx.date, kind: tx.kind, amount: centsToText(tx.amount_cents), category: tx.category, note: tx.note || "", effective_date: tx.effective_date || null },
+          input: { date: tx.date, kind: tx.kind, amount: centsToText(tx.amount_cents), category: tx.category, note: tx.note || "", effective_date: tx.effective_date || null, section: tx.section || null },
         });
       } catch (e) {
         const msg = String(e);
@@ -1144,7 +1110,7 @@
         errSpan.textContent = "No se pudo guardar: " + shown;
         errSpan.title = shown.startsWith("No se pudo completar") ? String(e) : "";
         errSpan.hidden = false;
-        const bad = /effective/i.test(msg) ? effIn : /amount/i.test(msg) ? amtIn : /date/i.test(msg) ? dateIn
+        const bad = /effective/i.test(msg) ? effIn : /section/i.test(msg) ? secSel : /amount/i.test(msg) ? amtIn : /date/i.test(msg) ? dateIn
           : /category/i.test(msg) ? catIn : /kind/i.test(msg) ? kindSel : amtIn;
         bad.setAttribute("aria-invalid", "true");
         bad.focus();
@@ -1160,7 +1126,7 @@
       if (btn) btn.focus();
     };
     cancel.addEventListener("click", cancelEdit);
-    for (const inp of [dateIn, effIn, catIn, noteIn, amtIn, kindSel]) {
+    for (const inp of [dateIn, effIn, secSel, catIn, noteIn, amtIn, kindSel]) {
       inp.addEventListener("keydown", (e) => {
         if (e.key === "Enter") { e.preventDefault(); if (!pickDatalistSuggestion(inp)) save.click(); }
         else if (e.key === "Escape") { e.preventDefault(); cancelEdit(); }
@@ -1222,10 +1188,10 @@
       ? [...movTxs].sort((a, b) => (txImputedDate(a) < txImputedDate(b) ? 1 : txImputedDate(a) > txImputedDate(b) ? -1 : 0))
       : movTxs;
     const visible = ordered.filter((tx) =>
-      (showNc || !isNonCountableCategory(tx.category)) &&
+      (showNc || !isNonCountable(tx)) &&
       (!movMonth || txImputedDate(tx).slice(0, 7) === movMonth) &&
       (!q || tx.category.toLowerCase().includes(q) || (tx.note || "").toLowerCase().includes(q)));
-    const hiddenNc = showNc ? 0 : movTxs.filter((tx) => isNonCountableCategory(tx.category)).length;
+    const hiddenNc = showNc ? 0 : movTxs.filter((tx) => isNonCountable(tx)).length;
     listEl.replaceChildren();
     for (const tx of visible) {
       const tr = document.createElement("tr");
@@ -1237,6 +1203,7 @@
         tdDate.appendChild(document.createElement("br"));
         tdDate.appendChild(h("span", "tag kind-income", "eff " + movementDate(tx.effective_date)));
       }
+      const tdSec = h("td", null, sectionLabel(tx.section));
       const tdCat = h("td", null, tx.category);
       const tdNote = h("td", null, tx.note || "");
       const signed = tx.kind === "income" ? tx.amount_cents : -tx.amount_cents;
@@ -1247,13 +1214,13 @@
       const actWrap = h("div", "row-actions");
       const editBtn = h("button", "ghost", "Editar"); editBtn.type = "button";
       editBtn.addEventListener("click", () =>
-        editTransaction(tx, tr, [tdDate, tdCat, tdNote, tdAmt, tdSrc, tdAct]));
+        editTransaction(tx, tr, [tdDate, tdSec, tdCat, tdNote, tdAmt, tdSrc, tdAct]));
       const delBtn = h("button", "del", "×"); delBtn.type = "button";
       delBtn.setAttribute("aria-label", "Borrar movimiento " + tx.category + " " + formatCents(tx.amount_cents));
       delBtn.addEventListener("click", () => deleteTransaction(tx));
       actWrap.append(editBtn, delBtn);
       tdAct.appendChild(actWrap);
-      tr.append(tdDate, tdCat, tdNote, tdAmt, tdSrc, tdAct);
+      tr.append(tdDate, tdSec, tdCat, tdNote, tdAmt, tdSrc, tdAct);
       listEl.appendChild(tr);
     }
     if (!visible.length) {
@@ -1264,7 +1231,7 @@
       if (movTxs.length && (movMonth || movSearch)) {
         td.textContent = "Sin movimientos con este filtro en los " + movTxs.length + " más recientes cargados.";
       }
-      td.colSpan = 6;
+      td.colSpan = 7;
       tr.appendChild(td);
       if (movTxs.length && (movMonth || q)) {
         const clearBtn = h("button", "ghost", "Quitar filtros"); clearBtn.type = "button";
@@ -1281,7 +1248,7 @@
     const noteEl = document.getElementById("movements-note");
     const parts = [];
     if (movMonth) {
-      const inMonth = movTxs.filter((tx) => txImputedDate(tx).slice(0, 7) === movMonth && !isNonCountableCategory(tx.category));
+      const inMonth = movTxs.filter((tx) => txImputedDate(tx).slice(0, 7) === movMonth && !isNonCountable(tx));
       const inc = inMonth.filter((tx) => tx.kind === "income").reduce((s, tx) => s + tx.amount_cents, 0);
       const exp = inMonth.filter((tx) => tx.kind !== "income").reduce((s, tx) => s + tx.amount_cents, 0);
       parts.push("Mes " + movMonth + " (solo los " + movTxs.length + " más recientes cargados, sin no contables" + (dateEffEl.checked ? ", por fecha efectiva" : "") + "): ingresos " + formatCents(inc) + " · gastos " + formatCents(exp));
@@ -1408,6 +1375,7 @@
     kind: document.getElementById("kind"),
     amount: document.getElementById("amount"),
     category: document.getElementById("category"),
+    section: document.getElementById("tx-section"),
   };
   for (const el of Object.values(addFieldEls)) {
     el.addEventListener("input", () => {
@@ -1424,6 +1392,7 @@
     const categoryText = document.getElementById("category").value;
     const dateText = dateEl.value;
     const effText = effDateEl.value;
+    const sectionText = document.getElementById("tx-section").value;
     addErrorEl.hidden = true;
     try {
       const result = await invoke("add_transaction", {
@@ -1434,6 +1403,7 @@
           category: categoryText,
           note: document.getElementById("note").value,
           effective_date: effText ? effText : null,
+          section: sectionText ? sectionText : null,
         },
       });
       if (result.outcome === "Inserted") {
@@ -1459,7 +1429,7 @@
       addErrorEl.textContent = "No se pudo guardar: " + shown;
       addErrorEl.title = shown.startsWith("No se pudo completar") ? String(e) : "";
       addErrorEl.hidden = false;
-      const bad = /effective/i.test(msg) ? addFieldEls.effective_date : /amount/i.test(msg) ? addFieldEls.amount : /date/i.test(msg) ? addFieldEls.date
+      const bad = /effective/i.test(msg) ? addFieldEls.effective_date : /section/i.test(msg) ? addFieldEls.section : /amount/i.test(msg) ? addFieldEls.amount : /date/i.test(msg) ? addFieldEls.date
         : /category/i.test(msg) ? addFieldEls.category : /kind/i.test(msg) ? addFieldEls.kind : addFieldEls.amount;
       bad.setAttribute("aria-invalid", "true");
       bad.focus();
@@ -1485,14 +1455,7 @@
   });
 
   // ---------- Presupuesto ----------
-  const SECTION_LABELS = {
-    income_extra: "Ingreso extra",
-    needs: "Necesidades",
-    wants: "Caprichos",
-    savings: "Ahorro",
-    salary: "Sueldo",
-  };
-  const CANONICAL = ["needs", "wants", "savings", "income_extra"];
+  const CANONICAL = ["needs", "wants", "savings", "ingresos"];
   const MONTH_NAMES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
     "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
@@ -1554,7 +1517,7 @@
       await refreshBudget(true).catch(() => {});
       const movs = (item.movements || []).length;
       showDeleted("Borrado «" + item.name + "» (" + formatCents(item.planned_cents) + ")"
-        + (movs ? " · sus " + movs + " movimiento(s) quedan en «Sin asignar»" : ""), payload);
+        + (movs ? " · sus " + movs + " movimiento(s) quedan en «Otros» de su sección" : ""), payload);
       undoBtn.focus();
     } catch (e) {
       showError("No se pudo borrar: " + plainError(e));
@@ -1594,7 +1557,7 @@
       tip = diff > 0 ? "Faltan " + formatCents(diff) + " para el ahorro previsto"
         : diff < 0 ? "Superas el ahorro previsto en " + formatCents(-diff)
         : "Ahorro previsto cumplido";
-    } else if (section === "income_extra") {
+    } else if (section === "ingresos") {
       cls = realCents >= plannedCents ? "ok" : "mut";
       tip = diff > 0 ? "Faltan " + formatCents(diff) + " por ingresar"
         : diff < 0 ? "Superas lo previsto en " + formatCents(-diff)
@@ -1611,7 +1574,7 @@
         if (diff > 0) diffLabel = "faltan " + formatCents(diff);
         else if (diff < 0) { diffLabel = "superado " + formatCents(-diff); diffCls = "ok"; }
         else { diffLabel = "cumplido"; diffCls = "ok"; }
-      } else if (section === "income_extra") {
+      } else if (section === "ingresos") {
         if (diff > 0) diffLabel = "faltan " + formatCents(diff);
         else if (diff < 0) { diffLabel = "superado " + formatCents(-diff); diffCls = "ok"; }
         else { diffLabel = "cumplido"; diffCls = "ok"; }
@@ -1664,7 +1627,7 @@
       if (!byCat.has(key)) { byCat.set(key, { label: String(mov.category).trim(), movs: [] }); order.push(key); }
       byCat.get(key).movs.push(mov);
     }
-    const signed = item.section === "income_extra";
+    const signed = item.section === "ingresos";
     const normCat = (s) => String(s).trim().toLowerCase();
     for (const cat of order) {
       const movs = byCat.get(cat).movs;
@@ -1779,20 +1742,26 @@
       if (!wrap.contains(e.relatedTarget)) wrap.classList.remove("editing");
     });
     // Expense sections: Real is an unsigned «gastado» magnitude; income keeps its sign.
-    const realText = item.section === "income_extra"
+    const realText = item.section === "ingresos"
       ? signedCents(item.real_cents) : formatCents(item.real_cents);
-    right.appendChild(ratioSpan(item.real_cents, item.planned_cents, item.section, realText,
-      { planBtn, planEdit, planErr }));
+    // Synthetic «Otros» has no plan row behind it: plain ratio, no plan
+    // editing and no delete button.
+    right.appendChild(item.synthetic
+      ? ratioSpan(item.real_cents, item.planned_cents, item.section, realText)
+      : ratioSpan(item.real_cents, item.planned_cents, item.section, realText,
+          { planBtn, planEdit, planErr }));
     if (movements.length) {
       right.appendChild(h("span", "cmovs",
         movements.length + (movements.length === 1 ? " mov." : " movs.")));
     }
-    const del = h("button", "del", "×");
-    del.type = "button";
-    del.setAttribute("aria-label", "Borrar " + item.name);
-    if (movements.length) del.title = movements.length + " movimiento(s) pasarán a «Sin asignar»";
-    del.addEventListener("click", () => removeBudgetItem(item));
-    right.appendChild(del);
+    if (!item.synthetic) {
+      const del = h("button", "del", "×");
+      del.type = "button";
+      del.setAttribute("aria-label", "Borrar " + item.name);
+      if (movements.length) del.title = movements.length + " movimiento(s) pasarán a «Otros» de su sección";
+      del.addEventListener("click", () => removeBudgetItem(item));
+      right.appendChild(del);
+    }
     crow.appendChild(right);
     row.appendChild(crow);
     if (movements.length) ensureDetail();
@@ -1843,25 +1812,13 @@
     nameInput.focus();
   }
 
-  // Snapshot of the transactions an assign is about to retag, so the undo
-  // can put each one back (merged/deleted rows are recreated on undo).
-  async function captureGroupRows(category, kind) {
-    try {
-      const txs = await invoke("list_transactions", { limit: 1000 });
-      const norm = (s) => String(s).trim().toLowerCase();
-      return txs.filter((tx) => txImputedDate(tx).slice(0, 7) === budgetMonth && tx.kind === kind
-        && norm(tx.category) === norm(category));
-    } catch { return null; }
-  }
-
   let currentBudgetView = null;
   let knownConcepts = []; // {name, section} from the current plan + equivalences
-  let assignGroups = []; // per-group {group, checkbox, resolve()} for bulk assign
 
-  // Salary bar, subdivided by category. Plan mode: planned amount per
+  // Income bar, subdivided by category. Plan mode: planned amount per
   // category plus the unallocated remainder. Real mode: per category the
   // part up to plan in its colour, the excess over plan hatched red (or
-  // the unspent planned part hatched pale), plus what is left of the salary.
+  // the unspent planned part hatched pale), plus what is left of the income.
   function buildAllocBar(view, mode, amounts) {
     const bar = document.getElementById("alloc-bar");
     const labels = document.getElementById("alloc-labels");
@@ -1880,7 +1837,7 @@
     };
     let aria;
     if (mode === "plan") {
-      aria = "Reparto del sueldo según el plan";
+      aria = "Reparto de los ingresos según el plan";
       for (const bucket of view.buckets) {
         addSeg(bucket.planned_cents, "var(--b-" + bucket.section + ")", "",
           SECTION_LABELS[bucket.section] + " " + formatCents(bucket.planned_cents));
@@ -1888,10 +1845,10 @@
       }
       const rem = amounts.planRemainder;
       if (rem > 0) addSeg(rem, null, "rest", "Sin repartir " + formatCents(rem));
-      else if (rem < 0) addSeg(-rem, null, "over", "Sobre el sueldo " + formatCents(-rem));
-      aria += rem >= 0 ? ", sin repartir " + formatCents(rem) : ", sobre el sueldo " + formatCents(-rem);
+      else if (rem < 0) addSeg(-rem, null, "over", "Sobre los ingresos " + formatCents(-rem));
+      aria += rem >= 0 ? ", sin repartir " + formatCents(rem) : ", sobre los ingresos " + formatCents(-rem);
     } else {
-      aria = "Reparto real del sueldo, con la desviación sobre lo planeado por categoría";
+      aria = "Reparto real de los ingresos, con la desviación sobre lo planeado por categoría";
       for (const bucket of view.buckets) {
         const over = bucket.real_cents - bucket.planned_cents;
         addSeg(Math.min(bucket.real_cents, bucket.planned_cents), "var(--b-" + bucket.section + ")", "",
@@ -1904,8 +1861,8 @@
       }
       const rem = amounts.quedaReal;
       if (rem > 0) addSeg(rem, null, "rest", "Quedan " + formatCents(rem));
-      else if (rem < 0) addSeg(-rem, null, "over", "Sobre el sueldo " + formatCents(-rem));
-      aria += rem >= 0 ? ", quedan " + formatCents(rem) : ", sobre el sueldo " + formatCents(-rem);
+      else if (rem < 0) addSeg(-rem, null, "over", "Sobre los ingresos " + formatCents(-rem));
+      aria += rem >= 0 ? ", quedan " + formatCents(rem) : ", sobre los ingresos " + formatCents(-rem);
     }
     bar.setAttribute("aria-label", aria);
   }
@@ -1921,24 +1878,11 @@
       lastAnnouncedMonth = monthLabel();
       document.getElementById("month-announcer").textContent = monthLabel();
     }
-    const salaryInput = document.getElementById("salary-input");
-    salaryInput.value = centsToText(view.salary_planned_cents);
-    lastSalaryPlannedCents = view.salary_planned_cents;
-    const salaryPlanBtn = h("button", "plan-btn", formatCents(view.salary_planned_cents) + " ");
-    const salaryGlyph = h("span", null, "✎"); salaryGlyph.setAttribute("aria-hidden", "true"); salaryPlanBtn.appendChild(salaryGlyph);
-    salaryPlanBtn.type = "button";
-    salaryPlanBtn.setAttribute("aria-label", "Editar sueldo planificado");
-    salaryPlanBtn.addEventListener("click", activateSalaryEdit);
-    const salaryRatio = ratioSpan(view.salary_real_cents, view.salary_planned_cents,
-      "income_extra", signedCents(view.salary_real_cents),
-      { planBtn: salaryPlanBtn, planEdit: document.getElementById("salary-edit") });
-    salaryRatio.id = "salary-ratio";
-    document.getElementById("salary-ratio").replaceWith(salaryRatio);
     document.getElementById("planned-income").textContent = formatCents(view.planned_income_cents);
-    const incomeReal = view.salary_real_cents + view.items
-      .filter((i) => i.section === "income_extra")
+    const incomeReal = view.items
+      .filter((i) => i.section === "ingresos")
       .reduce((a, i) => a + i.real_cents, 0);
-    const incomeRatio = ratioSpan(incomeReal, view.planned_income_cents, "income_extra", signedCents(incomeReal));
+    const incomeRatio = ratioSpan(incomeReal, view.planned_income_cents, "ingresos", signedCents(incomeReal));
     incomeRatio.id = "income-ratio";
     document.getElementById("income-ratio").replaceWith(incomeRatio);
     const objectivesNoteEl = document.getElementById("objectives-note");
@@ -1947,7 +1891,7 @@
       (typeof b.target_pct === "number" ? b.target_pct + "%" : "—") + " " + (SECTION_LABELS[b.section] || b.section).toLowerCase()
     ).join(" · ") + ", sobre tus ingresos planificados";
     // Headline amounts, one formula per mode (toggle persisted in settings):
-    // salary split on payday into the three categories and what remains.
+    // planned/real income split into the three categories and what remains.
     // Real: real income − everything allocated by movements in needs,
     // wants and savings (savings count as allocated, unassigned expenses
     // included). Plan: planned income − everything planned there.
@@ -1957,12 +1901,12 @@
     const planSection = (s) => view.items.filter((i) => i.section === s)
       .reduce((a, i) => a + i.planned_cents, 0);
     const unassignedIncome = view.unassigned.filter((g) => g.kind === "income")
-      .reduce((a, g) => a + g.total_cents, 0);
+      .reduce((a, g) => a + g.amount_cents, 0);
     const unassignedExpense = view.unassigned.filter((g) => g.kind !== "income")
-      .reduce((a, g) => a + g.total_cents, 0);
+      .reduce((a, g) => a + g.amount_cents, 0);
     const unassignedTotal = unassignedIncome + unassignedExpense;
-    const unassignedCount = view.unassigned.reduce((a, g) => a + g.count, 0);
-    const realIncomeAll = view.salary_real_cents + sumSection("income_extra") + unassignedIncome;
+    const unassignedCount = view.unassigned.length;
+    const realIncomeAll = sumSection("ingresos") + unassignedIncome;
     const realExpenseNoSavings = sumSection("needs") + sumSection("wants") + unassignedExpense;
     const savingsReal = sumSection("savings");
     const needsReal = sumSection("needs"), wantsReal = sumSection("wants");
@@ -1988,8 +1932,8 @@
     document.getElementById("guidance-steps").hidden = !isGuidance;
     document.getElementById("alloc").hidden = isGuidance;
     devEl.hidden = true;
-    // Guidance state: the next step is writing the salary, so it owns the
-    // primary style and Convertir (a no-op confirm today) steps aside.
+    // Guidance state: the next step is pointing planned income, so the CTA
+    // owns the primary style and Convertir (a no-op confirm today) steps aside.
     ctaEl.classList.toggle("primary", isGuidance);
     ctaEl.classList.toggle("ghost", !isGuidance);
     ctaEl.disabled = false;
@@ -1997,7 +1941,7 @@
     applyBtnEl.classList.toggle("ghost", isGuidance);
     applyBtnEl.disabled = isGuidance;
     if (isGuidance) {
-      headlineEl.textContent = "Pon tu sueldo para activar los objetivos";
+      headlineEl.textContent = "Apunta tus ingresos planificados para activar los objetivos";
       headlineEl.className = "balance num guidance";
       ctaEl.hidden = false;
       if (unassignedTotal > 0) {
@@ -2007,13 +1951,13 @@
       }
       subEl.textContent = subText;
     } else if (mode === "plan") {
-      document.getElementById("headline-caption").textContent = "Quedaría del sueldo";
+      document.getElementById("headline-caption").textContent = "Quedaría de los ingresos";
       headlineEl.textContent = signedCents(planRemainder);
       headlineEl.className = "balance num " + (planRemainder < 0 ? "neg" : "pos");
       ctaEl.hidden = true;
       const bridge1 = "Ingresos planificados " + formatCents(view.planned_income_cents)
         + " − repartido planificado " + formatCents(plannedAlloc)
-        + " = quedaría del sueldo";
+        + " = quedaría de los ingresos";
       let bridge2 = "Por categoría: Necesidades " + formatCents(needsPlan)
         + " · Caprichos " + formatCents(wantsPlan) + " · Ahorro " + formatCents(savingsPlan);
       if (unassignedTotal > 0) {
@@ -2022,13 +1966,13 @@
       }
       subEl.replaceChildren(document.createTextNode(bridge1), document.createElement("br"), document.createTextNode(bridge2));
     } else {
-      document.getElementById("headline-caption").textContent = "Queda del sueldo";
+      document.getElementById("headline-caption").textContent = "Queda de los ingresos";
       headlineEl.textContent = signedCents(quedaReal);
       headlineEl.className = "balance num " + (quedaReal < 0 ? "neg" : "pos");
       ctaEl.hidden = true;
       const bridge1 = "Ingresos reales " + formatCents(realIncomeAll)
         + " − repartido real " + formatCents(repartidoReal)
-        + " = queda del sueldo";
+        + " = queda de los ingresos";
       let bridge2 = "Por categoría: Necesidades " + formatCents(needsReal)
         + " · Caprichos " + formatCents(wantsReal) + " · Ahorro " + formatCents(savingsReal);
       if (unassignedTotal > 0) {
@@ -2039,14 +1983,14 @@
       const devBold = h("b", deviationItems > 0 ? "neg" : deviationItems < 0 ? "pos" : null,
         signedCents(deviationItems));
       devEl.replaceChildren(document.createTextNode("Desviación del plan: "), devBold,
-        document.createTextNode(" · del sueldo aún quedan "
+        document.createTextNode(" · de los ingresos aún quedan "
           + (quedaReal < 0 ? signedCents(quedaReal) : formatCents(quedaReal))));
       devEl.hidden = false;
     }
 
     const extrasEl = document.getElementById("income-extras");
     extrasEl.replaceChildren();
-    for (const item of view.items.filter((i) => i.section === "income_extra")) {
+    for (const item of view.items.filter((i) => i.section === "ingresos")) {
       extrasEl.appendChild(itemRow(item));
     }
 
@@ -2171,413 +2115,25 @@
 
     const unassignedEl = document.getElementById("unassigned");
     unassignedEl.replaceChildren();
-    assignGroups = [];
-    document.getElementById("bulk-bar").hidden = true;
-    buildBulkPicker(view);
     if (view.unassigned.length === 0) {
       unassignedEl.appendChild(h("p", "note", "Nada sin asignar."));
     }
-    const normName = (s) => s.trim().toLowerCase();
-    for (const group of view.unassigned) {
-      const block = h("div", "unassigned-row");
+    for (const mov of view.unassigned) {
+      const row = h("div", "unassigned-row");
       const head = h("div", "rowline");
-      const checkbox = h("input");
-      checkbox.type = "checkbox";
-      checkbox.setAttribute("aria-label", "Seleccionar «" + group.category + "» para asignar en lote");
-      checkbox.addEventListener("change", () => { syncBulkPickerOptions(); syncBulkHint(); });
-      const label = h("label", "concept-name");
-      label.appendChild(checkbox);
-      label.appendChild(document.createTextNode(" " + group.category + " "));
-      label.appendChild(h("span", "tag " + (group.kind === "income" ? "kind-income" : "kind-expense"), group.kind === "income" ? "Ingreso" : "Gasto"));
-      label.appendChild(document.createTextNode(" · " + group.count + " movimientos"));
-      const rowMain = h("span", "row-main");
-      const groupMovements = group.movements || [];
-      const groupKey = "unassigned|" + group.kind + "|" + group.category;
-      const groupOpen = openConcepts.has(groupKey);
-      if (groupOpen) block.classList.add("open");
-      let groupDetail = null;
-      if (groupMovements.length) {
-        const chev = h("button", "chev");
-        chev.type = "button";
-        chev.setAttribute("aria-expanded", String(groupOpen));
-        chev.setAttribute("aria-label", "Ver movimientos de " + group.category + " (" + groupMovements.length + ")");
-        const detailId = "detail-unassigned-" + (++planErrSeq);
-        chev.setAttribute("aria-controls", detailId);
-        chev.appendChild(inlineSvg("", "M6 3l5 5-5 5"));
-        chev.addEventListener("click", () => {
-          const open = block.classList.toggle("open");
-          chev.setAttribute("aria-expanded", String(open));
-          if (open) openConcepts.add(groupKey); else openConcepts.delete(groupKey);
-        });
-        rowMain.appendChild(chev);
-        // Same unfold as a concept row: reuse detailEl with a stand-in item
-        // (income signs its rows, expense shows unsigned magnitudes).
-        groupDetail = detailEl(
-          { section: group.kind === "income" ? "income_extra" : "needs", name: group.category },
-          groupMovements);
-        groupDetail.id = detailId;
-      }
-      rowMain.appendChild(label);
-      head.appendChild(rowMain);
-      head.appendChild(h("span", "num", formatCents(group.total_cents)));
-      block.appendChild(head);
-      if (groupDetail) block.appendChild(groupDetail);
-
-
-      const coherent = group.kind === "income"
-        ? ["income_extra"]
-        : CANONICAL.filter((s) => s !== "income_extra");
-      const existingItems = view.items.filter((i) => coherent.includes(i.section));
-      const controls = h("div", "assign-row");
-
-      // Single destination picker: existing kind-coherent concepts (optgroup
-      // by section) plus a final «+ Nuevo concepto...» option.
-      const picker = h("select", "ledger-select");
-      picker.setAttribute("aria-label", "Destino para " + group.category);
-      if (existingItems.length === 0) {
-        const none = h("option", null, "(sin conceptos: crea el primero)");
-        none.value = "";
-        picker.appendChild(none);
-      } else {
-        const placeholder = h("option", null, "(elige destino)");
-        placeholder.value = "";
-        picker.appendChild(placeholder);
-      }
-      for (const section of CANONICAL.filter((s) => coherent.includes(s))) {
-        const itemsInSection = existingItems.filter((i) => i.section === section);
-        if (!itemsInSection.length) continue;
-        const groupEl = document.createElement("optgroup");
-        groupEl.label = SECTION_LABELS[section];
-        for (const item of itemsInSection) {
-          const opt = h("option", null, item.name);
-          opt.value = JSON.stringify([item.section, item.name]);
-          groupEl.appendChild(opt);
-        }
-        picker.appendChild(groupEl);
-      }
-      const newOpt = h("option", null, "+ Nuevo concepto…");
-      newOpt.value = "__new__";
-      picker.appendChild(newOpt);
-      if (existingItems.length === 0) picker.value = "__new__";
-
-      const newWrap = h("span");
-      const newInput = h("input", "cname");
-      newInput.type = "text";
-      newInput.placeholder = "nombre del concepto";
-      newInput.setAttribute("aria-label", "Nuevo concepto para " + group.category);
-      newInput.setAttribute("list", "eq-concept-list");
-      const sectionSel = h("select", "ledger-select");
-      sectionSel.setAttribute("aria-label", "Sección del nuevo concepto para " + group.category);
-      for (const section of coherent) {
-        const opt = h("option", null, SECTION_LABELS[section]);
-        opt.value = section;
-        sectionSel.appendChild(opt);
-      }
-      newWrap.append(newInput, document.createTextNode(" "), sectionSel);
-
-      const dupWarn = h("span", "field-error", "");
-      dupWarn.hidden = true;
-      const errSpan = h("span", "field-error", "");
-      errSpan.hidden = true;
-
-      const assignBtn = h("button", "ghost has-tip", "Asignar");
-      assignBtn.type = "button";
-
-      function resolveDest() {
-        if (picker.value && picker.value !== "__new__") {
-          const parsed = JSON.parse(picker.value);
-          return { conceptName: parsed[1], section: parsed[0], field: picker };
-        }
-        if (picker.value === "__new__") {
-          const conceptName = newInput.value.trim();
-          if (!conceptName) return null;
-          return { conceptName, section: sectionSel.value, field: newInput };
-        }
-        return null;
-      }
-      const assignTip = h("span", "sr-only");
-      assignTip.id = "assign-tip-" + (++planErrSeq);
-      assignBtn.setAttribute("aria-describedby", assignTip.id);
-      function syncAssign() {
-        const isNew = picker.value === "__new__";
-        newWrap.hidden = !isNew;
-        const dest = resolveDest();
-        let warn = "";
-        if (isNew && newInput.value.trim()) {
-          const clash = knownConcepts.find((c) =>
-            normName(c.name) === normName(newInput.value) && c.section !== sectionSel.value);
-          if (clash) {
-            warn = "«" + clash.name + "» ya existe en " + (SECTION_LABELS[clash.section] || clash.section) +
-              "; usa ese destino o cambia la sección";
-          }
-        }
-        dupWarn.textContent = warn;
-        dupWarn.hidden = !warn;
-        let tipText;
-        if (warn) {
-          tipText = warn;
-        } else if (picker.value === "__new__" && !newInput.value.trim()) {
-          tipText = "Escribe el nombre del concepto nuevo";
-        } else if (dest) {
-          tipText = "Moverá " + group.count + " movimientos (" +
-            formatCents(group.total_cents) + ") a «" + dest.conceptName + "» (" +
-            (SECTION_LABELS[dest.section] || dest.section) + ")";
-        } else {
-          tipText = "Elige un destino";
-        }
-        assignBtn.dataset.tip = tipText;
-        assignTip.textContent = tipText;
-        assignBtn.setAttribute("aria-disabled", String(!dest || !!warn));
-      }
-      picker.addEventListener("change", syncAssign);
-      newInput.addEventListener("input", () => { newInput.removeAttribute("aria-invalid"); errSpan.hidden = true; syncAssign(); });
-      sectionSel.addEventListener("change", syncAssign);
-
-      assignBtn.addEventListener("click", async () => {
-        errSpan.hidden = true;
-        const dest = resolveDest();
-        if (!dest) {
-          const msg = picker.value === "__new__"
-            ? "Escribe el nombre del concepto nuevo"
-            : "Elige un destino";
-          errSpan.textContent = msg;
-          errSpan.hidden = false;
-          const field = picker.value === "__new__" ? newInput : picker;
-          field.setAttribute("aria-invalid", "true");
-          field.focus();
-          return;
-        }
-        if (assignBtn.getAttribute("aria-disabled") === "true") {
-          errSpan.textContent = dupWarn.hidden ? "Elige un destino" : dupWarn.textContent;
-          errSpan.hidden = false;
-          dest.field.setAttribute("aria-invalid", "true");
-          dest.field.focus();
-          return;
-        }
-        assignBtn.disabled = true;
-        picker.disabled = true;
-        newInput.disabled = true;
-        sectionSel.disabled = true;
-        try {
-          const capturedRows = await captureGroupRows(group.category, group.kind);
-          const rowsBefore = capturedRows || [];
-          const eqExisted = !knownEquivalencesFresh || knownEquivalences.some((eq) =>
-            eq.section === dest.section && eq.pattern.trim().toLowerCase() === group.category.trim().toLowerCase());
-          const r = await invoke("assign_unassigned", {
-            month: budgetMonth,
-            fromCategory: group.category,
-            conceptName: dest.conceptName,
-            section: dest.section,
-          });
-          budgetDirty = false;
-          await refreshBudget(true).catch(() => {});
-          const total = r.retagged + r.merged;
-          const txt = "Asignado: " + total + " movimientos" + (r.merged > 0 ? " · " + r.merged + " fusionados" : "");
-          if (rowsBefore.length) {
-            showDeleted(txt, {
-              type: "unassign", sticky: true, rows: rowsBefore,
-              eqRemove: capturedRows && !eqExisted ? { pattern: group.category, section: dest.section } : null,
-              createdItems: r.created_item ? [{ month: budgetMonth, section: dest.section, name: dest.conceptName }] : [],
-            });
-          } else showOk(txt);
-        } catch (e) {
-          errSpan.textContent = "No se pudo asignar: " + plainError(e);
-          errSpan.title = plainError(e).startsWith("No se pudo completar") ? String(e) : "";
-          errSpan.hidden = false;
-          dest.field.setAttribute("aria-invalid", "true");
-          dest.field.focus();
-          showError("Revisa el campo marcado.");
-        } finally {
-          assignBtn.disabled = false;
-          picker.disabled = false;
-          newInput.disabled = false;
-          sectionSel.disabled = false;
-          syncAssign();
-        }
-      });
-      syncAssign();
-      controls.append(picker, newWrap, assignBtn, assignTip);
-      block.appendChild(controls);
-      block.appendChild(dupWarn);
-      block.appendChild(errSpan);
-      unassignedEl.appendChild(block);
-      assignGroups.push({ group, checkbox, coherent });
+      const main = h("span", "row-main");
+      main.appendChild(h("span", "concept-name", mov.category));
+      main.appendChild(h("span", "tag " + (mov.kind === "income" ? "kind-income" : "kind-expense"), mov.kind === "income" ? "Ingreso" : "Gasto"));
+      if (mov.note) main.appendChild(h("span", null, " · " + mov.note));
+      head.appendChild(main);
+      const amt = mov.kind === "income" ? mov.amount_cents : -mov.amount_cents;
+      head.appendChild(h("span", "amt num " + (mov.kind === "income" ? "pos" : "neg"), signedCents(amt)));
+      const editBtn = movEditBtn(mov, false);
+      if (editBtn) head.appendChild(editBtn);
+      row.appendChild(head);
+      unassignedEl.appendChild(row);
     }
   }
-
-  let lastBulkSecs = "";
-  function bulkCoherentSections() {
-    const kinds = new Set(assignGroups.filter((g) => g.checkbox.checked).map((g) => g.group.kind));
-    if (kinds.size === 0 || kinds.size > 1) return CANONICAL;
-    return kinds.has("income") ? ["income_extra"] : CANONICAL.filter((s) => s !== "income_extra");
-  }
-  function syncBulkPickerOptions() {
-    const secs = bulkCoherentSections();
-    const key = secs.join(",");
-    if (key === lastBulkSecs || !currentBudgetView) return;
-    lastBulkSecs = key;
-    buildBulkPicker(currentBudgetView, secs);
-  }
-  function buildBulkPicker(view, sections = CANONICAL) {
-    const picker = document.getElementById("bulk-picker");
-    const prevValue = picker.value;
-    picker.replaceChildren();
-    const placeholder = h("option", null, "(elige destino)");
-    placeholder.value = "";
-    picker.appendChild(placeholder);
-    for (const section of sections) {
-      const itemsInSection = view.items.filter((i) => i.section === section);
-      if (!itemsInSection.length) continue;
-      const groupEl = document.createElement("optgroup");
-      groupEl.label = SECTION_LABELS[section];
-      for (const item of itemsInSection) {
-        const opt = h("option", null, item.name);
-        opt.value = JSON.stringify([item.section, item.name]);
-        groupEl.appendChild(opt);
-      }
-      picker.appendChild(groupEl);
-    }
-    const newOpt = h("option", null, "+ Nuevo concepto…");
-    newOpt.value = "__new__";
-    picker.appendChild(newOpt);
-    if ([...picker.options].some((o) => o.value === prevValue)) picker.value = prevValue;
-    document.getElementById("bulk-new-wrap").hidden = picker.value !== "__new__";
-    const newSectionSel = document.getElementById("bulk-new-section");
-    const prevSection = newSectionSel.value;
-    newSectionSel.replaceChildren();
-    for (const section of sections) {
-      const opt = h("option", null, SECTION_LABELS[section]);
-      opt.value = section;
-      newSectionSel.appendChild(opt);
-    }
-    if (sections.includes(prevSection)) newSectionSel.value = prevSection;
-  }
-
-  function resolveBulkDest() {
-    const picker = document.getElementById("bulk-picker");
-    if (picker.value && picker.value !== "__new__") {
-      const parsed = JSON.parse(picker.value);
-      return { conceptName: parsed[1], section: parsed[0] };
-    }
-    if (picker.value === "__new__") {
-      const conceptName = document.getElementById("bulk-new-name").value.trim();
-      if (!conceptName) return null;
-      return { conceptName, section: document.getElementById("bulk-new-section").value };
-    }
-    return null;
-  }
-
-  function syncBulkHint() {
-    const hint = document.getElementById("bulk-hint");
-    // The bulk bar only appears once something is selected, so the bulk
-    // path and the per-group pickers never compete on screen at once.
-    const checked = assignGroups.filter((g) => g.checkbox.checked);
-    document.getElementById("bulk-bar").hidden = !checked.length;
-    const dest = resolveBulkDest();
-    if (dest && document.getElementById("bulk-picker").value === "__new__") {
-      const norm = (s) => s.trim().toLowerCase();
-      const clash = knownConcepts.find((c) => norm(c.name) === norm(dest.conceptName) && c.section !== dest.section);
-      if (clash) {
-        document.getElementById("bulk-apply").disabled = true;
-        hint.textContent = "«" + clash.name + "» ya existe en " + (SECTION_LABELS[clash.section] || clash.section)
-          + "; usa ese destino o cambia la sección";
-        hint.hidden = false;
-        return;
-      }
-    }
-    const kinds = new Set(checked.map((g) => g.group.kind));
-    const compatible = dest ? checked.filter((g) => g.coherent.includes(dest.section)) : [];
-    document.getElementById("bulk-apply").disabled = !dest || compatible.length === 0;
-    if (!dest) { hint.hidden = true; hint.textContent = ""; return; }
-    const skippedNames = checked
-      .filter((g) => !g.coherent.includes(dest.section))
-      .map((g) => "«" + g.group.category + "»");
-    if (kinds.size > 1) {
-      hint.textContent = "Hay ingresos y gastos seleccionados: solo se asignarán los del tipo del destino.";
-      hint.hidden = false;
-    } else {
-      hint.textContent = skippedNames.length
-        ? "Se omitirán por tipo (ingreso/gasto): " + skippedNames.join(", ")
-        : "";
-      hint.hidden = !skippedNames.length;
-    }
-  }
-
-  document.getElementById("bulk-picker").addEventListener("change", (e) => {
-    document.getElementById("bulk-new-wrap").hidden = e.target.value !== "__new__";
-    syncBulkHint();
-  });
-  document.getElementById("bulk-new-name").addEventListener("input", syncBulkHint);
-  document.getElementById("bulk-new-section").addEventListener("change", syncBulkHint);
-  document.getElementById("bulk-select-all").addEventListener("change", (e) => {
-    for (const g of assignGroups) g.checkbox.checked = e.target.checked;
-    syncBulkPickerOptions();
-    syncBulkHint();
-  });
-  document.getElementById("bulk-apply").addEventListener("click", async () => {
-    document.getElementById("bulk-apply").disabled = true;
-    const dest = resolveBulkDest();
-    if (!dest) { showError("Elige un destino para la asignación en lote"); syncBulkHint(); return; }
-    const checked = assignGroups.filter((g) => g.checkbox.checked);
-    if (!checked.length) { showError("Selecciona al menos un grupo sin asignar"); syncBulkHint(); return; }
-    let groups = 0, movs = 0;
-    const skippedNames = [];
-    const undoRows = [], createdItems = [], eqRemovals = [];
-    let anyCaptureFailed = false;
-    for (const g of checked) {
-      if (!g.coherent.includes(dest.section)) { skippedNames.push("«" + g.group.category + "»"); continue; }
-      try {
-        const capturedRows = await captureGroupRows(g.group.category, g.group.kind);
-        if (!capturedRows) anyCaptureFailed = true;
-        const rowsBefore = capturedRows || [];
-        const eqExisted = !knownEquivalencesFresh || knownEquivalences.some((eq) =>
-          eq.section === dest.section && eq.pattern.trim().toLowerCase() === g.group.category.trim().toLowerCase());
-        const r = await invoke("assign_unassigned", {
-          month: budgetMonth,
-          fromCategory: g.group.category,
-          conceptName: dest.conceptName,
-          section: dest.section,
-        });
-        groups += 1;
-        movs += r.retagged + r.merged;
-        if (capturedRows) {
-          undoRows.push(...rowsBefore);
-          if (!eqExisted) eqRemovals.push({ pattern: g.group.category, section: dest.section });
-          if (r.created_item) createdItems.push({ month: budgetMonth, section: dest.section, name: dest.conceptName });
-        }
-      } catch (e) {
-        const hasUndoable = undoRows.length || createdItems.length || eqRemovals.length;
-        if (hasUndoable) {
-          showDeleted("Asignación parcial",
-            { type: "unassign", sticky: true, rows: undoRows, createdItems, eqRemovals });
-        }
-        const mappedBulk = plainError(e);
-        setMessage("error",
-          "Asignación parcial: " + groups + " grupo(s) asignado(s); falló «" + g.group.category + "»: "
-          + (mappedBulk.startsWith("No se pudo completar") ? "error inesperado" : mappedBulk)
-          + (hasUndoable
-            ? (anyCaptureFailed ? ". «Deshacer» revierte lo asignado que pudo capturar." : ". «Deshacer» revierte lo asignado.")
-            : "."));
-        messageEl.title = mappedBulk.startsWith("No se pudo completar") ? String(e) : "";
-        await refreshBudget(true).catch(() => {});
-        syncBulkHint();
-        return;
-      }
-    }
-    budgetDirty = false;
-    await refreshBudget(true).catch(() => {});
-    if (!groups) {
-      showError("Ningún grupo seleccionado coincide con ese destino por tipo (ingreso/gasto): " + skippedNames.join(", "));
-      syncBulkHint();
-      return;
-    }
-    let txt = "Asignados " + groups + " grupos (" + movs + " movimientos) a «" + dest.conceptName + "»";
-    if (skippedNames.length) txt += " · omitidos por tipo (ingreso/gasto): " + skippedNames.join(", ");
-    if (undoRows.length || createdItems.length || eqRemovals.length) showDeleted(txt, { type: "unassign", sticky: true, rows: undoRows, createdItems, eqRemovals });
-    else showOk(txt);
-    syncBulkHint();
-  });
-
 
   function freshnessText() {
     const d = new Date();
@@ -2678,66 +2234,6 @@
     if (!e.relatedTarget || !presupuestoPanel.contains(e.relatedTarget)) budgetDirty = false;
   });
 
-  let lastSalaryPlannedCents = 0;
-  const salaryInputEl = document.getElementById("salary-input");
-  const salaryEditEl = document.getElementById("salary-edit");
-  function activateSalaryEdit() {
-    salaryEditEl.closest(".planwrap").classList.add("editing");
-    salaryInputEl.focus();
-    salaryInputEl.select && salaryInputEl.select();
-  }
-  salaryEditEl.addEventListener("focusout", (e) => {
-    const wrap = salaryEditEl.closest(".planwrap");
-    if (!wrap.contains(e.relatedTarget)) wrap.classList.remove("editing");
-  });
-  salaryInputEl.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      salaryInputEl.value = centsToText(lastSalaryPlannedCents);
-      salaryEditEl.closest(".planwrap").classList.remove("editing");
-      salaryInputEl.blur();
-    }
-  });
-  const salaryErrEl = document.getElementById("salary-error");
-  salaryInputEl.addEventListener("input", () => { salaryInputEl.removeAttribute("aria-invalid"); salaryErrEl.hidden = true; liveAmountCheck(salaryInputEl, salaryErrEl, true); });
-  let enterSavedSalaryValue = null;
-  async function doSalarySave(refocus) {
-    const prevCents = lastSalaryPlannedCents;
-    const amountText = salaryInputEl.value;
-    salaryInputEl.disabled = true;
-    try {
-      await invoke("set_salary", { month: budgetMonth, amount: amountText });
-      budgetDirty = false;
-      await refreshBudget(true).catch(() => {});
-      salaryInputEl.disabled = false;
-      if (textToCents(amountText) !== prevCents) {
-        showDeleted("Sueldo guardado", { type: "salary", month: budgetMonth, amount: centsToText(prevCents) });
-      } else showOk("Guardado");
-    } catch (e) {
-      enterSavedSalaryValue = null;
-      salaryInputEl.disabled = false;
-      salaryErrEl.textContent = "No se pudo guardar: " + plainError(e);
-      salaryErrEl.title = plainError(e).startsWith("No se pudo completar") ? String(e) : "";
-      salaryErrEl.hidden = false;
-      salaryInputEl.setAttribute("aria-invalid", "true");
-      if (refocus) salaryInputEl.focus();
-      showError("Revisa el campo marcado.");
-    }
-  }
-  salaryInputEl.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      enterSavedSalaryValue = salaryInputEl.value;
-      doSalarySave(true);
-    }
-  });
-  salaryInputEl.addEventListener("change", () => {
-    if (enterSavedSalaryValue !== null && salaryInputEl.value === enterSavedSalaryValue) {
-      enterSavedSalaryValue = null;
-      return;
-    }
-    doSalarySave(false);
-  });
-
   document.getElementById("quick-add").addEventListener("click", () => {
     showTab("movimientos");
     movMonth = budgetMonth;
@@ -2747,9 +2243,9 @@
   });
 
   document.getElementById("headline-salary-cta").addEventListener("click", () => {
-    salaryEditEl.closest(".rowline").scrollIntoView({ block: "center" });
-    activateSalaryEdit();
-    showNeutral("Escribe tu sueldo planificado; Enter o Tab lo guardan.");
+    document.getElementById("add-income-extra").scrollIntoView({ block: "center" });
+    addConceptRow("ingresos", document.getElementById("income-extras"));
+    showNeutral("Crea tu primer concepto de Ingresos (p. ej. «Sueldo») con su importe previsto; Enter guarda.");
   });
 
   document.getElementById("month-prev").addEventListener("click", () => goToMonth(() => shiftMonth(-1)));
@@ -2760,7 +2256,7 @@
   }));
 
   document.getElementById("add-income-extra").addEventListener("click", () => {
-    addConceptRow("income_extra", document.getElementById("income-extras"));
+    addConceptRow("ingresos", document.getElementById("income-extras"));
   });
 
   const applyConfirmEl = document.getElementById("apply-confirm");
@@ -2776,18 +2272,14 @@
   function openApplyConfirm() {
     const view = currentBudgetView;
     if (!view) { showError("Aún no hay datos del mes"); return; }
-    const changing = view.items.filter((i) => i.real_cents > 0 && i.real_cents !== i.planned_cents);
-    const salaryChanges = view.salary_real_cents > 0 && view.salary_real_cents !== view.salary_planned_cents;
+    const changing = view.items.filter((i) => !i.synthetic && i.real_cents > 0 && i.real_cents !== i.planned_cents);
     let text;
-    if (changing.length === 0 && !salaryChanges) {
+    if (changing.length === 0) {
       text = "El plan de este mes ya coincide con los totales reales: no cambiará nada.";
     } else {
       const lines = changing.map((i) =>
         "«" + i.name + "» " + formatCents(i.planned_cents) + " → " + formatCents(i.real_cents));
-      const what = [];
-      if (salaryChanges) what.push("el sueldo (" + formatCents(view.salary_planned_cents) + " → " + formatCents(view.salary_real_cents) + ")");
-      if (lines.length) what.push(lines.length + (lines.length === 1 ? " concepto" : " conceptos") + ": " + lines.join("; "));
-      text = "Se sobrescribirá" + (what.length > 1 ? "n" : "") + " " + what.join(" y ") +
+      text = "Se sobrescribirán " + lines.length + (lines.length === 1 ? " concepto" : " conceptos") + ": " + lines.join("; ") +
         " con los totales reales. Podrás deshacerlo sin caducidad desde la barra de avisos.";
     }
     document.getElementById("apply-confirm-text").textContent = text;
@@ -2810,8 +2302,7 @@
     const snapshot = view ? {
       type: "convert", sticky: true,
       month: budgetMonth,
-      salary: centsToText(view.salary_planned_cents),
-      items: view.items.map((i) => ({
+      items: view.items.filter((i) => !i.synthetic).map((i) => ({
         section: i.section, name: i.name, amount: centsToText(i.planned_cents),
       })),
     } : null;
@@ -2824,8 +2315,7 @@
       const r = await invoke("apply_actuals_to_plan", { month: budgetMonth });
       budgetDirty = false;
       await refreshBudget(true).catch(() => {});
-      const text = "Plan actualizado: " + r.updated_items + " conceptos, sueldo " +
-        (r.salary_updated ? "sí" : "no") + ", sin asignar " + r.unassigned_groups;
+      const text = "Plan actualizado: " + r.updated_items + " conceptos, sin asignar " + r.unassigned_count;
       if (snapshot) showDeleted(text, snapshot);
       else showOk(text);
       converted = true;
@@ -2879,13 +2369,9 @@
     knownEquivalencesFresh = true;
     document.getElementById("eq-stale").hidden = true;
     setDatalist("eq-pattern-list", [...new Set(eqs.map((e) => e.pattern))]);
-    const conceptNames = new Set([...knownConcepts.map((c) => c.name), ...eqs.map((e) => e.concept_name)]);
-    setDatalist("eq-concept-list", [...conceptNames]);
-    for (const c of eqs) {
-      if (c.section !== "salary" && !knownConcepts.some((k) => k.name === c.concept_name && k.section === c.section)) {
-        knownConcepts.push({ name: c.concept_name, section: c.section });
-      }
-    }
+    // Equivalences are manual/agent memory only: they never feed the
+    // plan-derived concept suggestions (knownConcepts comes from the plan).
+    setDatalist("eq-concept-list", [...new Set(knownConcepts.map((c) => c.name))]);
     const listEl2 = document.getElementById("equivalences-list");
     listEl2.replaceChildren();
     if (eqs.length === 0) {
@@ -2991,11 +2477,6 @@
   const eqErrorEl = document.getElementById("equivalence-error");
   const eqDupWarnEl = document.getElementById("equivalence-dup-warning");
   function syncEqDupWarning() {
-    if (eqSectionEl.value === "salary") {
-      eqDupWarnEl.textContent = "";
-      eqDupWarnEl.hidden = true;
-      return;
-    }
     const norm = (s) => s.trim().toLowerCase();
     const typed = eqConceptEl.value.trim();
     let warn = "";
@@ -3015,7 +2496,6 @@
     syncEqDupWarning();
   });
   eqSectionEl.addEventListener("change", () => {
-    if (eqSectionEl.value === "salary") eqConceptEl.value = "Sueldo";
     syncEqDupWarning();
   });
   eqPatternEl.addEventListener("input", () => {
@@ -3048,7 +2528,7 @@
     try {
       await invoke("upsert_equivalence", {
         pattern: eqPatternEl.value.trim(),
-        conceptName: eqSectionEl.value === "salary" ? "Sueldo" : eqConceptEl.value.trim(),
+        conceptName: eqConceptEl.value.trim(),
         section: eqSectionEl.value,
       });
       eqPatternEl.value = "";
@@ -3511,11 +2991,8 @@
   // the rest pass through untouched (never hide a real failure).
   function plainError(e) {
     const msg = String(e);
-    if (/concept name must not be 'sueldo'|must not be 'sueldo'/i.test(msg)) return "«Sueldo» está reservado para el salario: elige otro nombre.";
-    if (/for section 'salary' must be 'Sueldo'/i.test(msg)) return "Con la sección Sueldo, el concepto debe ser «Sueldo».";
     if (/would duplicate|already exists/i.test(msg)) return "Ya existe un movimiento igual: no se ha guardado nada duplicado.";
     if (/not found/i.test(msg)) return "No existe: puede que ya se haya borrado.";
-    if (/cannot assign salary/i.test(msg)) return "El sueldo no se puede asignar a un concepto.";
     if (/concept name must not be empty|concept/i.test(msg) && /empty/i.test(msg)) return "El nombre del concepto no puede estar vacío.";
     if (/pattern must not be empty/i.test(msg)) return "El texto del extracto no puede estar vacío.";
     if (/invalid month/i.test(msg)) return "Mes no válido: usa el formato aaaa-mm.";
