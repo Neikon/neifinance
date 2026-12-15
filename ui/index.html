@@ -76,10 +76,10 @@
   h1, h2, .logo, .balance, .mlabel { font-family: var(--font-serif); }
   header { background: var(--surface); border-bottom: 1px solid var(--line); position: relative; }
   .bar { max-width: 1600px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: nowrap; }
-  .logo { font-weight: 700; font-size: 1.3rem; letter-spacing: 0; margin: 0; flex: none; }
+  .logo { font-weight: 700; font-size: 1.3rem; letter-spacing: 0; margin: 0; flex: none; user-select: none; }
   .logo span { color: var(--accent); }
   .local { font-size: .82rem; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 5px 10px; flex: none; }
-  .drag-spacer { flex: 1 1 28px; min-width: 28px; align-self: stretch; }
+  .drag-spacer { flex: 1 1 28px; min-width: 28px; align-self: stretch; user-select: none; }
   nav { display: flex; gap: 6px; flex: none; flex-wrap: nowrap; }
   nav button { background: none; border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; color: var(--muted); font-weight: 600; min-height: 36px; white-space: nowrap; }
   nav button[aria-selected="true"] { background: var(--nav-selected); color: var(--ink); border-color: var(--line); }
@@ -411,7 +411,7 @@
 <h1 class="sr-only">NeiFinance</h1>
 <header>
   <div class="bar">
-    <div class="logo" data-tauri-drag-region>Nei<span>Finance</span></div>
+    <div class="logo" data-tauri-drag-region>Nei<span data-tauri-drag-region>Finance</span></div>
     <span class="local">Datos en tu equipo · sin cuenta</span>
     <div class="drag-spacer" data-tauri-drag-region></div>
     <button class="ghost" id="tabs-menu-btn" type="button" aria-expanded="false" aria-controls="tablist"><span id="tabs-menu-label">Presupuesto</span> ▾</button>
