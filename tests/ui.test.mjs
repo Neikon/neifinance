@@ -386,6 +386,8 @@ test("ordenar conceptos: invoke reorder_budget_items, persistencia budget_sort e
   assert.ok(html.includes("budget_sort"), "sort mode must persist in ui settings (budget_sort)");
   assert.ok(html.includes("drag-handle"), "rows need the polyvalent drag handle");
   assert.ok(html.includes("Orden:"), "section footer needs the Orden selector label");
+  assert.ok(html.includes('h("select", "ledger-select")'), "sort select must reuse the shared ledger-select style");
+  assert.ok(!html.includes(".sortctl select"), "sort select must not carry a one-off style");
 });
 
 test("formatCents formats cents as es-ES euros text", () => {
