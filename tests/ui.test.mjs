@@ -419,7 +419,7 @@ test("ventana sin decoración del sistema: frameless, controles propios y cabece
   const conf = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"));
   assert.equal(conf.app.windows[0].decorations, false, "window must opt out of system decorations");
   const caps = JSON.parse(readFileSync(new URL("../src-tauri/capabilities/default.json", import.meta.url), "utf8"));
-  for (const perm of ["core:window:allow-close", "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-start-resize-dragging"]) {
+  for (const perm of ["core:window:allow-close", "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-start-resize-dragging", "core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize"]) {
     assert.ok(caps.permissions.includes(perm), `capability ${perm} missing`);
   }
   // Cabecera en una línea: nowrap, hueco arrastrable ≥28px y controles ─ ▢ ✕.
