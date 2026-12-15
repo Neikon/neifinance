@@ -415,6 +415,31 @@ test("sección con un concepto no se estrecha: sin clase single ni cap de 560px"
   assert.ok(!html.includes('" single"'), "renderBudget must not add the single class");
 });
 
+test("ventana sin decoración del sistema: frameless, controles propios y cabecera que no crece", () => {
+  const conf = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"));
+  assert.equal(conf.app.windows[0].decorations, false, "window must opt out of system decorations");
+  const caps = JSON.parse(readFileSync(new URL("../src-tauri/capabilities/default.json", import.meta.url), "utf8"));
+  for (const perm of ["core:window:allow-close", "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-start-resize-dragging"]) {
+    assert.ok(caps.permissions.includes(perm), `capability ${perm} missing`);
+  }
+  // Cabecera en una línea: nowrap, hueco arrastrable ≥28px y controles ─ ▢ ✕.
+  assert.match(html, /\.bar \{[^}]*flex-wrap: nowrap/, ".bar must never wrap to a second line");
+  assert.ok(html.includes('class="drag-spacer"'), "drag spacer missing");
+  assert.ok(html.includes("data-tauri-drag-region"), "drag region missing");
+  assert.match(html, /\.drag-spacer \{[^}]*min-width: 28px/, "drag spacer must keep a 28px minimum");
+  for (const action of ["minimize", "toggleMaximize", "close"]) {
+    assert.ok(html.includes(`data-window-action="${action}"`), `window button ${action} missing`);
+  }
+  assert.ok(html.includes("getCurrentWindow"), "window buttons must call the Tauri window API");
+  assert.ok(html.includes("startResizeDragging"), "edge resize handles must call startResizeDragging");
+  // Colapso: pastilla fuera antes que las pestañas; pestañas a desplegable en estrecho.
+  assert.ok(html.includes('id="tabs-menu-btn"'), "tabs dropdown toggle missing");
+  assert.match(html, /@media \(max-width: 1100px\) \{ \.local \{ display: none/, "whole .local pill must hide at ≤1100px");
+  assert.match(html, /nav\.tabs-open/, "narrow nav must open via a tabs-open class");
+  assert.ok(html.includes("tabsMenuBtn"), "menu toggle wiring missing");
+  assert.ok(html.includes("syncTabsMenuLabel"), "menu label must mirror the active tab");
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");

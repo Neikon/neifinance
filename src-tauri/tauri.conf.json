@@ -12,6 +12,7 @@
       {
         "label": "main",
         "title": "NeiFinance (PoC)",
+        "decorations": false,
         "width": 800,
         "height": 600
       }

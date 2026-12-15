@@ -164,6 +164,19 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   `#8fb0c9` (7,79:1 pero apagado). Las claves `paper-*` de `DESIGN.md`
   pasan a `slate-*`. Detalle en `DESIGN.md` (Overview y *Bucket
   channels*). Sin cambios de contrato (19 herramientas).
+- **Ventana sin decoración del sistema implementado (2026-12-15):**
+  `decorations: false` en `tauri.conf.json` (el sistema ya no dibuja
+  título/bordes); la cabecera slate hace también de barra de título
+  (`data-tauri-drag-region` en logo y `.drag-spacer`, botones propios
+  ─ ▢ ✕ en `.winbtns` vía `core:window` en capabilities, y asas
+  invisibles de resize en los 8 bordes para Wayland, generadas solo
+  cuando existe la API de ventana de Tauri). La cabecera nunca crece
+  en alto (`flex-wrap: nowrap`): a ≤1100 px desaparece la pastilla
+  «Datos en tu equipo · sin cuenta» y a ≤840 px las pestañas se pliegan
+  en un desplegable (`#tabs-menu-btn` con la activa como rótulo, misma
+  `nav` con clase `tabs-open`; «Atajos» entra como fila del menú); el
+  hueco arrastrable conserva siempre ≥28 px. Sin cambios de contrato
+  MCP (19 herramientas) ni de core.
 
 ## Memoria del proyecto (codebase-memory)
 
