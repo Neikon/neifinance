@@ -323,8 +323,13 @@
   .unassigned-row { padding: 8px; margin-inline: -8px; border-radius: 6px; }
   .unassigned-row:hover, .unassigned-row:focus-within { background: var(--nav-selected); }
   .unassigned-row + .unassigned-row { border-top: 1px solid var(--line); }
-  .unassigned-row > .rowline { border-top: 0; padding-top: 2px; }
-  .unassigned-row .row-main { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+  .unassigned-row > .rowline { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; border-top: 0; padding-top: 2px; }
+  /* Fixed columns (category | kind tag | note) so rows line up; the amount
+     sits in the grid's auto column next to its edit button instead of floating
+     between the two via space-between. Long text ellipsizes on one line. */
+  .unassigned-row .row-main { display: grid; grid-template-columns: minmax(0, 18ch) auto minmax(0, 1fr); align-items: center; column-gap: 8px; min-width: 0; }
+  .unassigned-row .concept-name, .unassigned-row .unassigned-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .unassigned-row .rowline .amt { white-space: nowrap; }
   #unassigned .num { font-weight: 650; }
   table { width: 100%; border-collapse: collapse; font-size: .95rem; }
   th { text-align: left; color: var(--muted); font-weight: 600; font-size: .82rem; padding: 6px; border-bottom: 1px solid var(--line); }
@@ -600,6 +605,17 @@
             <option value="">Todos</option>
           </select>
         </label>
+        <label>Sección
+          <select id="tx-section-filter" class="ledger-select" aria-label="Filtrar por sección">
+            <option value="">Todas</option>
+            <option value="unassigned">Sin asignar</option>
+            <option value="ingresos">Ingresos</option>
+            <option value="needs">Necesidades</option>
+            <option value="wants">Caprichos</option>
+            <option value="savings">Ahorro</option>
+            <option value="non_countable">No contable</option>
+          </select>
+        </label>
         <label>Buscar <input id="tx-search" type="search" placeholder="categoría o nota" aria-label="Buscar en categoría o nota"></label>
         <label><input type="checkbox" id="tx-show-non-countable"> Mostrar no contables</label>
         <label><input type="checkbox" id="tx-date-effective"> Por fecha efectiva</label>
@@ -615,7 +631,7 @@
       <p class="note" id="movements-note"></p>
       <details class="help">
         <summary>Cómo funciona</summary>
-        <p class="note">La lista carga los movimientos más recientes; «Cargar más» amplía la página. Puedes filtrar por mes y buscar por categoría o nota. Cada fila se puede editar o borrar; al borrar, «Deshacer» restaura el movimiento tal cual. El resumen de arriba siempre es global (todos los meses). Los movimientos «No contable» van ocultos por defecto: marca «Mostrar no contables» para verlos. Un movimiento puede llevar fecha efectiva distinta de la del extracto (p. ej. la nómina de diciembre ingresada el 29-11): con «Por fecha efectiva» marcado, esa fecha manda en el mes de Presupuesto, en el filtro de mes y en el orden de esta lista; apagado, manda la fecha real en las tres cosas.</p>
+        <p class="note">La lista carga los movimientos más recientes; «Cargar más» amplía la página. Puedes filtrar por mes y por sección, y buscar por categoría o nota. Cada fila se puede editar o borrar; al borrar, «Deshacer» restaura el movimiento tal cual. El resumen de arriba siempre es global (todos los meses). Los movimientos «No contable» van ocultos por defecto: marca «Mostrar no contables» para verlos, o elígelos en el filtro «Sección». Un movimiento puede llevar fecha efectiva distinta de la del extracto (p. ej. la nómina de diciembre ingresada el 29-11): con «Por fecha efectiva» marcado, esa fecha manda en el mes de Presupuesto, en el filtro de mes y en el orden de esta lista; apagado, manda la fecha real en las tres cosas.</p>
       </details>
     </div>
   </section>
@@ -978,8 +994,10 @@
   let movLimit = 100;
   let movMonth = "";
   let movSearch = "";
+  let movSection = "";
   let movTxs = [];
   const monthFilterEl = document.getElementById("tx-month-filter");
+  const sectionFilterEl = document.getElementById("tx-section-filter");
   const searchEl = document.getElementById("tx-search");
   const showNcEl = document.getElementById("tx-show-non-countable");
   const dateEffEl = document.getElementById("tx-date-effective");
@@ -1157,6 +1175,7 @@
 
   async function gotoEditTransaction(id, isNonCountable) {
     monthFilterEl.value = ""; movMonth = "";
+    sectionFilterEl.value = ""; movSection = "";
     searchEl.value = ""; movSearch = "";
     if (isNonCountable) showNcEl.checked = true;
     showTab("movimientos");
@@ -1183,11 +1202,14 @@
     const ordered = dateEffEl.checked
       ? [...movTxs].sort((a, b) => (txImputedDate(a) < txImputedDate(b) ? 1 : txImputedDate(a) > txImputedDate(b) ? -1 : 0))
       : movTxs;
+    // A set section filter is authoritative: «No contable» shows through it
+    // even with the checkbox off; with «Todas» the checkbox gates them.
     const visible = ordered.filter((tx) =>
-      (showNc || !isNonCountable(tx)) &&
+      (movSection === "non_countable" || showNc || !isNonCountable(tx)) &&
+      (!movSection || (movSection === "unassigned" ? !tx.section : tx.section === movSection)) &&
       (!movMonth || txImputedDate(tx).slice(0, 7) === movMonth) &&
       (!q || tx.category.toLowerCase().includes(q) || (tx.note || "").toLowerCase().includes(q)));
-    const hiddenNc = showNc ? 0 : movTxs.filter((tx) => isNonCountable(tx)).length;
+    const hiddenNc = (showNc || movSection === "non_countable") ? 0 : movTxs.filter((tx) => isNonCountable(tx)).length;
     listEl.replaceChildren();
     for (const tx of visible) {
       const tr = document.createElement("tr");
@@ -1224,15 +1246,16 @@
       const td = h("td", null, movTxs.length
         ? "Sin movimientos con este filtro."
         : "Todavía no hay movimientos: añade el primero con el formulario de arriba.");
-      if (movTxs.length && (movMonth || movSearch)) {
+      if (movTxs.length && (movMonth || movSearch || movSection)) {
         td.textContent = "Sin movimientos con este filtro en los " + movTxs.length + " más recientes cargados.";
       }
       td.colSpan = 7;
       tr.appendChild(td);
-      if (movTxs.length && (movMonth || q)) {
+      if (movTxs.length && (movMonth || q || movSection)) {
         const clearBtn = h("button", "ghost", "Quitar filtros"); clearBtn.type = "button";
         clearBtn.addEventListener("click", () => {
           monthFilterEl.value = ""; movMonth = "";
+          sectionFilterEl.value = ""; movSection = "";
           searchEl.value = ""; movSearch = ""; showNcEl.checked = false;
           renderMovements();
         });
@@ -1254,7 +1277,7 @@
     if (visible.length !== movTxs.length) parts.push(visible.length + " de " + movTxs.length + " cargados coinciden con el filtro");
     noteEl.textContent = parts.join(" · ");
     document.getElementById("load-more").style.visibility = movTxs.length >= movLimit ? "visible" : "hidden";
-    document.getElementById("clear-filters").hidden = !(movMonth || movSearch);
+    document.getElementById("clear-filters").hidden = !(movMonth || movSearch || movSection);
   }
 
   async function refresh(force = false) {
@@ -1325,6 +1348,7 @@
   });
   document.getElementById("nc-goto").addEventListener("click", () => {
     showNcEl.checked = true;
+    sectionFilterEl.value = ""; movSection = "";
     showTab("movimientos");
     renderMovements();
   });
@@ -1338,8 +1362,17 @@
   });
   document.getElementById("clear-filters").addEventListener("click", () => {
     monthFilterEl.value = ""; movMonth = "";
+    sectionFilterEl.value = ""; movSection = "";
     searchEl.value = ""; movSearch = ""; showNcEl.checked = false;
     renderMovements();
+  });
+  sectionFilterEl.addEventListener("change", () => {
+    movSection = sectionFilterEl.value;
+    if (movSection && movLimit < 1000) {
+      movLimit = 1000;
+      lastSignature = null;
+      refresh(true).catch(() => {});
+    } else renderMovements();
   });
   let searchTimer = null;
   searchEl.addEventListener("input", () => {
@@ -2120,7 +2153,7 @@
       const main = h("span", "row-main");
       main.appendChild(h("span", "concept-name", mov.category));
       main.appendChild(h("span", "tag " + (mov.kind === "income" ? "kind-income" : "kind-expense"), mov.kind === "income" ? "Ingreso" : "Gasto"));
-      if (mov.note) main.appendChild(h("span", null, " · " + mov.note));
+      if (mov.note) main.appendChild(h("span", "unassigned-note", mov.note));
       head.appendChild(main);
       const amt = mov.kind === "income" ? mov.amount_cents : -mov.amount_cents;
       head.appendChild(h("span", "amt num " + (mov.kind === "income" ? "pos" : "neg"), signedCents(amt)));

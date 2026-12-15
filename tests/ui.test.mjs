@@ -46,7 +46,7 @@ test("critique fix ids: headline, movements table, hoy and undo", () => {
 test("round-2 fix ids: bulk bar, headline cta, apply confirm, filters, help", () => {
   for (const id of [
     "headline-salary-cta", "apply-confirm", "apply-confirm-text", "apply-confirm-btn",
-    "apply-cancel-btn", "objectives-note", "tx-month-filter", "tx-search",
+    "apply-cancel-btn", "objectives-note", "tx-month-filter", "tx-section-filter", "tx-search",
     "load-more", "category-list", "eq-pattern-list", "eq-concept-list",
     "equivalence-error", "equivalence-dup-warning", "add-error", "message-dismiss",
   ]) {

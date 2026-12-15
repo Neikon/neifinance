@@ -449,6 +449,35 @@ try {
     (await page.locator('#list tr[data-tx-id="t5"]').innerText()).includes("Caprichos")
     && (await page.locator('#list tr[data-tx-id="t2"]').innerText()).includes("No contable")
     && (await page.locator('#list tr[data-tx-id="t1"]').innerText()).includes("Sin asignar"));
+  // Filtro por sección: al estar puesta manda sobre el interruptor de no
+  // contables; «No contable» se ve a través de él con el interruptor apagado.
+  await page.selectOption("#tx-section-filter", "wants");
+  await page.waitForFunction(() =>
+    document.querySelector("#list")?.textContent.includes("Ocio")
+    && !document.querySelector("#list")?.textContent.includes("Supermercado"));
+  check("filtro de sección Caprichos deja solo sus movimientos",
+    (await page.locator("#list").innerText()).includes("Cine")
+    && !(await page.locator("#list").innerText()).includes("Sueldo"));
+  await page.selectOption("#tx-section-filter", "unassigned");
+  await page.waitForFunction(() =>
+    document.querySelector("#list")?.textContent.includes("Comercio raro")
+    && !document.querySelector("#list")?.textContent.includes("Ocio"));
+  check("filtro de sección Sin asignar deja solo los sin sección", true);
+  await page.click("#tx-show-non-countable");
+  await page.selectOption("#tx-section-filter", "non_countable");
+  await page.waitForFunction(() =>
+    document.querySelector("#list")?.textContent.includes("telefono"));
+  check("sección No contable se ve aunque el interruptor esté apagado",
+    !(await page.locator("#tx-show-non-countable").isChecked())
+    && !(await page.locator("#movements-note").innerText()).includes("oculto"));
+  await page.selectOption("#tx-section-filter", "needs");
+  await page.waitForFunction(() =>
+    document.querySelector("#list")?.textContent.includes("Exceso"));
+  await page.click("#clear-filters");
+  await page.waitForFunction(() =>
+    document.querySelector("#tx-section-filter")?.value === ""
+    && document.querySelector("#list")?.textContent.includes("Supermercado"));
+  check("Quitar filtros también limpia la sección", true);
   await page.click('[data-tab="presupuesto"]');
   await page.waitForFunction(() =>
     document.querySelector("#non-countable-section") && !document.querySelector("#non-countable-section").hidden);
