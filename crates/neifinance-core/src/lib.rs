@@ -3137,6 +3137,7 @@ mod tests {
             )
             .unwrap();
             c.execute("INSERT INTO budget_months VALUES ('2026-12', 180000)", []).unwrap();
+            c.execute("INSERT INTO budget_months VALUES ('2027-01', 0)", []).unwrap();
             for (id, section, name, planned) in [
                 ("old1", "income_extra", "Dietas", 10000_i64),
                 ("old2", "needs", "Ryuu", 5000),
@@ -3172,6 +3173,20 @@ mod tests {
                 )
                 .unwrap();
             }
+            // Enero con Ryuu en wants + un Ryuu pagado el 31-12 con efectiva en enero:
+            // el relleno usa la fecha real (needs, diciembre).
+            c.execute(
+                "INSERT INTO budget_items VALUES ('old3', '2027-01', 'wants', 'Ryuu', 5000)",
+                [],
+            )
+            .unwrap();
+            let fp = fingerprint("2026-12-31", "expense", 1234, "Ryuu", "eff");
+            c.execute(
+                "INSERT INTO transactions (id, fingerprint, date, type, amount_cents, category, note, source, created_at, effective_date) \
+                 VALUES (?1, ?1, '2026-12-31', 'expense', 1234, 'Ryuu', 'eff', 'agent', '2026-12-01T00:00:00.000Z', '2027-01-05')",
+                params![fp],
+            )
+            .unwrap();
         }
         let c = open_db(&path).unwrap();
         let cols: Vec<String> = {
@@ -3185,7 +3200,8 @@ mod tests {
         let section_of = |name: &str| v.items.iter().find(|i| i.name == name).map(|i| (i.section.clone(), i.planned_cents));
         assert_eq!(section_of("Sueldo"), Some(("ingresos".into(), 180000)));
         assert_eq!(section_of("Dietas"), Some(("ingresos".into(), 10000)));
-        assert_eq!(v.items.iter().find(|i| i.name == "Ryuu").unwrap().real_cents, 4000);
+        // Vista real (diciembre): ambos Ryuu suman al concepto needs, como antes de migrar.
+        assert_eq!(v.items.iter().find(|i| i.name == "Ryuu").unwrap().real_cents, 5234);
         let listed = list_transactions(&c, 20).unwrap();
         let sec = |category: &str| {
             listed.iter().find(|t| t.category == category).unwrap().section.clone()
@@ -3197,6 +3213,21 @@ mod tests {
         assert_eq!(sec("Dietas"), None); // gasto contra concepto de ingresos: sin coherencia no rellena
         let eqs = list_equivalences(&c).unwrap();
         assert!(eqs.iter().all(|e| e.section == "ingresos"), "{eqs:?}");
+        // Vista efectiva (enero): el Ryuu con efectiva en enero quedó con la
+        // sección needs del relleno por fecha real ⇒ «Otros» de needs en enero
+        // (excepción documentada); Ryuu (wants) sigue a cero en esa vista.
+        let dated_ene = budget_view_dated(&c, "2027-01", true).unwrap();
+        assert_eq!(dated_ene.items.iter().find(|i| i.name == "Ryuu").unwrap().real_cents, 0);
+        let otros_ene = dated_ene
+            .items
+            .iter()
+            .find(|i| i.section == "needs" && i.name == "Otros")
+            .unwrap();
+        assert_eq!(otros_ene.real_cents, 1234);
+        // Y la vista real de enero no lo contiene (su fecha real es diciembre).
+        let real_ene = budget_view(&c, "2027-01").unwrap();
+        assert_eq!(real_ene.planned_income_cents, 0); // enero no tiene salario en la fixture
+        assert!(!real_ene.items.iter().any(|i| i.name == "Otros"));
         let _ = std::fs::remove_file(&path);
     }
 
@@ -3221,6 +3252,25 @@ mod tests {
         assert_eq!(v.unassigned.len(), 1);
         assert_eq!(v.unassigned[0].category, "Libre");
         assert_eq!(v.unassigned[0].kind, "expense");
+    }
+
+    #[test]
+    fn real_otros_concept_merges_synthetic_movements() {
+        let c = open_db_in_memory();
+        upsert_budget_item(&c, "2026-12", "needs", "Otros", "100").unwrap();
+        add_transaction(&c, &tx_sectioned("2026-12-01", "expense", "10", "Otros", "needs"), "agent").unwrap();
+        add_transaction(&c, &tx_sectioned("2026-12-02", "expense", "5", "Cafe", "needs"), "agent").unwrap();
+        let v = budget_view(&c, "2026-12").unwrap();
+        let otros: Vec<_> = v
+            .items
+            .iter()
+            .filter(|i| i.section == "needs" && normalize(&i.name) == "otros")
+            .collect();
+        assert_eq!(otros.len(), 1); // sin cabecera duplicada
+        assert!(!otros[0].synthetic);
+        assert_eq!(otros[0].planned_cents, 10000);
+        assert_eq!(otros[0].real_cents, 1500); // propio + sin concepto, fusionados
+        assert_eq!(otros[0].movements.len(), 2);
     }
 
     #[test]

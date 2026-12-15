@@ -352,7 +352,7 @@ categoría vacía y año `0000` rechazados, validación antes de abrir la DB
 de miles (`1.234,56`), tipos serde en core sin espejos en Tauri, schemas
 generados fuera de git, CSP mínima, icono en `scalable/apps/`, imagen
 pinneada por digest, artefactos web movidos a `docs/history/`. Tests:
-60 en core (incl. presupuesto/secciones, equivalencias y backup) + contrato MCP
+61 en core (incl. presupuesto/secciones, equivalencias y backup) + contrato MCP
 (`crates/neifinance-mcp/tests/contract.rs`) + `node --test tests/` para la UI.
 
 Lo que queda, asumido:
