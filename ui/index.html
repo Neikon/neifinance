@@ -107,6 +107,8 @@
   .ghost:hover { background: var(--track); }
   .add-concept { display: block; margin-left: auto; padding-inline: 12px; font-size: .95rem; line-height: 1.2; }
   .del { background: none; border: 0; color: var(--expense); font-weight: 700; padding: 6px 10px; min-height: 36px; min-width: 36px; }
+  .rename-btn { background: none; border: 0; color: var(--muted); padding: 2px 6px; min-height: 36px; min-width: 32px; font-size: .85rem; border-radius: 8px; cursor: pointer; }
+  .rename-btn:hover { color: var(--ink); background: var(--track); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   a { color: var(--accent); text-underline-offset: 2px; }
   a:visited { color: var(--accent); }
@@ -186,7 +188,8 @@
   .concept-row .crow { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "drag chev name right"; column-gap: 4px; }
   .crow > .drag-handle { grid-area: drag; }
   .crow > .chev, .crow > .chev-spacer { grid-area: chev; }
-  .crow > .concept-name { grid-area: name; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow > .concept-namewrap { grid-area: name; display: flex; align-items: center; gap: 2px; min-width: 0; }
+  .crow > .concept-namewrap > .concept-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crow > .right { grid-area: right; margin-left: auto; display: flex; align-items: center; gap: 12px; }
   @media (max-width: 1100px) {
     .crow { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "chev name" ". right"; row-gap: 2px; }
@@ -2017,9 +2020,55 @@
     } else {
       crow.appendChild(h("span", "chev-spacer"));
     }
+    const nameWrap = h("span", "concept-namewrap");
     const nameEl = h("span", "concept-name", item.name);
     nameEl.title = item.name; // name may truncate while the plan input is revealed
-    crow.appendChild(nameEl);
+    nameWrap.appendChild(nameEl);
+    if (!item.synthetic) {
+      // ✎ next to the name: swaps it for an inline input (Enter/blur saves,
+      // Esc cancels); the rename itself is global (see core).
+      const renameBtn = h("button", "rename-btn", "✎");
+      renameBtn.type = "button";
+      renameBtn.setAttribute("aria-label", "Renombrar " + item.name);
+      renameBtn.title = "Renombrar categoría";
+      const showName = () => nameEl.replaceChildren(document.createTextNode(item.name));
+      renameBtn.addEventListener("click", () => {
+        const input = h("input", "cname");
+        input.type = "text";
+        input.value = item.name;
+        input.style.width = "100%";
+        input.setAttribute("aria-label", "Nuevo nombre de " + item.name);
+        nameEl.replaceChildren(input);
+        input.focus();
+        input.select && input.select();
+        let done = false;
+        const commit = async () => {
+          if (done) return;
+          const newName = input.value.trim();
+          if (!newName) { done = true; showName(); showError("El nombre de la categoría no puede estar vacío."); return; }
+          if (newName === item.name) { done = true; showName(); return; }
+          done = true;
+          input.disabled = true;
+          try {
+            await invoke("rename_budget_item", { section: item.section, oldName: item.name, newName });
+            budgetDirty = false;
+            if (openConcepts.has(key)) { openConcepts.delete(key); openConcepts.add(item.section + "|" + newName); }
+            await refreshBudget(true).catch(() => {});
+            showOk("Renombrada «" + item.name + "» a «" + newName + "»");
+          } catch (e) {
+            showName();
+            showError("No se pudo renombrar: " + plainError(e));
+          }
+        };
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); commit(); }
+          else if (e.key === "Escape") { done = true; showName(); }
+        });
+        input.addEventListener("blur", commit);
+      });
+      nameWrap.appendChild(renameBtn);
+    }
+    crow.appendChild(nameWrap);
     const right = h("span", "right");
     // The planned figure inside the ratio is the editable one: a real pencil
     // button sits right after it; hover or activating it swaps in the input.
