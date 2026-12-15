@@ -162,7 +162,6 @@
   .bucket-stats { display: flex; gap: 14px; align-items: center; margin-left: auto; font-size: .9rem; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
   .bucket-stats .k { color: var(--muted); }
   .concepts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(560px, 100%), 1fr)); gap: 6px 24px; margin-top: 10px; }
-  .concepts.single { grid-template-columns: minmax(min(560px, 100%), 560px); }
   .concepts .add-row { grid-column: 1 / -1; }
   .concept-row { display:block; border-top: 1px solid var(--line); padding-top: 8px; }
   .crow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "chev name right"; align-items: center; column-gap: 8px; font-size: .95rem; }
@@ -2169,7 +2168,7 @@
       card.appendChild(bhead);
 
       const bucketItems = sortBudgetItems(view.items.filter((i) => i.section === bucket.section), budgetSortMode(bucket.section));
-      const list = h("div", "concepts" + (bucketItems.length === 1 ? " single" : ""));
+      const list = h("div", "concepts");
       for (const item of bucketItems) {
         list.appendChild(itemRow(item));
       }

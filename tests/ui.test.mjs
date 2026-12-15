@@ -410,6 +410,11 @@ test("lápiz del detalle: icono SVG centrado y fila .mov con align-items center"
   assert.ok(/\.mov \{[^}]*align-items: center/.test(html), ".mov rows must centre their items");
 });
 
+test("sección con un concepto no se estrecha: sin clase single ni cap de 560px", () => {
+  assert.ok(!html.includes("concepts.single"), "the single-item 560px cap must be gone");
+  assert.ok(!html.includes('" single"'), "renderBudget must not add the single class");
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");
