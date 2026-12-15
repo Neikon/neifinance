@@ -280,6 +280,12 @@ try {
   // ya abierta en su fila (destellada), sin pasar por el botón Editar de allí.
   await ocioDetail.getByRole("button", { name: /Editar movimiento Ocio 24,00/ }).click();
   await page.waitForFunction(() => document.querySelector('[data-tx-id="t5"].mov-goto-flash'));
+  check("sección con un solo concepto ocupa el ancho completo (sin cap)",
+    await page.evaluate(() => {
+      const sec = document.querySelector('[data-section="wants"]');
+      const row = sec.querySelector(".concept-row");
+      return Math.abs(row.getBoundingClientRect().width - sec.querySelector(".concepts").getBoundingClientRect().width) <= 2;
+    }));
   check("el lápiz del detalle abre la edición en Movimientos",
     ((await page.locator('#list tr[data-tx-id="t5"]').getAttribute("class")) || "").includes("mov-goto-flash")
     && (await page.locator('[aria-label="Categoría del extracto"]').inputValue()) === "Ocio"
