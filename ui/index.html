@@ -188,7 +188,6 @@
   .foot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
   .sortctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .sortctl .lbl { font-size: .9rem; font-weight: 700; }
-  .sortctl select { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 36px; font-size: .9rem; }
   .sortctl .hint { font-size: .82rem; color: var(--muted); }
   .chev { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; flex: none; cursor: pointer; min-width: 36px; min-height: 36px; align-items: center; justify-content: center; }
   .chev svg { transition: transform 120ms; }
@@ -2183,7 +2182,7 @@
       const sortMode = budgetSortMode(bucket.section);
       const sortCtl = h("div", "sortctl");
       const sortLbl = h("label", "lbl", "Orden:");
-      const sortSel = h("select");
+      const sortSel = h("select", "ledger-select");
       sortSel.setAttribute("aria-label", "Ordenar conceptos de " + SECTION_LABELS[bucket.section]);
       for (const [value, texto] of [["manual", "Manual (tu orden)"], ["planned-desc", "€ planeado ↓"], ["planned-asc", "€ planeado ↑"], ["real-desc", "€ real ↓"], ["real-asc", "€ real ↑"], ["name-asc", "Nombre A–Z"]]) {
         const opt = h("option", null, texto);
