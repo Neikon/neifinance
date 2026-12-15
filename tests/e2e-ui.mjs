@@ -68,12 +68,13 @@ function mockBridge() {
     section, target_pct: bucketTargets[section + "_pct"], target_cents: 0, planned_cents: 0, real_cents: 0, consumed_pct: 0, remaining_cents: 0,
   });
   let backupSettings = { enabled: false, destination: null, interval_days: 7, last_success: null };
-  let uiSettings = { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto", headline_mode: "real", date_mode: "real" };
+  let uiSettings = { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto", headline_mode: "real", date_mode: "real", budget_sort: {} };
   // Stateful budget items so upsert_budget_item edits show up on refresh.
   const budgetItems = [
     { section: "ingresos", name: "Sueldo", planned_cents: 180000, real_cents: 0, synthetic: false, movements: [] },
     { section: "needs", name: "Exceso", planned_cents: 1000, real_cents: 2500, synthetic: false, movements: [
       { id: "t7", date: "2026-12-02", kind: "expense", category: "Exceso", note: "Extra", amount_cents: 2500, effective_date: null } ] },
+    { section: "needs", name: "Comida", planned_cents: 5000, real_cents: 4120, synthetic: false, movements: [] },
     { section: "wants", name: "Ocio", planned_cents: 15000, real_cents: 6590, synthetic: false, movements: [
       { id: "t5", date: "2026-12-06", kind: "expense", category: "Ocio", note: "Cine", amount_cents: 2400, effective_date: null },
       { id: "t6", date: "2026-12-14", kind: "expense", category: "Ocio", note: "Terraza", amount_cents: 4190, effective_date: null } ] }];
@@ -204,6 +205,15 @@ function mockBridge() {
           i.name.trim().toLowerCase() === String(args.name).trim().toLowerCase());
         if (found) found.planned_cents = cents;
         else budgetItems.push({ section: args.section, name: args.name, planned_cents: cents, real_cents: 0, movements: [] });
+        return {};
+      }
+      case "reorder_budget_items": {
+        const inSection = budgetItems.filter((i) => i.section === args.section);
+        const rest = budgetItems.filter((i) => i.section !== args.section);
+        const ordered = args.names.map((n) => inSection.find((i) => i.name === n)).filter(Boolean);
+        const leftover = inSection.filter((i) => !args.names.includes(i.name));
+        budgetItems.length = 0;
+        budgetItems.push(...rest, ...ordered, ...leftover);
         return {};
       }
       default:
@@ -394,6 +404,31 @@ try {
       const label = document.getElementById("month-label");
       return !!label && label.closest(".panel") === document.querySelector("#panel-presupuesto .panel");
     }));
+  // Orden de conceptos: ↕ por teclado guarda el orden manual; el selector
+  // por € es una vista temporal que no lo pisa (y atenúa el ↕).
+  const needsNames = () => page.evaluate(() =>
+    [...document.querySelectorAll('[data-section="needs"] .concept-row[data-drag-name]')].map((r) => r.dataset.dragName));
+  check("orden manual: Necesidades arranca Exceso, Comida",
+    (await needsNames()).join() === "Exceso,Comida");
+  await page.locator('[data-section="needs"] .drag-handle[data-name="Comida"]').focus();
+  await page.keyboard.press("ArrowUp");
+  await page.waitForFunction(() =>
+    window.__invokeCalls.some((c) => c.cmd === "reorder_budget_items" && c.args.section === "needs" && c.args.names.join() === "Comida,Exceso"));
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('[data-section="needs"] .concept-row[data-drag-name]')].map((r) => r.dataset.dragName).join() === "Comida,Exceso");
+  check("↑ en el ↕ reordena y guarda el nuevo orden manual",
+    (await needsNames()).join() === "Comida,Exceso");
+  await page.locator('[data-section="needs"] .sortctl select').selectOption("planned-asc");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('[data-section="needs"] .concept-row[data-drag-name]')].map((r) => r.dataset.dragName).join() === "Exceso,Comida");
+  check("modo € planeado ↑ ordena la vista sin tocar el orden guardado",
+    (await needsNames()).join() === "Exceso,Comida"
+    && await page.locator('[data-section="needs"] .drag-handle[data-name="Comida"]').getAttribute("aria-disabled") === "true");
+  await page.locator('[data-section="needs"] .sortctl select').selectOption("manual");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('[data-section="needs"] .concept-row[data-drag-name]')].map((r) => r.dataset.dragName).join() === "Comida,Exceso");
+  check("volver a manual restaura el orden guardado",
+    (await needsNames()).join() === "Comida,Exceso");
   check("botón Convertir a plan con tooltip explicativo",
     ((await page.locator("#apply-actuals").getAttribute("data-tip")) || "").includes("totales reales de este mes"));
   // No contable: aviso arriba solo si el mes no cuadra, apartado desplegable

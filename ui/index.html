@@ -166,13 +166,30 @@
   .concepts .add-row { grid-column: 1 / -1; }
   .concept-row { display:block; border-top: 1px solid var(--line); padding-top: 8px; }
   .crow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "chev name right"; align-items: center; column-gap: 8px; font-size: .95rem; }
+  /* Concept rows carry the polyvalent ↕ drag handle before the chevron. */
+  .concept-row .crow { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "drag chev name right"; column-gap: 4px; }
+  .crow > .drag-handle { grid-area: drag; }
   .crow > .chev, .crow > .chev-spacer { grid-area: chev; }
   .crow > .concept-name { grid-area: name; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crow > .right { grid-area: right; margin-left: auto; display: flex; align-items: center; gap: 12px; }
   @media (max-width: 1100px) {
     .crow { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "chev name" ". right"; row-gap: 2px; }
+    .concept-row .crow { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "drag chev name" ". . right"; }
     .crow > .right { margin-left: 0; justify-self: start; }
   }
+  .drag-handle { background: none; border: 0; color: var(--muted); display: inline-flex; min-width: 36px; min-height: 36px; align-items: center; justify-content: center; cursor: grab; padding: 2px; border-radius: 8px; touch-action: none; }
+  .drag-handle:hover { color: var(--ink); background: var(--track); }
+  .drag-handle:active { cursor: grabbing; }
+  .drag-handle[aria-disabled="true"] { opacity: .3; cursor: default; }
+  .drag-handle[aria-disabled="true"]:hover { background: none; color: var(--muted); }
+  .concept-row.dragging { opacity: .45; }
+  .concept-row.drop-before { box-shadow: 0 -3px 0 0 var(--accent); }
+  .concept-row.drop-after { box-shadow: 0 3px 0 0 var(--accent); }
+  .foot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .sortctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sortctl .lbl { font-size: .9rem; font-weight: 700; }
+  .sortctl select { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 36px; font-size: .9rem; }
+  .sortctl .hint { font-size: .82rem; color: var(--muted); }
   .chev { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; flex: none; cursor: pointer; min-width: 36px; min-height: 36px; align-items: center; justify-content: center; }
   .chev svg { transition: transform 120ms; }
   .concept-row.open .chev svg, .unassigned-row.open .chev svg { transform: rotate(90deg); }
@@ -1684,13 +1701,106 @@
     return det;
   }
 
+  const BUDGET_SORT_MODES = ["manual", "planned-desc", "planned-asc", "real-desc", "real-asc", "name-asc"];
+  function budgetSortMode(section) {
+    const m = uiSettings.budget_sort && uiSettings.budget_sort[section];
+    return BUDGET_SORT_MODES.includes(m) ? m : "manual";
+  }
+  function sortBudgetItems(items, mode) {
+    const plain = items.filter((i) => !i.synthetic);
+    const synth = items.filter((i) => i.synthetic);
+    let out = plain;
+    if (mode === "planned-desc") out = [...plain].sort((a, b) => b.planned_cents - a.planned_cents);
+    else if (mode === "planned-asc") out = [...plain].sort((a, b) => a.planned_cents - b.planned_cents);
+    else if (mode === "real-desc") out = [...plain].sort((a, b) => b.real_cents - a.real_cents);
+    else if (mode === "real-asc") out = [...plain].sort((a, b) => a.real_cents - b.real_cents);
+    else if (mode === "name-asc") out = [...plain].sort((a, b) => a.name.localeCompare(b.name, "es"));
+    return [...out, ...synth];
+  }
+  async function setBudgetSortMode(section, mode) {
+    try {
+      uiSettings = await invoke("save_ui_settings", { settings: { ...uiSettings, budget_sort: { ...(uiSettings.budget_sort || {}), [section]: mode } } });
+    } catch (e) {
+      showError("No se pudo guardar el orden: " + plainError(e));
+    }
+    if (currentBudgetView) renderBudget(currentBudgetView);
+  }
+  async function commitReorder(section, names, refocusName) {
+    try {
+      await invoke("reorder_budget_items", { month: budgetMonth, section, names });
+    } catch (e) {
+      showError("No se pudo reordenar: " + plainError(e));
+    }
+    await refreshBudget(true).catch(() => {});
+    if (refocusName) {
+      const el = [...document.querySelectorAll(".drag-handle")].find((b) => b.dataset.name === refocusName);
+      if (el) el.focus();
+    }
+  }
+  function dragHandle(item, row) {
+    const btn = h("button", "drag-handle");
+    btn.type = "button";
+    btn.dataset.name = item.name;
+    btn.appendChild(inlineSvg("", "M8 2v12M8 2 5 5M8 2l3 3M8 14l-3-3M8 14l3-3"));
+    const manual = budgetSortMode(item.section) === "manual";
+    btn.setAttribute("aria-disabled", String(!manual));
+    btn.setAttribute("aria-label", manual
+      ? "Mover " + item.name + ": arrastra o usa las flechas ↑ ↓"
+      : "Mover " + item.name + " (solo en orden manual)");
+    btn.title = manual ? "Arrastrar para reordenar" : "Solo en orden manual";
+    if (!manual) return btn;
+    let orderBeforeDrag = null;
+    const liveNames = () => [...row.parentElement.querySelectorAll(".concept-row[data-drag-name]")].map((r) => r.dataset.dragName);
+    btn.addEventListener("pointerdown", () => { row.draggable = true; });
+    btn.addEventListener("pointerup", () => { if (!row.classList.contains("dragging")) row.draggable = false; });
+    btn.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      const names = liveNames();
+      const i = names.indexOf(item.name);
+      const j = i + (e.key === "ArrowUp" ? -1 : 1);
+      if (j < 0 || j >= names.length) return;
+      [names[i], names[j]] = [names[j], names[i]];
+      commitReorder(item.section, names, item.name);
+    });
+    row.addEventListener("dragstart", (e) => {
+      row.classList.add("dragging");
+      orderBeforeDrag = liveNames();
+      e.dataTransfer.effectAllowed = "move";
+      try { e.dataTransfer.setData("text/plain", item.name); } catch (_) {}
+    });
+    row.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      const list = row.parentElement;
+      const dragging = list.querySelector(".dragging");
+      if (!dragging || dragging === row) return;
+      const r = row.getBoundingClientRect();
+      const before = (e.clientY - r.top) < r.height / 2;
+      row.classList.toggle("drop-before", before);
+      row.classList.toggle("drop-after", !before);
+      list.insertBefore(dragging, before ? row : row.nextSibling);
+    });
+    row.addEventListener("dragleave", () => row.classList.remove("drop-before", "drop-after"));
+    row.addEventListener("dragend", () => {
+      row.classList.remove("dragging", "drop-before", "drop-after");
+      row.draggable = false;
+      const names = liveNames();
+      if (orderBeforeDrag && names.join("\n") !== orderBeforeDrag.join("\n")) {
+        commitReorder(item.section, names, null);
+      }
+    });
+    return btn;
+  }
+
   function itemRow(item) {
     const movements = item.movements || [];
     const row = h("div", "concept-row");
+    if (!item.synthetic) row.dataset.dragName = item.name;
     const key = item.section + "|" + item.name;
     const isOpen = openConcepts.has(key);
     if (isOpen) row.classList.add("open");
     const crow = h("div", "crow");
+    crow.appendChild(item.synthetic ? h("span", "chev-spacer") : dragHandle(item, row));
     // Detail DOM is built once at row creation (CSS keeps it hidden until open),
     // so the chevron's aria-controls resolves from the first render.
     const detailId = "detail-" + (++planErrSeq);
@@ -2019,7 +2129,7 @@
 
     const extrasEl = document.getElementById("income-extras");
     extrasEl.replaceChildren();
-    for (const item of view.items.filter((i) => i.section === "ingresos")) {
+    for (const item of sortBudgetItems(view.items.filter((i) => i.section === "ingresos"), budgetSortMode("ingresos"))) {
       extrasEl.appendChild(itemRow(item));
     }
 
@@ -2060,7 +2170,7 @@
       bhead.appendChild(stats);
       card.appendChild(bhead);
 
-      const bucketItems = view.items.filter((i) => i.section === bucket.section);
+      const bucketItems = sortBudgetItems(view.items.filter((i) => i.section === bucket.section), budgetSortMode(bucket.section));
       const list = h("div", "concepts" + (bucketItems.length === 1 ? " single" : ""));
       for (const item of bucketItems) {
         list.appendChild(itemRow(item));
@@ -2069,12 +2179,28 @@
         list.appendChild(h("p", "note", "Sin conceptos todavía: añade el primero con «+ concepto»."));
       }
       card.appendChild(list);
+      const foot = h("div", "foot");
+      const sortMode = budgetSortMode(bucket.section);
+      const sortCtl = h("div", "sortctl");
+      const sortLbl = h("label", "lbl", "Orden:");
+      const sortSel = h("select");
+      sortSel.setAttribute("aria-label", "Ordenar conceptos de " + SECTION_LABELS[bucket.section]);
+      for (const [value, texto] of [["manual", "Manual (tu orden)"], ["planned-desc", "€ planeado ↓"], ["planned-asc", "€ planeado ↑"], ["real-desc", "€ real ↓"], ["real-asc", "€ real ↑"], ["name-asc", "Nombre A–Z"]]) {
+        const opt = h("option", null, texto);
+        opt.value = value;
+        opt.selected = value === sortMode;
+        sortSel.appendChild(opt);
+      }
+      sortSel.addEventListener("change", () => setBudgetSortMode(bucket.section, sortSel.value));
+      const sortHint = h("span", "hint", sortMode === "manual" ? "↕ arrastra o flechas" : "vista temporal · tu orden no se toca");
+      sortCtl.append(sortLbl, sortSel, sortHint);
       const addBtn = h("button", "ghost add-concept", "+ concepto");
       addBtn.setAttribute("aria-label", "+ concepto");
       addBtn.title = "+ concepto";
       addBtn.type = "button";
       addBtn.addEventListener("click", () => addConceptRow(bucket.section, list));
-      card.appendChild(addBtn);
+      foot.append(sortCtl, addBtn);
+      card.appendChild(foot);
       bucketsEl.appendChild(card);
     }
 
@@ -3349,7 +3475,7 @@
   });
 
   // ---------- Preferencias (backend ui-settings.json) ----------
-  let uiSettings = { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto", headline_mode: "real", date_mode: "real" };
+  let uiSettings = { theme: "system", density: "comfortable", font_scale: 100, restore_tab: true, last_tab: "presupuesto", headline_mode: "real", date_mode: "real", budget_sort: {} };
   const PREF_TABS = ["presupuesto", "inversiones", "equivalencias", "movimientos", "ajustes"];
   function headlineMode() {
     return uiSettings.headline_mode === "plan" ? "plan" : "real";

@@ -139,6 +139,18 @@ el código, gana el código — y corrige este fichero en el mismo commit.
   `assign_unassigned`; asignar = editar la sección). Diseño y plan en
   `docs/superpowers/specs/2026-12-15-movimientos-seccion-design.md` y
   `docs/superpowers/plans/2026-12-15-movimientos-seccion.md`.
+- **Orden de conceptos en Presupuesto implementado (2026-12-15):** columna
+  `sort_order` en `budget_items` (migración aditiva en `open_db` con
+  backfill desde `rowid`; fuera de la huella y de los ids); `budget_view`
+  ordena por `sort_order ASC, rowid ASC`, la copia de mes y el merge de
+  backups conservan/anexan el orden, y `reorder_budget_items` (solo app
+  Tauri) persiste el orden manual validando el conjunto exacto de nombres.
+  En la UI, cada sección trae el selector «Orden» junto a «+ concepto»
+  (izquierda) con modos por sección persistidos en `budget_sort` de
+  `ui-settings.json` —vista temporal que no pisa el orden guardado— y un
+  icono ↕ polivalente al principio de fila (arrastrar o ↑/↓) solo activo
+  en modo manual; «Otros» sintético siempre último y sin icono. Sin
+  herramientas MCP nuevas (19).
 
 ## Memoria del proyecto (codebase-memory)
 
@@ -216,8 +228,9 @@ App Tauri ───────┘        misma lógica, mismas reglas
    analytics, sin CDNs. Tema por defecto el del sistema
    (`@media (prefers-color-scheme: dark)`); la preferencia claro/oscuro,
    la densidad, la escala de texto, la pestaña restaurada, el modo del
-   número grande de Presupuesto (`headline_mode`: Real/Según el plan) y
-   el modo de fecha (`date_mode`: real/efectiva) se
+   número grande de Presupuesto (`headline_mode`: Real/Según el plan),
+   el modo de fecha (`date_mode`: real/efectiva) y el modo de orden por
+   sección de Presupuesto (`budget_sort`: manual/€ planeado/€ real/A–Z) se
    guardan en el backend (`ui-settings.json` junto a la DB, vía core),
    nunca en el webview (sin storage web).
 8. **Flatpak con permisos mínimos**: wayland, fallback-x11, dri, ipc. Nada de
@@ -266,7 +279,7 @@ API pública de core (consumir tal cual, no renombrar):
 `budget_view(&Connection, month)` (real), `budget_view_dated(&Connection, month, use_effective)`, `current_month(&Connection)`,
 `bucket_targets(&Connection) -> BucketTargets`, `set_bucket_targets(&Connection, &BucketTargets)`,
 `validate_bucket_targets(&BucketTargets)` (tipos `BucketTargets` con `needs_pct/wants_pct/savings_pct`; fila única `budget_targets` en DB, sin fila = 50/30/20),
-`upsert_budget_item`, `delete_budget_item`,
+`upsert_budget_item`, `delete_budget_item`, `reorder_budget_items(conn, month, section, names)` (solo app Tauri; valida mes/sección y el conjunto exacto de nombres, error sin escribir),
 `apply_actuals_to_plan` (+`apply_actuals_to_plan_dated`), `list_equivalences`, `upsert_equivalence`,
 `delete_equivalence`,
 `validate_portfolio_item`, `add_portfolio_item`, `update_portfolio_item`,

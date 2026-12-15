@@ -169,7 +169,12 @@ porcentajes objetivo de los buckets (por defecto 50/30/20, suma exacta
 `telefono`) no cuentan en ningún total: `get_summary` los excluye y
 `get_budget` los devuelve aparte en `non_countable`
 (income_cents/expense_cents/difference_cents del mes y sus movimientos),
-sin pasar por `list_unassigned`. Un movimiento puede llevar además
+sin pasar por `list_unassigned`. El orden de `items[]` dentro de cada
+sección es el manual guardado desde la app (columna `sort_order`, migrada
+sin cambiar el orden visible previo): se cambia arrastrando el icono ↕ de
+cada fila en Presupuesto. El selector «Orden» (€ planeado/real, A–Z) es
+solo una vista temporal de la app y no altera lo que devuelve MCP.
+Un movimiento puede llevar además
 `effective_date` opcional (p. ej. la nómina de diciembre ingresada el
 29-11): el agente la escribe con `add_transaction`/`update_transaction`
 y la ve en `list_transactions`, pero `get_budget` imputa siempre por la
