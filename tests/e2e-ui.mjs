@@ -895,6 +895,11 @@ try {
   }));
   check("en ancho vuelven las pestañas en línea y se oculta el desplegable",
     !wideState.menuVisible && wideState.navVisible);
+  // Cabecera fija: tras hacer scroll sigue pegada arriba, con su hueco arrastrable.
+  await narrow.evaluate(() => window.scrollTo(0, 600));
+  const stuckTop = await narrow.evaluate(() =>
+    document.querySelector("header").getBoundingClientRect().top);
+  check(`cabecera fija al hacer scroll (top ${stuckTop}px)`, stuckTop === 0);
 } finally {
   await browser.close();
   server.close();

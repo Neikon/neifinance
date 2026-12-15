@@ -432,6 +432,12 @@ test("ventana sin decoración del sistema: frameless, controles propios y cabece
   }
   assert.ok(html.includes("getCurrentWindow"), "window buttons must call the Tauri window API");
   assert.ok(html.includes("startResizeDragging"), "edge resize handles must call startResizeDragging");
+  // Asas de 8px y esquinas diagonales en L de 16px a lo largo de cada borde (estilo Chromium).
+  assert.ok(html.includes("left:16px;right:16px;height:8px"), "edge handles must be 8px thick");
+  assert.ok(html.includes("width:16px;height:8px;cursor:nwse-resize"), "corner L horizontal segment missing");
+  assert.ok(html.includes("width:8px;height:16px;cursor:nesw-resize"), "corner L vertical segment missing");
+  // Cabecera fija al hacer scroll: la zona de arrastre y las pestañas quedan siempre a mano.
+  assert.match(html, /header \{[^}]*position: sticky/, "header must stick to the top while scrolling");
   // Colapso: pastilla fuera antes que las pestañas; pestañas a desplegable en estrecho.
   assert.ok(html.includes('id="tabs-menu-btn"'), "tabs dropdown toggle missing");
   assert.match(html, /@media \(max-width: 1100px\) \{ \.local \{ display: none/, "whole .local pill must hide at ≤1100px");
