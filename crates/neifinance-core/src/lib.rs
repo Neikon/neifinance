@@ -318,6 +318,7 @@ pub fn open_db(path: &Path) -> Result<Connection, String> {
              month TEXT NOT NULL, \
              section TEXT NOT NULL, \
              name TEXT NOT NULL, \
+             sort_order INTEGER NOT NULL DEFAULT 0, \
              planned_cents INTEGER NOT NULL CHECK(planned_cents>=0)); \
          CREATE TABLE IF NOT EXISTS equivalences(\
              id TEXT PRIMARY KEY, \
@@ -483,6 +484,47 @@ pub fn open_db(path: &Path) -> Result<Connection, String> {
             .map_err(|e| e.to_string())?;
         }
         backfill_sections(&tx, None)?;
+        tx.commit().map_err(|e| e.to_string())?;
+    }
+    // Manual concept order: DBs predating `sort_order` get the column and a
+    // backfill from insertion order (rowid), so the visible order is unchanged.
+    let has_sort_order: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('budget_items') WHERE name = 'sort_order'",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    if has_sort_order == 0 {
+        conn.execute(
+            "ALTER TABLE budget_items ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
+        let tx = begin_write_tx(&conn)?;
+        let rows: Vec<(String, String, String)> = {
+            let mut stmt = tx
+                .prepare("SELECT id, month, section FROM budget_items ORDER BY rowid ASC")
+                .map_err(|e| e.to_string())?;
+            let mapped = stmt
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .map_err(|e| e.to_string())?;
+            let mut out = Vec::new();
+            for row in mapped {
+                out.push(row.map_err(|e| e.to_string())?);
+            }
+            out
+        };
+        let mut counters: std::collections::HashMap<(String, String), i64> = std::collections::HashMap::new();
+        for (id, month, section) in &rows {
+            let next = counters.entry((month.clone(), section.clone())).or_insert(0);
+            tx.execute(
+                "UPDATE budget_items SET sort_order = ?1 WHERE id = ?2",
+                params![*next, id],
+            )
+            .map_err(|e| e.to_string())?;
+            *next += 1;
+        }
         tx.commit().map_err(|e| e.to_string())?;
     }
     Ok(conn)
@@ -1044,7 +1086,7 @@ pub fn budget_view_dated(
         let mut stmt = conn
             .prepare(
                 "SELECT section, name, planned_cents FROM budget_items \
-                 WHERE month = ?1 ORDER BY rowid ASC",
+                 WHERE month = ?1 ORDER BY sort_order ASC, rowid ASC",
             )
             .map_err(|e| e.to_string())?;
         let rows = stmt
@@ -1273,7 +1315,7 @@ fn effective_plan_items(conn: &Connection, month: &str) -> Result<Vec<(String, S
         return Ok(Vec::new());
     };
     let mut stmt = conn
-        .prepare("SELECT section, name FROM budget_items WHERE month = ?1 ORDER BY rowid ASC")
+        .prepare("SELECT section, name FROM budget_items WHERE month = ?1 ORDER BY sort_order ASC, rowid ASC")
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map(params![source], |r| Ok((r.get(0)?, r.get(1)?)))
@@ -1322,16 +1364,16 @@ fn ensure_month_conn(conn: &Connection, month: &str) -> Result<(), String> {
         )
         .optional()
         .map_err(|e| e.to_string())?;
-    let prior_items: Vec<(String, String, i64)> = match &prior {
+    let prior_items: Vec<(String, String, i64, i64)> = match &prior {
         Some(src) => {
             let mut stmt = conn
                 .prepare(
-                    "SELECT section, name, planned_cents FROM budget_items \
-                     WHERE month = ?1 ORDER BY rowid ASC",
+                    "SELECT section, name, planned_cents, sort_order FROM budget_items \
+                     WHERE month = ?1 ORDER BY sort_order ASC, rowid ASC",
                 )
                 .map_err(|e| e.to_string())?;
             let rows = stmt
-                .query_map(params![src], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .query_map(params![src], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
                 .map_err(|e| e.to_string())?;
             let mut items = Vec::new();
             for row in rows {
@@ -1346,11 +1388,11 @@ fn ensure_month_conn(conn: &Connection, month: &str) -> Result<(), String> {
         params![month],
     )
     .map_err(|e| e.to_string())?;
-    for (section, name, planned) in prior_items {
+    for (section, name, planned, sort_order) in prior_items {
         conn.execute(
-            "INSERT INTO budget_items (id, month, section, name, planned_cents) \
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![budget_item_id(month, &section, &name), month, section, name, planned],
+            "INSERT INTO budget_items (id, month, section, name, sort_order, planned_cents) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![budget_item_id(month, &section, &name), month, section, name, sort_order, planned],
         )
         .map_err(|e| e.to_string())?;
     }
@@ -1417,13 +1459,90 @@ pub fn upsert_budget_item(
     let tx = begin_write_tx(conn)?;
     check_concept_free(&tx, month, section, name)?;
     ensure_month_conn(&tx, month)?;
+    // New concepts append at the end of their (month, section); updating an
+    // existing one keeps its manual position (ON CONFLICT never touches it).
+    let next = next_sort_order(&tx, month, section)?;
     tx.execute(
-        "INSERT INTO budget_items (id, month, section, name, planned_cents) \
-         VALUES (?1, ?2, ?3, ?4, ?5) \
+        "INSERT INTO budget_items (id, month, section, name, sort_order, planned_cents) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
          ON CONFLICT(id) DO UPDATE SET name = excluded.name, planned_cents = excluded.planned_cents",
-        params![budget_item_id(month, section, name), month, section, name, cents],
+        params![budget_item_id(month, section, name), month, section, name, next, cents],
     )
     .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())
+}
+
+/// Next free manual-order slot for a (month, section) group: merged/legacy
+/// rows may share values, so this is always MAX+1 (ties fall back to rowid).
+fn next_sort_order(conn: &Connection, month: &str, section: &str) -> Result<i64, String> {
+    conn.query_row(
+        "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM budget_items \
+         WHERE month = ?1 AND section = ?2",
+        params![month, section],
+        |r| r.get(0),
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// Persists the manual order of one section's concepts for a month. `names`
+/// must be exactly the stored concepts (compared normalized); any mismatch
+/// errors before writing anything.
+pub fn reorder_budget_items(
+    conn: &Connection,
+    month: &str,
+    section: &str,
+    names: &[String],
+) -> Result<(), String> {
+    validate_budget_month(month)?;
+    validate_budget_section(section)?;
+    let tx = begin_write_tx(conn)?;
+    ensure_month_conn(&tx, month)?;
+    let stored: Vec<(String, String)> = {
+        let mut stmt = tx
+            .prepare("SELECT id, name FROM budget_items WHERE month = ?1 AND section = ?2")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![month, section], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })
+            .map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.map_err(|e| e.to_string())?);
+        }
+        out
+    };
+    // Key by stored id: legacy rows may carry ids not derived from the name.
+    let stored_by_norm: std::collections::HashMap<String, String> = stored
+        .iter()
+        .map(|(id, n)| (normalize(n), id.clone()))
+        .collect();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut ordered_ids: Vec<String> = Vec::with_capacity(names.len());
+    for name in names {
+        let norm = normalize(name);
+        let Some(stored_id) = stored_by_norm.get(&norm) else {
+            return Err(format!("unknown budget concept for {month}/{section}: {name}"));
+        };
+        if !seen.insert(norm) {
+            return Err(format!("duplicate budget concept in order: {name}"));
+        }
+        ordered_ids.push(stored_id.clone());
+    }
+    if ordered_ids.len() != stored.len() {
+        return Err(format!(
+            "order for {month}/{section} must list all {} concepts (got {})",
+            stored.len(),
+            names.len()
+        ));
+    }
+    for (idx, id) in ordered_ids.iter().enumerate() {
+        tx.execute(
+            "UPDATE budget_items SET sort_order = ?1 WHERE id = ?2",
+            params![idx as i64, id],
+        )
+        .map_err(|e| e.to_string())?;
+    }
     tx.commit().map_err(|e| e.to_string())
 }
 
@@ -2143,10 +2262,20 @@ fn read_source_rows(path: &Path) -> Result<SourceRows, String> {
         }
     }
     if !table_columns(&src, "budget_items")?.is_empty() {
+        // Read in the source's manual order when it has `sort_order`
+        // (older backups fall back to insertion order).
+        let item_order = if table_columns(&src, "budget_items")?
+            .iter()
+            .any(|c| c == "sort_order")
+        {
+            "sort_order ASC, rowid ASC"
+        } else {
+            "rowid ASC"
+        };
         let mut stmt = src
-            .prepare(
-                "SELECT month, section, name, planned_cents FROM budget_items ORDER BY rowid ASC",
-            )
+            .prepare(&format!(
+                "SELECT month, section, name, planned_cents FROM budget_items ORDER BY {item_order}"
+            ))
             .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
@@ -2273,10 +2402,13 @@ pub fn merge_backup(conn: &Connection, path: &Path) -> Result<MergeReport, Strin
         if names.iter().any(|n| normalize(n) == normalize(name)) {
             report.budget_items_skipped += 1;
         } else {
+            // Merged concepts append after the destination's manual order,
+            // keeping their relative order from the source.
+            let next = next_sort_order(&tx, month, section)?;
             tx.execute(
-                "INSERT INTO budget_items (id, month, section, name, planned_cents) \
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![budget_item_id(month, section, name), month, section, name, planned_cents],
+                "INSERT INTO budget_items (id, month, section, name, sort_order, planned_cents) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![budget_item_id(month, section, name), month, section, name, next, planned_cents],
             )
             .map_err(|e| e.to_string())?;
             report.budget_items_inserted += 1;
@@ -2298,10 +2430,11 @@ pub fn merge_backup(conn: &Connection, path: &Path) -> Result<MergeReport, Strin
             .optional()
             .map_err(|e| e.to_string())?;
         if exists.is_none() {
+            let next = next_sort_order(&tx, month, "ingresos")?;
             tx.execute(
-                "INSERT INTO budget_items (id, month, section, name, planned_cents) \
-                 VALUES (?1, ?2, 'ingresos', 'Sueldo', ?3)",
-                params![budget_item_id(month, "ingresos", "Sueldo"), month, salary_cents],
+                "INSERT INTO budget_items (id, month, section, name, sort_order, planned_cents) \
+                 VALUES (?1, ?2, 'ingresos', 'Sueldo', ?3, ?4)",
+                params![budget_item_id(month, "ingresos", "Sueldo"), month, next, salary_cents],
             )
             .map_err(|e| e.to_string())?;
             report.budget_items_inserted += 1;
@@ -2611,6 +2744,11 @@ pub struct UiSettings {
     /// Which date imputes a transaction to a month in the desktop app:
     /// "real" (bank date) | "effective" (effective_date, fallback real)
     pub date_mode: String,
+    /// Per-section concept sort in Presupuesto: section -> "manual" |
+    /// "planned-desc" | "planned-asc" | "real-desc" | "real-asc" | "name-asc".
+    /// Missing section = "manual". Sorting is a view; only "manual" persists
+    /// an order (see `reorder_budget_items`).
+    pub budget_sort: std::collections::HashMap<String, String>,
 }
 
 impl Default for UiSettings {
@@ -2623,6 +2761,7 @@ impl Default for UiSettings {
             last_tab: "presupuesto".to_string(),
             headline_mode: "real".to_string(),
             date_mode: "real".to_string(),
+            budget_sort: std::collections::HashMap::new(),
         }
     }
 }
@@ -2650,6 +2789,17 @@ pub fn validate_ui_settings(settings: &UiSettings) -> Result<(), String> {
     }
     if !matches!(settings.date_mode.as_str(), "real" | "effective") {
         return Err(format!("invalid date_mode: {}", settings.date_mode));
+    }
+    for (section, mode) in &settings.budget_sort {
+        if !matches!(section.as_str(), "ingresos" | "needs" | "wants" | "savings") {
+            return Err(format!("invalid budget_sort section: {section}"));
+        }
+        if !matches!(
+            mode.as_str(),
+            "manual" | "planned-desc" | "planned-asc" | "real-desc" | "real-asc" | "name-asc"
+        ) {
+            return Err(format!("invalid budget_sort mode for {section}: {mode}"));
+        }
     }
     Ok(())
 }
@@ -2724,6 +2874,7 @@ mod tests {
             last_tab: "movimientos".to_string(),
             headline_mode: "plan".to_string(),
             date_mode: "effective".to_string(),
+            budget_sort: Default::default(),
         };
         assert_eq!(UiSettings::default().headline_mode, "real");
         assert_eq!(UiSettings::default().date_mode, "real");
@@ -3271,6 +3422,147 @@ mod tests {
         assert_eq!(otros[0].planned_cents, 10000);
         assert_eq!(otros[0].real_cents, 1500); // propio + sin concepto, fusionados
         assert_eq!(otros[0].movements.len(), 2);
+    }
+
+    fn section_names(c: &Connection, month: &str, section: &str) -> Vec<String> {
+        budget_view(c, month)
+            .unwrap()
+            .items
+            .iter()
+            .filter(|i| i.section == section)
+            .map(|i| i.name.clone())
+            .collect()
+    }
+
+    #[test]
+    fn reorder_budget_items_changes_view_order_and_new_items_append() {
+        let c = open_db_in_memory();
+        for name in ["Alquiler", "Comida", "IBI"] {
+            upsert_budget_item(&c, "2026-12", "needs", name, "10").unwrap();
+        }
+        reorder_budget_items(&c, "2026-12", "needs", &["IBI".into(), "Alquiler".into(), "Comida".into()]).unwrap();
+        assert_eq!(section_names(&c, "2026-12", "needs"), ["IBI", "Alquiler", "Comida"]);
+        // Editing an amount does not move the item; a new one appends last.
+        upsert_budget_item(&c, "2026-12", "needs", "Comida", "20").unwrap();
+        upsert_budget_item(&c, "2026-12", "needs", "Seguros", "10").unwrap();
+        assert_eq!(
+            section_names(&c, "2026-12", "needs"),
+            ["IBI", "Alquiler", "Comida", "Seguros"]
+        );
+        // Copying the plan to a new month keeps the manual order.
+        upsert_budget_item(&c, "2027-01", "wants", "Extra", "1").unwrap();
+        assert_eq!(
+            section_names(&c, "2027-01", "needs"),
+            ["IBI", "Alquiler", "Comida", "Seguros"]
+        );
+    }
+
+    #[test]
+    fn reorder_budget_items_rejects_mismatch_without_writing() {
+        let c = open_db_in_memory();
+        upsert_budget_item(&c, "2026-12", "needs", "Alquiler", "10").unwrap();
+        upsert_budget_item(&c, "2026-12", "needs", "Comida", "10").unwrap();
+        for bad in [
+            vec!["Alquiler".to_string()],
+            vec!["Alquiler".to_string(), "Comida".to_string(), "IBI".to_string()],
+            vec!["Alquiler".to_string(), "Alquiler".to_string()],
+            vec!["Comida".to_string(), "Nope".to_string()],
+        ] {
+            assert!(reorder_budget_items(&c, "2026-12", "needs", &bad).is_err());
+        }
+        assert!(reorder_budget_items(&c, "2026-12", "nope", &["Alquiler".into(), "Comida".into()]).is_err());
+        assert!(reorder_budget_items(&c, "2026-13", "needs", &["Alquiler".into(), "Comida".into()]).is_err());
+        assert_eq!(section_names(&c, "2026-12", "needs"), ["Alquiler", "Comida"]);
+    }
+
+    #[test]
+    fn sort_order_migration_backfills_from_rowid_without_changing_order() {
+        let path = std::env::temp_dir().join(format!(
+            "neifinance-core-test-sort-order-{}.db",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        {
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch(
+                "CREATE TABLE transactions(\
+                     id TEXT PRIMARY KEY, fingerprint TEXT UNIQUE NOT NULL, date TEXT NOT NULL, \
+                     type TEXT NOT NULL, amount_cents INTEGER NOT NULL, category TEXT NOT NULL, \
+                     note TEXT NOT NULL DEFAULT '', source TEXT NOT NULL, created_at TEXT NOT NULL, \
+                     effective_date TEXT, section TEXT); \
+                 CREATE TABLE budget_months(month TEXT PRIMARY KEY); \
+                 CREATE TABLE budget_items(\
+                     id TEXT PRIMARY KEY, month TEXT NOT NULL, section TEXT NOT NULL, \
+                     name TEXT NOT NULL, planned_cents INTEGER NOT NULL CHECK(planned_cents>=0));",
+            )
+            .unwrap();
+            c.execute("INSERT INTO budget_months VALUES ('2026-12')", []).unwrap();
+            for (id, name) in [("a", "IBI"), ("b", "Alquiler"), ("c", "Comida")] {
+                c.execute(
+                    "INSERT INTO budget_items VALUES (?1, '2026-12', 'needs', ?2, 1000)",
+                    params![id, name],
+                )
+                .unwrap();
+            }
+        }
+        let c = open_db(&path).unwrap();
+        assert_eq!(section_names(&c, "2026-12", "needs"), ["IBI", "Alquiler", "Comida"]);
+        reorder_budget_items(&c, "2026-12", "needs", &["Comida".into(), "IBI".into(), "Alquiler".into()]).unwrap();
+        assert_eq!(section_names(&c, "2026-12", "needs"), ["Comida", "IBI", "Alquiler"]);
+        drop(c);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn merge_appends_items_after_existing_in_source_order() {
+        let dir = backup_temp_dir("merge-order");
+        let dest_path = dir.join("dest.db");
+        let src_path = dir.join("src.db");
+        {
+            let c = open_db(&dest_path).unwrap();
+            upsert_budget_item(&c, "2026-12", "needs", "Alquiler", "750").unwrap();
+            upsert_budget_item(&c, "2026-12", "needs", "Comida", "300").unwrap();
+            reorder_budget_items(&c, "2026-12", "needs", &["Comida".into(), "Alquiler".into()]).unwrap();
+        }
+        {
+            let c = open_db(&src_path).unwrap();
+            upsert_budget_item(&c, "2026-12", "needs", "Alquiler", "999").unwrap();
+            upsert_budget_item(&c, "2026-12", "needs", "Hipoteca", "100").unwrap();
+            upsert_budget_item(&c, "2026-12", "needs", "IBI", "40").unwrap();
+            reorder_budget_items(&c, "2026-12", "needs", &["IBI".into(), "Hipoteca".into(), "Alquiler".into()]).unwrap();
+        }
+        let dest = open_db(&dest_path).unwrap();
+        merge_backup(&dest, &src_path).unwrap();
+        assert_eq!(
+            section_names(&dest, "2026-12", "needs"),
+            ["Comida", "Alquiler", "IBI", "Hipoteca"]
+        );
+        drop(dest);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ui_settings_budget_sort_defaults_legacy_and_rejects_invalid() {
+        let dir = std::env::temp_dir().join(format!("neifinance-ui-sort-test-{}", std::process::id()));
+        let path = dir.join("ui-settings.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // Legacy file without budget_sort loads empty (every section manual).
+        std::fs::write(&path, r#"{"theme":"dark"}"#).unwrap();
+        let legacy = load_ui_settings_from(&path).unwrap();
+        assert!(legacy.budget_sort.is_empty());
+        let mut custom = UiSettings::default();
+        custom.budget_sort.insert("needs".to_string(), "real-desc".to_string());
+        save_ui_settings_to(&path, &custom).unwrap();
+        assert_eq!(load_ui_settings_from(&path).unwrap(), custom);
+        for bad in [
+            { let mut s = custom.clone(); s.budget_sort.insert("needs".into(), "random".into()); s },
+            { let mut s = custom.clone(); s.budget_sort.insert("nope".into(), "manual".into()); s },
+        ] {
+            assert!(save_ui_settings_to(&path, &bad).is_err());
+            assert_eq!(load_ui_settings_from(&path).unwrap(), custom);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

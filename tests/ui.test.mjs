@@ -359,6 +359,35 @@ test("text selection stands out: accent background with accent-ink text, no mute
   assert.ok(!html.includes("--selection"), "unused --selection tokens must be gone");
 });
 
+const sortMatch = html.match(/function sortBudgetItems\(items, mode\) \{[\s\S]*?\n  \}/);
+assert.ok(sortMatch, "sortBudgetItems not found in ui/index.html");
+const sortBudgetItems = new Function(`${sortMatch[0]}; return sortBudgetItems;`)();
+
+test("sortBudgetItems: modes ordenan una copia y «Otros» sintético va siempre último", () => {
+  const items = [
+    { name: "Comida", planned_cents: 30000, real_cents: 10000 },
+    { name: "Otros", planned_cents: 0, real_cents: 500000, synthetic: true },
+    { name: "Alquiler", planned_cents: 10000, real_cents: 90000 },
+    { name: "IBI", planned_cents: 20000, real_cents: 20000 },
+  ];
+  const names = (mode) => sortBudgetItems(items, mode).map((i) => i.name);
+  assert.deepEqual(names("manual"), ["Comida", "Alquiler", "IBI", "Otros"]);
+  assert.deepEqual(names("planned-desc"), ["Comida", "IBI", "Alquiler", "Otros"]);
+  assert.deepEqual(names("planned-asc"), ["Alquiler", "IBI", "Comida", "Otros"]);
+  assert.deepEqual(names("real-desc"), ["Alquiler", "IBI", "Comida", "Otros"]);
+  assert.deepEqual(names("real-asc"), ["Comida", "IBI", "Alquiler", "Otros"]);
+  assert.deepEqual(names("name-asc"), ["Alquiler", "Comida", "IBI", "Otros"]);
+  // No muta la lista de entrada.
+  assert.deepEqual(items.map((i) => i.name), ["Comida", "Otros", "Alquiler", "IBI"]);
+});
+
+test("ordenar conceptos: invoke reorder_budget_items, persistencia budget_sort e icono drag-handle", () => {
+  assert.ok(html.includes('"reorder_budget_items"'), "manual reorder must invoke reorder_budget_items");
+  assert.ok(html.includes("budget_sort"), "sort mode must persist in ui settings (budget_sort)");
+  assert.ok(html.includes("drag-handle"), "rows need the polyvalent drag handle");
+  assert.ok(html.includes("Orden:"), "section footer needs the Orden selector label");
+});
+
 test("formatCents formats cents as es-ES euros text", () => {
   assert.equal(formatCents(0), "0,00 €");
   assert.equal(formatCents(5), "0,05 €");

@@ -6,6 +6,7 @@ use neifinance_core::{
     delete_equivalence as core_delete_eq, delete_portfolio_item as core_delete_portfolio_item,
     list_equivalences as core_list_eq, list_transactions as core_list, open_db,
     parse_amount_to_cents, portfolio_view as core_portfolio_view,
+    reorder_budget_items as core_reorder_items,
     set_bucket_targets as core_set_bucket_targets,
     summary as core_summary, update_portfolio_item as core_update_portfolio_item,
     upsert_budget_item as core_upsert_item, upsert_equivalence as core_upsert_eq,
@@ -123,6 +124,17 @@ fn delete_budget_item(month: String, section: String, name: String) -> Result<()
     validate_non_empty(&name, "concept name must not be empty")?;
     let conn = open_db(&db_path())?;
     core_delete_item(&conn, &month, &section, &name)
+}
+
+#[tauri::command]
+fn reorder_budget_items(month: String, section: String, names: Vec<String>) -> Result<(), String> {
+    validate_budget_month(&month)?;
+    validate_budget_section(&section)?;
+    for name in &names {
+        validate_non_empty(name, "concept name must not be empty")?;
+    }
+    let conn = open_db(&db_path())?;
+    core_reorder_items(&conn, &month, &section, &names)
 }
 
 #[tauri::command]
@@ -290,6 +302,7 @@ fn main() {
             set_bucket_targets,
             upsert_budget_item,
             delete_budget_item,
+            reorder_budget_items,
             apply_actuals_to_plan,
             list_equivalences,
             upsert_equivalence,
