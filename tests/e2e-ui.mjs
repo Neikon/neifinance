@@ -73,21 +73,21 @@ function mockBridge() {
   const budgetItems = [
     { section: "ingresos", name: "Sueldo", planned_cents: 180000, real_cents: 0, synthetic: false, movements: [] },
     { section: "needs", name: "Exceso", planned_cents: 1000, real_cents: 2500, synthetic: false, movements: [
-      { id: "t7", date: "2026-12-02", kind: "expense", category: "Exceso", note: "Extra", amount_cents: 2500, effective_date: null } ] },
+      { id: "t7", date: "2026-12-02", kind: "expense", concept: "Exceso", category: "Exceso", note: "Extra", amount_cents: 2500, effective_date: null } ] },
     { section: "needs", name: "Comida", planned_cents: 5000, real_cents: 4120, synthetic: false, movements: [] },
     { section: "wants", name: "Ocio", planned_cents: 15000, real_cents: 6590, synthetic: false, movements: [
-      { id: "t5", date: "2026-12-06", kind: "expense", category: "Ocio", note: "Cine", amount_cents: 2400, effective_date: null },
-      { id: "t6", date: "2026-12-14", kind: "expense", category: "Ocio", note: "Terraza", amount_cents: 4190, effective_date: null } ] }];
+      { id: "t5", date: "2026-12-06", kind: "expense", concept: "CINE YORCA", category: "Ocio", note: "Cine", amount_cents: 2400, effective_date: null },
+      { id: "t6", date: "2026-12-14", kind: "expense", concept: "BAR PLAZA", category: "Ocio", note: "Terraza", amount_cents: 4190, effective_date: null } ] }];
   const mockTxs = [
-    { id: "t1", date: "2026-12-10", kind: "expense", amount_cents: 4120, category: "Supermercado", note: "", effective_date: null, source: "manual", created_at: "2026-12-10T00:00:00.000Z" },
-    { id: "t2", date: "2026-12-03", kind: "income", amount_cents: 10000, category: "telefono", note: "móvil", effective_date: null, section: "non_countable", source: "manual", created_at: "2026-12-03T00:00:00.000Z" },
-    { id: "t3", date: "2026-12-04", kind: "expense", amount_cents: 9700, category: "telefono", note: "móvil", effective_date: null, section: "non_countable", source: "manual", created_at: "2026-12-04T00:00:00.000Z" },
-    { id: "t0", date: "2026-11-29", kind: "income", amount_cents: 180000, category: "Sueldo", note: "Nómina diciembre", effective_date: "2026-12-01", section: "ingresos", source: "agent", created_at: "2026-11-29T00:00:00.000Z" },
-    { id: "t5", date: "2026-12-06", kind: "expense", amount_cents: 2400, category: "Ocio", note: "Cine", effective_date: null, section: "wants", source: "agent", created_at: "2026-12-06T00:00:00.000Z" },
-    { id: "t6", date: "2026-12-14", kind: "expense", amount_cents: 4190, category: "Ocio", note: "Terraza", effective_date: null, section: "wants", source: "agent", created_at: "2026-12-14T00:00:00.000Z" },
-    { id: "t7", date: "2026-12-02", kind: "expense", amount_cents: 2500, category: "Exceso", note: "Extra", effective_date: null, section: "needs", source: "agent", created_at: "2026-12-02T00:00:00.000Z" },
-    { id: "t8", date: "2026-12-05", kind: "expense", amount_cents: 1000, category: "Comercio raro", note: "Compra A", effective_date: null, section: null, source: "agent", created_at: "2026-12-05T00:00:00.000Z" },
-    { id: "t9", date: "2026-12-09", kind: "expense", amount_cents: 234, category: "Comercio raro", note: "Compra B", effective_date: null, section: null, source: "agent", created_at: "2026-12-09T00:00:00.000Z" },
+    { id: "t1", date: "2026-12-10", kind: "expense", amount_cents: 4120, concept: "Supermercado", category: null, note: "", effective_date: null, source: "manual", created_at: "2026-12-10T00:00:00.000Z" },
+    { id: "t2", date: "2026-12-03", kind: "income", amount_cents: 10000, concept: "telefono", category: null, note: "móvil", effective_date: null, section: "non_countable", source: "manual", created_at: "2026-12-03T00:00:00.000Z" },
+    { id: "t3", date: "2026-12-04", kind: "expense", amount_cents: 9700, concept: "telefono", category: null, note: "móvil", effective_date: null, section: "non_countable", source: "manual", created_at: "2026-12-04T00:00:00.000Z" },
+    { id: "t0", date: "2026-11-29", kind: "income", amount_cents: 180000, concept: "NOMINA EMPRESA SL", category: "Sueldo", note: "Nómina diciembre", effective_date: "2026-12-01", section: "ingresos", source: "agent", created_at: "2026-11-29T00:00:00.000Z" },
+    { id: "t5", date: "2026-12-06", kind: "expense", amount_cents: 2400, concept: "CINE YORCA", category: "Ocio", note: "Cine", effective_date: null, section: "wants", source: "agent", created_at: "2026-12-06T00:00:00.000Z" },
+    { id: "t6", date: "2026-12-14", kind: "expense", amount_cents: 4190, concept: "BAR PLAZA", category: "Ocio", note: "Terraza", effective_date: null, section: "wants", source: "agent", created_at: "2026-12-14T00:00:00.000Z" },
+    { id: "t7", date: "2026-12-02", kind: "expense", amount_cents: 2500, concept: "Exceso", category: "Exceso", note: "Extra", effective_date: null, section: "needs", source: "agent", created_at: "2026-12-02T00:00:00.000Z" },
+    { id: "t8", date: "2026-12-05", kind: "expense", amount_cents: 1000, concept: "Comercio raro", category: null, note: "Compra A", effective_date: null, section: null, source: "agent", created_at: "2026-12-05T00:00:00.000Z" },
+    { id: "t9", date: "2026-12-09", kind: "expense", amount_cents: 234, concept: "Comercio raro", category: null, note: "Compra B", effective_date: null, section: null, source: "agent", created_at: "2026-12-09T00:00:00.000Z" },
   ];
   window.__invokeCalls = [];
   async function invoke(cmd, args = {}) {
@@ -175,7 +175,7 @@ function mockBridge() {
         const sueldoReal = uiSettings.date_mode === "effective" ? 180000 : 0;
         const items = budgetItems.map((i) => i.name === "Sueldo"
           ? { ...i, real_cents: sueldoReal, movements: sueldoReal ? [
-              { id: "t0", date: "2026-11-29", kind: "income", category: "Sueldo", note: "Nómina diciembre", amount_cents: 180000, effective_date: "2026-12-01" } ] : [] }
+              { id: "t0", date: "2026-11-29", kind: "income", concept: "NOMINA EMPRESA SL", category: "Sueldo", note: "Nómina diciembre", amount_cents: 180000, effective_date: "2026-12-01" } ] : [] }
           : { ...i, synthetic: false });
         return {
           month: args.month || "2026-12",
@@ -183,13 +183,13 @@ function mockBridge() {
           items,
           buckets: [bucket("needs"), bucket("wants"), bucket("savings")],
           unassigned: [
-            { id: "t8", date: "2026-12-05", kind: "expense", category: "Comercio raro", note: "Compra A", amount_cents: 1000, effective_date: null },
-            { id: "t9", date: "2026-12-09", kind: "expense", category: "Comercio raro", note: "Compra B", amount_cents: 234, effective_date: null } ],
+            { id: "t8", date: "2026-12-05", kind: "expense", concept: "Comercio raro", category: null, note: "Compra A", amount_cents: 1000, effective_date: null },
+            { id: "t9", date: "2026-12-09", kind: "expense", concept: "Comercio raro", category: null, note: "Compra B", amount_cents: 234, effective_date: null } ],
           non_countable: {
             income_cents: 10000, expense_cents: 9700, difference_cents: 300,
             movements: [
-              { id: "t2", date: "2026-12-03", kind: "income", category: "telefono", note: "móvil", amount_cents: 10000, effective_date: null },
-              { id: "t3", date: "2026-12-04", kind: "expense", category: "telefono", note: "móvil", amount_cents: 9700, effective_date: null },
+              { id: "t2", date: "2026-12-03", kind: "income", concept: "telefono", category: null, note: "móvil", amount_cents: 10000, effective_date: null },
+              { id: "t3", date: "2026-12-04", kind: "expense", concept: "telefono", category: null, note: "móvil", amount_cents: 9700, effective_date: null },
             ],
           },
         };
@@ -278,7 +278,7 @@ try {
     }));
   // Lápiz en el detalle: salta a Movimientos con la edición de ese movimiento
   // ya abierta en su fila (destellada), sin pasar por el botón Editar de allí.
-  await ocioDetail.getByRole("button", { name: /Editar movimiento Ocio 24,00/ }).click();
+  await ocioDetail.getByRole("button", { name: /Editar movimiento CINE YORCA 24,00/ }).click();
   await page.waitForFunction(() => document.querySelector('[data-tx-id="t5"].mov-goto-flash'));
   check("sección con un solo concepto ocupa el ancho completo (sin cap)",
     await page.evaluate(() => {
@@ -288,7 +288,8 @@ try {
     }));
   check("el lápiz del detalle abre la edición en Movimientos",
     ((await page.locator('#list tr[data-tx-id="t5"]').getAttribute("class")) || "").includes("mov-goto-flash")
-    && (await page.locator('[aria-label="Categoría del extracto"]').inputValue()) === "Ocio"
+    && (await page.locator('[aria-label="Concepto (del extracto)"]').inputValue()) === "CINE YORCA"
+    && (await page.locator('[aria-label="Categoría"]').inputValue()) === "Ocio"
     && (await page.locator('[aria-label="Sección"]').inputValue()) === "wants"
     && (await page.locator('[aria-label="Importe en euros"]').inputValue()) === "24,00");
   await page.locator('#list tr[data-tx-id="t5"]').getByRole("button", { name: "Cancelar" }).click();
@@ -479,7 +480,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-tx-id="t2"].mov-goto-flash'));
   check("el lápiz de No contable salta mostrándolos y editando el movimiento",
     await page.locator("#tx-show-non-countable").isChecked()
-    && (await page.locator('[aria-label="Categoría del extracto"]').inputValue()) === "telefono");
+    && (await page.locator('[aria-label="Concepto (del extracto)"]').inputValue()) === "telefono");
   await page.locator('#list tr[data-tx-id="t2"]').getByRole("button", { name: "Cancelar" }).click();
   await page.click("#tx-show-non-countable");
   await page.click('[data-tab="presupuesto"]');
@@ -569,22 +570,22 @@ try {
     !document.querySelector("#list")?.textContent.includes("Sueldo"));
   check("al apagarlo vuelve a mandar la fecha real", true);
 
-  // Enter en la categoría al editar completa la sugerencia del datalist
-  // («suel» → «Sueldo») sin guardar; el segundo Enter sí guarda.
+  // Enter en el concepto al editar completa la sugerencia del datalist
+  // («nom» → «NOMINA EMPRESA SL») sin guardar; el segundo Enter sí guarda.
   const movRow = page.locator('#list tr[data-tx-id="t1"]');
   await movRow.getByRole("button", { name: "Editar" }).click();
-  const catIn = page.locator('[aria-label="Categoría del extracto"]');
-  await catIn.fill("suel");
+  const catIn = page.locator('[aria-label="Concepto (del extracto)"]');
+  await catIn.fill("nom");
   await catIn.press("Enter");
-  check("Enter en categoría completa la sugerencia sin guardar",
-    (await catIn.inputValue()) === "Sueldo"
+  check("Enter en concepto completa la sugerencia sin guardar",
+    (await catIn.inputValue()) === "NOMINA EMPRESA SL"
     && await page.getByRole("button", { name: "Guardar" }).isVisible()
     && !(await page.evaluate(() => window.__invokeCalls)).some((c) => c.cmd === "update_transaction"));
   await catIn.press("Enter");
   await page.waitForFunction(() =>
-    window.__invokeCalls.some((c) => c.cmd === "update_transaction" && c.args.input.category === "Sueldo"));
-  check("el segundo Enter guarda con la categoría completada", true);
-  await page.waitForFunction(() => !document.querySelector('[aria-label="Categoría del extracto"]'));
+    window.__invokeCalls.some((c) => c.cmd === "update_transaction" && c.args.input.concept === "NOMINA EMPRESA SL"));
+  check("el segundo Enter guarda con el concepto completado", true);
+  await page.waitForFunction(() => !document.querySelector('[aria-label="Concepto (del extracto)"]'));
 
   await page.click('[data-tab="presupuesto"]');
   await page.waitForFunction(() => {

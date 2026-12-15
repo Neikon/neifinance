@@ -47,7 +47,8 @@ test("round-2 fix ids: bulk bar, headline cta, apply confirm, filters, help", ()
   for (const id of [
     "headline-salary-cta", "apply-confirm", "apply-confirm-text", "apply-confirm-btn",
     "apply-cancel-btn", "objectives-note", "tx-month-filter", "tx-section-filter", "tx-search",
-    "load-more", "category-list", "eq-pattern-list", "eq-concept-list",
+    "load-more", "concept-list", "eq-pattern-list", "eq-category-list",
+    "tx-category", "tx-category-filter", "concept",
     "equivalence-error", "equivalence-dup-warning", "add-error", "message-dismiss",
   ]) {
     assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
@@ -313,9 +314,9 @@ test("datalist suggestion: Enter completes the match instead of saving the parti
   assert.ok(block, "pickDatalistSuggestion helpers not found in ui/index.html");
   const pick = new Function(`${block[0]}; return pickDatalistSuggestion;`)();
   const stub = (values) => {
-    globalThis.document = { getElementById: (id) => (id === "category-list" ? { options: values.map((value) => ({ value })) } : null) };
+    globalThis.document = { getElementById: (id) => (id === "concept-list" ? { options: values.map((value) => ({ value })) } : null) };
   };
-  const input = (value, extra = {}) => ({ value, getAttribute: (n) => (n === "list" ? "category-list" : null), removeAttribute() {}, ...extra });
+  const input = (value, extra = {}) => ({ value, getAttribute: (n) => (n === "list" ? "concept-list" : null), removeAttribute() {}, ...extra });
   stub(["Supermercado", "Ocio", "No contable"]);
   // Partial text completed with the (first) datalist match, no save yet.
   const oc = input("oc");
@@ -352,6 +353,27 @@ test("sección en movimientos: columna, selector en alta/edición y payload con 
   assert.ok(html.includes('ingresos: "Ingresos"'), "ingresos label missing");
   assert.ok(!html.includes('value="income_extra"'), "income_extra must be gone from the UI selects");
   assert.ok(!html.includes('value="salary"'), "salary pseudo-section must be gone from the UI selects");
+});
+
+test("categoría/concepto: columnas renombradas, payloads y validación por fecha efectiva", () => {
+  const theadStart = html.indexOf('<th scope="col">Fecha</th>');
+  const thead = html.slice(theadStart, html.indexOf("</thead>", theadStart));
+  const cols = ["Sección", "Categoría", "Concepto", "Nota"].map((c) => thead.indexOf(`>${c}<`));
+  assert.ok(cols.every((i) => i >= 0) && cols[0] < cols[1] && cols[1] < cols[2] && cols[2] < cols[3],
+    "movements columns must read Sección · Categoría · Concepto · Nota");
+  assert.ok(!html.includes("Categoría del extracto"), "old bank-column label must be gone");
+  assert.ok(!html.includes('id="category-list"'), "old datalist id must be gone");
+  assert.ok(html.includes("concept: conceptText"), "add form must send concept");
+  assert.ok(html.includes("concept: conceptIn.value"), "row edit must send concept");
+  assert.ok(html.includes("category: categoryVal"), "add/edit must send the budget category");
+  assert.ok(html.includes("function fillCategorySelect"), "category select builder missing");
+  assert.ok(html.includes("function categoryMonthOf"), "effective-month category resolution missing");
+  assert.ok(html.includes("+ Nueva categoría…"), "new-category escape hatch missing");
+  assert.ok(html.includes('"__new"'), "new-category sentinel missing");
+  assert.ok(html.includes('"+ categoría"'), "Presupuesto add buttons must read + categoría");
+  assert.ok(!html.includes('"+ concepto"'), "budget concepto buttons must be gone");
+  assert.ok(html.includes("id=\"tx-category-filter\""), "category filter missing");
+  assert.ok(html.includes("no existe en el plan de esa sección"), "plainError must explain unknown categories");
 });
 
 test("text selection stands out: accent background with accent-ink text, no muted --selection token", () => {

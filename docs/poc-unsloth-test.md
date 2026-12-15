@@ -116,7 +116,7 @@ Veredicto: ☑ PoC OK (aceptada por el autor, 2026-12-09) · ☐ Falla el servid
 
   ```bash
   sqlite3 ~/.var/app/io.github.Neikon.NeiFinance/data/neifinance/neifinance.db \
-    'SELECT date, type, amount_cents, category, note, source FROM transactions;'
+    'SELECT date, type, amount_cents, concept, category, note, source FROM transactions;'
   ```
 
   Debe aparecer la fila de Supermercado con `amount_cents = 1250`. Si
@@ -149,23 +149,28 @@ El servidor MCP expone 19 herramientas: las 4 de la PoC (`ping`,
 `update_portfolio_item`, `delete_portfolio_item`).
 
 Flujo típico con un extracto: el agente da de alta los movimientos con
-`add_transaction` (la categoría = texto del extracto, p. ej. `SEGCAIXA`, y
-`section` = `ingresos|needs|wants|savings|non_countable` según su criterio;
+`add_transaction` (el `concept` = texto del extracto, p. ej. `SEGCAIXA`;
+`category` = la categoría del plan en su sección, que debe existir en el
+plan del mes de la fecha efectiva —se crea antes con
+`upsert_budget_item`—; y `section` =
+`ingresos|needs|wants|savings|non_countable` según su criterio;
 sin sección quedan «sin asignar»). `list_unassigned`/`get_budget` muestran
 los movimientos sin sección del mes; asignar es `update_transaction`
-poniendo solo la `section` (el `id` no cambia: la sección no entra en la
-huella). Si la categoría no casa con ningún concepto del plan de su
-sección, el movimiento suma en la fila sintética «Otros» de esa sección.
-«Sueldo» es un concepto normal de Ingresos (con `upsert_budget_item`); ya
+poniendo solo la `section` y/o la `category` (el `id` no cambia: ni la
+sección ni la categoría entran en la huella). Sin categoría, el movimiento
+suma en la fila sintética «Otros» de su sección.
+«Sueldo» es una categoría normal de Ingresos (con `upsert_budget_item`); ya
 no hay `set_salary` ni campos `salary_*`. `upsert_equivalence` mantiene a
-mano la tabla de equivalencias (memoria del agente: la app no clasifica
+mano la tabla de equivalencias (patrón sobre el `concept` →
+`category` destino; memoria del agente: la app no clasifica
 con ella), y `apply_actuals_to_plan(month)` fija la cantidad planificada
-solo de los conceptos con real > 0 a su total real del mes (botón
-«Convertir datos reales en plan» en la pestaña Presupuesto). Los
+solo de las categorías con real > 0 a su total real del mes (botón
+«Convertir a plan» en la pestaña Presupuesto). Los
 porcentajes objetivo de los buckets (por defecto 50/30/20, suma exacta
 100) se editan solo desde Ajustes de la app; `get_budget` los refleja en
 `buckets[].target_pct`. Los movimientos de la sección «No contable»
-(dinero que entra y sale sin ser del usuario; la categoría es libre, p. ej.
+(dinero que entra y sale sin ser del usuario; sin categoría, el concepto
+es libre, p. ej.
 `telefono`) no cuentan en ningún total: `get_summary` los excluye y
 `get_budget` los devuelve aparte en `non_countable`
 (income_cents/expense_cents/difference_cents del mes y sus movimientos),

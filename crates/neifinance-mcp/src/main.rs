@@ -93,7 +93,7 @@ struct MonthRequiredParams {
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 struct UpsertEquivalenceParams {
     pattern: String,
-    concept_name: String,
+    category: String,
     section: String,
 }
 
@@ -109,7 +109,12 @@ struct UpdateTransactionParams {
     date: String,
     kind: String,
     amount: String,
-    category: String,
+    /// Bank-statement concept text
+    concept: String,
+    /// Budget category (must exist in the section's plan for the
+    /// effective-date month); omit/null = no category
+    #[serde(default)]
+    category: Option<String>,
     #[serde(default)]
     note: String,
     /// Optional effective date (YYYY-MM-DD): month this transaction counts
@@ -135,7 +140,9 @@ struct RestoreTransactionParams {
     date: String,
     kind: String,
     amount_cents: i64,
-    category: String,
+    concept: String,
+    #[serde(default)]
+    category: Option<String>,
     #[serde(default)]
     note: String,
     #[serde(default)]
@@ -181,7 +188,7 @@ impl NeiFinance {
         "pong".to_string()
     }
 
-    #[tool(description = "Add an income/expense transaction. Optional effective_date (YYYY-MM-DD) sets the month it counts in when the app imputes by effective date; dedupe always keys on date. Optional section (ingresos|needs|wants|savings|non_countable; omit = unassigned) must be coherent with kind. Returns JSON {\"id\": ..., \"inserted\": bool}; a repeated transaction returns inserted:false with the existing id.")]
+    #[tool(description = "Add an income/expense transaction. `concept` is the bank-statement text (required, part of dedupe). Optional `category` is a Presupuesto category of `section`: it must already exist in that section's plan for the effective-date month (effective_date, else date), create it first with upsert_budget_item; omit = no category («Otros»). Optional effective_date (YYYY-MM-DD) sets the month it counts in when the app imputes by effective date; dedupe always keys on date. Optional section (ingresos|needs|wants|savings|non_countable; omit = unassigned) must be coherent with kind, and a category requires one of the four budget sections. Returns JSON {\"id\": ..., \"inserted\": bool}; a repeated transaction returns inserted:false with the existing id.")]
     fn add_transaction(&self, Parameters(p): Parameters<NewTx>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             let tx = p;
@@ -195,7 +202,7 @@ impl NeiFinance {
         })())
     }
 
-    #[tool(description = "Update an existing transaction by id, replacing date/kind/amount/category/note/effective_date/section (omit effective_date or section to clear it). Returns the updated transaction as JSON (its id is the fingerprint and changes with the content, except when only the section changes). Fails without writing if the result would duplicate another transaction.")]
+    #[tool(description = "Update an existing transaction by id, replacing date/kind/amount/concept/category/note/effective_date/section (omit effective_date, section or category to clear it; a category must exist in the section's effective-month plan). Returns the updated transaction as JSON (its id is the fingerprint and changes with the content, except when only the section or category changes). Fails without writing if the result would duplicate another transaction.")]
     fn update_transaction(&self, Parameters(p): Parameters<UpdateTransactionParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             validate_non_empty(&p.id, "transaction id must not be empty")?;
@@ -203,6 +210,7 @@ impl NeiFinance {
                 date: p.date.clone(),
                 kind: p.kind.clone(),
                 amount: p.amount.clone(),
+                concept: p.concept.clone(),
                 category: p.category.clone(),
                 note: p.note.clone(),
                 effective_date: p.effective_date.clone(),
@@ -227,6 +235,7 @@ impl NeiFinance {
                 "date": t.date,
                 "kind": t.kind,
                 "amount_cents": t.amount_cents,
+                "concept": t.concept,
                 "category": t.category,
                 "note": t.note,
                 "effective_date": t.effective_date,
@@ -247,6 +256,7 @@ impl NeiFinance {
                     date: p.date.clone(),
                     kind: p.kind.clone(),
                     amount_cents: p.amount_cents,
+                    concept: p.concept.clone(),
                     category: p.category.clone(),
                     note: p.note.clone(),
                     source: p.source.clone(),
@@ -276,6 +286,7 @@ impl NeiFinance {
                         "date": t.date,
                         "kind": t.kind,
                         "amount_cents": t.amount_cents,
+                        "concept": t.concept,
                         "category": t.category,
                         "note": t.note,
                         "effective_date": t.effective_date,
@@ -302,7 +313,7 @@ impl NeiFinance {
         })())
     }
 
-    #[tool(description = "Budget view for a month as JSON (default: current month): planned income, items by section (ingresos|needs|wants|savings, including a synthetic zero-plan 'Otros' item per section for sectioned movements without a concept), percentage buckets (target_pct, default 50/30/20, editable in the app's Settings), flat unassigned movements (no section) and the non_countable section apart")]
+    #[tool(description = "Budget view for a month as JSON (default: current month): planned income, items by section (ingresos|needs|wants|savings; each item is a category with its contributing movements carrying concept/category/note, including a synthetic zero-plan 'Otros' item per section for sectioned movements without a category), percentage buckets (target_pct, default 50/30/20, editable in the app's Settings), flat unassigned movements (no section) and the non_countable section apart")]
     fn get_budget(&self, Parameters(p): Parameters<MonthParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             let conn = open_db(&db_path())?;
@@ -332,7 +343,7 @@ impl NeiFinance {
         text_or_error((|| {
             validate_budget_month(&p.month)?;
             validate_budget_section(&p.section)?;
-            validate_non_empty(&p.name, "concept name must not be empty")?;
+            validate_non_empty(&p.name, "category name must not be empty")?;
             let conn = open_db(&db_path())?;
             core_delete_item(&conn, &p.month, &p.section, &p.name)?;
             Ok(OK.to_string())
@@ -348,7 +359,7 @@ impl NeiFinance {
         })())
     }
 
-    #[tool(description = "List category->concept equivalences as a JSON array")]
+    #[tool(description = "List concept->category equivalences as a JSON array (pattern matched against the bank concept; category is the destination Presupuesto category)")]
     fn list_equivalences(&self) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             let conn = open_db(&db_path())?;
@@ -356,14 +367,14 @@ impl NeiFinance {
         })())
     }
 
-    #[tool(description = "Save a category->concept equivalence (agent memory only; the app does not consume equivalences). Section is one of ingresos|needs|wants|savings. Returns {\"ok\":true}.")]
+    #[tool(description = "Save a concept->category equivalence: when a bank concept matches `pattern`, it should receive `category` (agent memory only; the app does not consume equivalences). Section is one of ingresos|needs|wants|savings. Returns {\"ok\":true}.")]
     fn upsert_equivalence(&self, Parameters(p): Parameters<UpsertEquivalenceParams>) -> Result<CallToolResult, McpError> {
         text_or_error((|| {
             validate_equivalence_section(&p.section)?;
             validate_non_empty(&p.pattern, "equivalence pattern must not be empty")?;
-            validate_concept_name(&p.concept_name)?;
+            validate_concept_name(&p.category)?;
             let conn = open_db(&db_path())?;
-            core_upsert_eq(&conn, &p.pattern, &p.concept_name, &p.section)?;
+            core_upsert_eq(&conn, &p.pattern, &p.category, &p.section)?;
             Ok(OK.to_string())
         })())
     }
