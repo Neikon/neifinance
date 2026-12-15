@@ -1877,6 +1877,8 @@
         mr.append(
           h("span", null, movementDate(mov.date)
             + (mov.effective_date && mov.effective_date !== mov.date ? " · eff " + movementDate(mov.effective_date) : "")
+            // Single group ⇒ no group header above, so the row carries the concepto.
+            + (order.length === 1 ? " · " + mov.concept : "")
             + (mov.note ? " · " + mov.note : "")),
           h("span", "amt num", signed ? signedCents(mov.amount_cents) : formatCents(mov.amount_cents)));
         const editBtn = movEditBtn(mov, false);
@@ -2443,6 +2445,7 @@
         mr.append(
           h("span", null, movementDate(mov.date)
             + (mov.effective_date && mov.effective_date !== mov.date ? " · eff " + movementDate(mov.effective_date) : "")
+            + " · " + mov.concept
             + (mov.note ? " · " + mov.note : "")),
           h("span", "amt num " + (mov.kind === "income" ? "pos" : "neg"), signedCents(amt)));
         const ncEditBtn = movEditBtn(mov, true);

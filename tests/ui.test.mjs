@@ -380,6 +380,11 @@ test("categoría/concepto: columnas renombradas, payloads y validación por fech
     "Importe header must right-align (6th column)");
   assert.ok(!html.includes("#movements-table th:nth-child(4)"),
     "Concepto header must not right-align (4th column)");
+  // Presupuesto detail: with a single bank-concept group there is no group
+  // header, so the row itself must carry the concepto (plus nota if any).
+  const detail = html.slice(html.indexOf("function detailEl"), html.indexOf("function detailEl") + 2600);
+  assert.ok(detail.includes('order.length === 1 ? " · " + mov.concept : ""'),
+    "single-group detail rows must show the bank concepto");
 });
 
 test("text selection stands out: accent background with accent-ink text, no muted --selection token", () => {
